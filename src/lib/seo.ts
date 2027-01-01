@@ -4,6 +4,7 @@ import { RECIPES, recipePath } from '@/lib/inference-recipes.ts';
 import { openUncensoredModel } from '@/lib/open-uncensored.ts';
 import { ggufVariant } from '@/lib/step-gguf.ts';
 import { manualLaunch } from '@/lifecycle/index.ts';
+import { sha256 } from '@/manifest.ts';
 import { origin } from '@/site.ts';
 import { rows, trainingPage } from '@/training.ts';
 
@@ -222,7 +223,7 @@ export function previewImage(canonical: string) {
 	const { publisher, headline, accent, detail, evidence } = card;
 	const subject = publisher ? `${publisher}/${headline}` : headline;
 	return {
-		url: `${origin}/og/${imageFile(canonical)}`,
+		url: `${origin}/og/${imageFile(canonical)}?v=${sha256(JSON.stringify(card)).slice(0, 16)}`,
 		alt: `${siteName}: ${subject}. ${accent}. ${detail}.${evidence ? ` ${evidence}.` : ''} Pictured: AMD Instinct MI300X.`,
 	};
 }

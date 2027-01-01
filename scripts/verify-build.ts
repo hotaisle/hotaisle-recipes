@@ -91,12 +91,11 @@ for (const file of files) {
 			canonical,
 			path
 		);
-		const image = socialImage(canonical);
-		assert.equal(
-			html.match(/<meta property="og:image" content="(?<url>[^"]+)"/u)?.groups?.url,
-			image,
-			path
-		);
+		const image = html.match(/<meta property="og:image" content="(?<url>[^"]+)"/u)?.groups?.url;
+		assert(image, `Missing share image: ${path}`);
+		const preview = new URL(image);
+		assert.equal(preview.origin + preview.pathname, socialImage(canonical), path);
+		assert(preview.searchParams.get('v'), `Missing share image version: ${path}`);
 		assert.equal(
 			html.match(/<meta name="twitter:image" content="(?<url>[^"]+)"/u)?.groups?.url,
 			image,
@@ -141,6 +140,15 @@ const socialImages = urls.values().map(async (canonical) => {
 for await (const { image, meta } of socialImages) {
 	assert(meta.format === 'jpeg' && meta.width === 1200 && meta.height === 630, image);
 }
+// Above the artwork the shared plate should be continuous across the text/photo join.
+const strip = await sharp(`${root}og/index.jpg`)
+	.extract({ left: 560, top: 16, width: 128, height: 1 })
+	.raw()
+	.toBuffer();
+assert(
+	strip.every((value, i) => Math.abs(value - strip[i % 3]) <= 3),
+	'Share card background is split'
+);
 const index = JSON.parse(read('catalog.json'));
 assert.equal(index.models.length, models.length);
 const entries = new Map<string, string>();
