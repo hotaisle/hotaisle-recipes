@@ -1,7 +1,12 @@
 ---
 import { Copy } from 'lucide-react';
 import { sha256 } from '@/manifest.ts';
-interface Props { id: string; title: string; code: string }
+
+interface Props {
+	code: string;
+	id: string;
+	title: string;
+}
 const { id, title, code } = Astro.props;
 const isCloudInitUrl = id === 'user-data';
 ---

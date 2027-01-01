@@ -1,0 +1,84 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  // Use Biome's stable Astro frontmatter support. The experimental template
+  // parser treats Astro attributes as React props and can emit invalid TS.
+  "extends": ["ultracite/biome/core", "ultracite/biome/react"],
+  "files": {
+    "maxSize": 4194304,
+    "includes": ["!!public/assets", "!!**/*.svg"]
+  },
+  "formatter": { "indentStyle": "tab", "indentWidth": 4, "lineWidth": 100 },
+  "javascript": {
+    "formatter": {
+      "indentStyle": "tab",
+      "indentWidth": 4,
+      "lineWidth": 100,
+      "quoteStyle": "single"
+    }
+  },
+  // Preserve declaration order in fallback pairs and layered styles.
+  "assist": {
+    "actions": { "source": { "useSortedProperties": "off" } }
+  },
+  "linter": {
+    "rules": {
+      "style": {
+        "useFilenamingConvention": {
+          "level": "error",
+          "options": {
+            "filenameCases": ["kebab-case", "PascalCase", "snake_case"]
+          }
+        }
+      }
+    }
+  },
+  "overrides": [
+    {
+      // Frontmatter analysis cannot see imports and variables used by the template.
+      "includes": ["**/*.astro"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUnusedImports": "off",
+            "noUnusedVariables": "off"
+          }
+        }
+      }
+    },
+    {
+      // Keep exported measurements and the published cloud-init payload byte-for-byte intact.
+      "includes": ["src/data/**"],
+      "formatter": { "enabled": false }
+    },
+    {
+      "includes": ["scripts/**", "**/*.test.ts"],
+      "javascript": { "globals": ["Bun"] }
+    },
+    {
+      // Specificity is local to each component. Match the website's progressive
+      // enhancement policy for optional styling and native scroll tracking.
+      "includes": ["src/styles/*.css"],
+      "linter": {
+        "rules": {
+          "style": { "noDescendingSpecificity": "off" },
+          "suspicious": { "useBaseline": "off" }
+        }
+      }
+    },
+    {
+      // The same scope encloses the reset and the Tailwind utilities in separate layers.
+      "includes": ["src/styles/tools.css"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noDuplicateSelectors": "off",
+            "noUnknownAtRules": {
+              "level": "error",
+              "options": { "ignore": ["tailwind"] }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

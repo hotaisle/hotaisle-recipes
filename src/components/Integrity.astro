@@ -1,9 +1,17 @@
 ---
 import { Copy, ExternalLink, ShieldCheck } from 'lucide-react';
 import type { Artifact } from '@/manifest.ts';
+
 interface Props {
-  info: { path: string; sha256: string; artifacts: Artifact[]; images: string[]; revision?: string; revisionHref?: string };
-  revisionLabel?: string;
+	info: {
+		path: string;
+		sha256: string;
+		artifacts: Artifact[];
+		images: string[];
+		revision?: string;
+		revisionHref?: string;
+	};
+	revisionLabel?: string;
 }
 const { info, revisionLabel = 'Model revision' } = Astro.props;
 ---

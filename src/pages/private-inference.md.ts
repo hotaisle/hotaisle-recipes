@@ -4,12 +4,12 @@ import { overview, release } from '@/lib/private-demo.ts';
 import { consoleUrl, origin } from '@/site.ts';
 
 export const GET: APIRoute = () => {
-  const { title, url } = recipePage();
-  const demos = RECIPES.map(recipe => {
-    const page = origin + recipePath(recipe);
-    return `- [${recipe.name}](${page}): ${recipe.task}. ${recipe.minutes} minutes, about ${recipeCost(recipe.minutes)}. [Instructions and sample prompt](${page}.md)`;
-  });
-  const text = `# ${title}
+	const { title, url } = recipePage();
+	const demos = RECIPES.map((recipe) => {
+		const page = origin + recipePath(recipe);
+		return `- [${recipe.name}](${page}): ${recipe.task}. ${recipe.minutes} minutes, about ${recipeCost(recipe.minutes)}. [Instructions and sample prompt](${page}.md)`;
+	});
+	const text = `# ${title}
 
 [Private inference](${origin}${url})
 
@@ -39,5 +39,5 @@ ${release}
 
 [Estimate memory and cost for another model](${origin}/#models)
 `;
-  return new Response(text, { headers: { 'Content-Type': 'text/markdown; charset=utf-8' } });
+	return new Response(text, { headers: { 'Content-Type': 'text/markdown; charset=utf-8' } });
 };

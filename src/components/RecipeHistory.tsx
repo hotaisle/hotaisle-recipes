@@ -20,7 +20,7 @@ export function HistoryMeasurements() {
 				<div className="text-pretty empty:hidden" id="fit-history-comparisons" />
 				<details hidden id="fit-history-configurations">
 					<summary>Launch settings by configuration</summary>
-					<dl className="divide-border divide-y pb-3" />
+					<dl className="divide-border divide-y pb-3 *:grid *:gap-x-4 *:gap-y-1 *:py-3 @sm:*:grid-cols-[9rem_minmax(0,1fr)]" />
 				</details>
 				<div
 					className="my-4 flex flex-wrap items-center justify-between gap-3"

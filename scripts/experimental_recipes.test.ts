@@ -41,7 +41,9 @@ describe('reviewed recipe publication', () => {
 				const rates = Object.entries(recipe.benchmark.outputTokensPerSecond).map(
 					([batch, value]) => [batch, formatThroughput(value)]
 				);
-				expect(Object.fromEntries(events?.[0].throughput ?? [])).toEqual(Object.fromEntries(rates));
+				expect(Object.fromEntries(events?.[0].throughput ?? [])).toEqual(
+					Object.fromEntries(rates)
+				);
 			} else {
 				expect(choice?.validation?.at).toBe(recipe.testedAt);
 				expect(
@@ -74,7 +76,9 @@ describe('reviewed recipe publication', () => {
 			const choice = calculatorChoices.find((item) => item.id === id);
 			const { testedLauncher, retest } = choice?.benchmarks ?? {};
 			expect(testedLauncher?.path).toBe(`/recipe-launch/${id}.sh`);
-			expect(testedLauncher?.command).toContain(`https://recipes.hotaisle.app/recipe-launch/${id}.sh`);
+			expect(testedLauncher?.command).toContain(
+				`https://recipes.hotaisle.app/recipe-launch/${id}.sh`
+			);
 			expect(testedLauncher?.command).toContain(
 				createHash('sha256').update(script).digest('hex')
 			);

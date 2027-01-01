@@ -71,8 +71,7 @@ export function fitExample(id: unknown): ServingRecipe | undefined {
 				`sudo /opt/worldflow/worldflow --output coast --seed 42 \\
   --prompt 'Waves roll onto a black sand beach at sunset. The camera tracks along the shoreline as white foam retreats over smooth pebbles. In the distance, sea stacks cast long shadows across the wet sand.'`,
 			],
-			checkCommand:
-				'scp -o ForwardAgent=no -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o UpdateHostKeys=no -o "UserKnownHostsFile=${PINS:?Set PINS}" -P "${SSH_PORT:?Set SSH_PORT}" -- "hotaisle@${SSH_HOST:?Set SSH_HOST}:/opt/worldflow/outputs/coast/rgb.mp4" ./worldflow-coast.mp4',
+			checkCommand: `scp -o ForwardAgent=no -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o UpdateHostKeys=no -o "UserKnownHostsFile=\${PINS:?Set PINS}" -P "\${SSH_PORT:?Set SSH_PORT}" -- "hotaisle@\${SSH_HOST:?Set SSH_HOST}:/opt/worldflow/outputs/coast/rgb.mp4" ./worldflow-coast.mp4`,
 		});
 	}
 	if (id === DEEPSEEK_MODEL) {

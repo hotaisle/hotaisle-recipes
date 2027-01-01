@@ -1,56 +1,89 @@
 ---
-import { ArrowLeft, ArrowUpRight, Check, CircleCheck, Cpu, ExternalLink, History, Link2, ListChecks, Terminal } from 'lucide-react';
-import { runDate } from '@/lib/run-date.ts';
-import Prompts from '@/components/Prompts.astro';
-import Integrity from '@/components/Integrity.astro';
-import Layout from '@/layouts/Layout.astro';
-import Publisher from '@/components/Publisher.astro';
+import {
+	ArrowLeft,
+	ArrowUpRight,
+	Check,
+	CircleCheck,
+	ExternalLink,
+	History,
+	Link2,
+	ListChecks,
+	Terminal,
+} from 'lucide-react';
+import type { Configuration, Model } from '@/catalog.ts';
+import { defaultConfig, models } from '@/catalog.ts';
 import Command from '@/components/Command.astro';
-import { ModelFit, LaunchCommands, StrategyControls } from '@/components/ModelFit.tsx';
-import { playgroundBase } from '@/lib/sglang-playground.ts';
+import Configurator from '@/components/Configurator.astro';
+import Integrity from '@/components/Integrity.astro';
+import { LaunchCommands, ModelFit, StrategyControls } from '@/components/ModelFit.tsx';
+import Prompts from '@/components/Prompts.astro';
+import Publisher from '@/components/Publisher.astro';
 import Timeline from '@/components/Timeline.astro';
-import { defaultConfig, models, type Model, type Configuration } from '@/catalog.ts';
+import Layout from '@/layouts/Layout.astro';
+import { TOOL_LABELS } from '@/lib/fit-tools.ts';
+import { mi300xRental } from '@/lib/model-fit.ts';
+import { checkpointUrl, weightFiles } from '@/lib/recipe-memory.ts';
+import { runDate } from '@/lib/run-date.ts';
+import { modelMetadata } from '@/lib/seo.ts';
+import { launchWarning } from '@/lib/serving-recipes.ts';
+import { playgroundBase } from '@/lib/sglang-playground.ts';
 import { lifecycle } from '@/lifecycle/index.ts';
 import { PUBLISHER_CODE } from '@/lifecycle/safety.ts';
 import { manifest } from '@/manifest.ts';
-import { mi300xRental } from '@/lib/model-fit.ts';
-import { modelMetadata } from '@/lib/seo.ts';
-import { checkpointUrl, weightFiles } from '@/lib/recipe-memory.ts';
-import { launchWarning } from '@/lib/serving-recipes.ts';
-import { TOOL_LABELS } from '@/lib/fit-tools.ts';
 import { consoleUrl, origin } from '@/site.ts';
 import '@/styles/detail.css';
 import '@/styles/tools.css';
 
 export function getStaticPaths() {
-  return models.flatMap(model => [
-    { params: { path: model.slug }, props: { model, config: defaultConfig(model) } },
-    ...model.configs.map(config => ({ params: { path: config.path.slice('/models/'.length) }, props: { model, config } })),
-  ]);
+	return models.flatMap((entry) => [
+		{ params: { path: entry.slug }, props: { model: entry, config: defaultConfig(entry) } },
+		...entry.configs.map((variant) => ({
+			params: { path: variant.path.slice('/models/'.length) },
+			props: { model: entry, config: variant },
+		})),
+	]);
 }
-interface Props { model: Model; config: Configuration }
+interface Props {
+	config: Configuration;
+	model: Model;
+}
 const { model, config } = Astro.props;
 const { checkpoint, configs } = model;
 const { choice, id, gpus, engine, recipe, tested, path, history, current } = config;
 const info = await manifest(config);
-const steps = lifecycle({ checkpoint, selection: id, url: info.url, manifestUrl: origin + info.path, sha256: info.sha256, recipe, blockedReason: config.blockedReason });
+const steps = lifecycle({
+	checkpoint,
+	selection: id,
+	url: info.url,
+	manifestUrl: origin + info.path,
+	sha256: info.sha256,
+	recipe,
+	blockedReason: config.blockedReason,
+});
 const nodes = recipe?.commands.length ?? 1;
 const rental = mi300xRental(gpus);
 const byGpu = new Map<number | null, Configuration>();
 const byEngine = new Map<string, Configuration>();
 for (const candidate of configs) {
-  if (!byGpu.has(candidate.gpus)) byGpu.set(candidate.gpus, candidate);
-  if (candidate.gpus === gpus && candidate.engine && !byEngine.has(candidate.engine)) byEngine.set(candidate.engine, candidate);
+	if (!byGpu.has(candidate.gpus)) {
+		byGpu.set(candidate.gpus, candidate);
+	}
+	if (candidate.gpus === gpus && candidate.engine && !byEngine.has(candidate.engine)) {
+		byEngine.set(candidate.engine, candidate);
+	}
 }
-const variants = configs.filter(candidate => candidate.enginePath === config.enginePath);
+const variants = configs.filter((candidate) => candidate.enginePath === config.enginePath);
+const variantPrefix = /^[ ·]+/u;
 function configLabel(candidate: Configuration) {
-  if (!candidate.recipe || !candidate.engine) return candidate.label;
-  const variant = candidate.label.slice(candidate.engine.length).replace(/^[ ·]+/u, '');
-  return variant || candidate.recipe.precision || 'Default';
+	if (!(candidate.recipe && candidate.engine)) {
+		return candidate.label;
+	}
+	const variant = candidate.label.slice(candidate.engine.length).replace(variantPrefix, '');
+	return variant || candidate.recipe.precision || 'Default';
 }
 const adjustable = recipe && playgroundBase(recipe);
 const source = recipe?.source ?? (choice.live ? choice.value : checkpointUrl(checkpoint));
-const manual = steps.filter(s => s.manual);
+const manual = steps.filter((s) => s.manual);
 const runLabel = steps.length > 1 ? 'Run with an agent' : 'Inspect with an agent';
 ---
 <Layout {...modelMetadata(config)} canonical={path} selection={id} article={Boolean(recipe)}>
@@ -68,9 +101,13 @@ const runLabel = steps.length > 1 ? 'Run with an agent' : 'Inspect with an agent
       <p class="caution">Without JavaScript, the GPU count, price and commands below are for the published recipe. If your link includes custom settings, enable JavaScript and reload before renting or running commands.</p>
     </noscript>}
     <div class="workspace">
-      <aside class="configurator" aria-labelledby="configure-title">
-        <div class="config-head"><Cpu aria-hidden="true" size={19}/><h2 id="configure-title">AMD MI300X</h2><span>192 GB per GPU</span></div>
-        <section><h3>GPUs per machine</h3>
+      <Configurator name={model.name} publisher={model.publisher}>
+        {adjustable && <div id="custom-hardware" hidden>
+          <h3>Custom {engine} launch</h3>
+          <span class="fixed-choice"></span>
+          <p><a class="text-link" data-event="configuration" href={path}>Reset to published settings</a></p>
+        </div>}
+        <section class="published-setting" id="published-hardware"><h3>GPUs per machine</h3>
         {byGpu.size === 1 ? (
           <span class="fixed-choice">{gpus ? `${gpus} × MI300X · ${gpus === 8 ? 'Bare metal' : 'VM'}` : 'Not yet determined'}</span>
         ) : (
@@ -91,13 +128,13 @@ const runLabel = steps.length > 1 ? 'Run with an agent' : 'Inspect with an agent
         {!gpus && <p>Check requirements before choosing hardware.</p>}
         {nodes > 1 && <p>Requires {nodes} separately billed machines on a private network.</p>}
         </section>
-        {gpus && <section><h3>Inference engine</h3>
+        {gpus && <section class="published-setting"><h3>Inference engine</h3>
           {byEngine.size === 1 ? <span class="fixed-choice">{engine}</span> :
             <div class="engine-choice">{Array.from(byEngine, ([name, target]) => name === engine
               ? <span class="choice" aria-current="true">{name}<Check size={16} aria-hidden="true"/></span>
               : <a class="choice" href={target.path} data-event="engine">{name}</a>)}</div>}
         </section>}
-        <section><h3>Configuration</h3>
+        <section class="published-setting"><h3>Configuration</h3>
           {variants.length === 1 ? <span class="fixed-choice">{configLabel(config)}</span> :
             <div class="choices">{variants.map(candidate => candidate.id === id
               ? <span class="choice" aria-current="page">{configLabel(candidate)}<Check size={16} aria-hidden="true"/></span>
@@ -108,7 +145,7 @@ const runLabel = steps.length > 1 ? 'Run with an agent' : 'Inspect with an agent
           <p>{rental.terms}</p>
           {steps.length > 1 && <a class="button" data-event="console" href={`${consoleUrl}?gpus=${gpus}`}>Rent in Console <ArrowUpRight size={17} aria-hidden="true"/></a>}
         </section>}
-      </aside>
+      </Configurator>
       <div class="activity">
         <div class="tabs" role="tablist" aria-label="Configuration information" data-tabs="view">
           <button type="button" role="tab" id="tab-details" aria-selected="true" aria-controls="details" data-event="details"><ListChecks aria-hidden="true" size={18}/> Details</button>

@@ -73,7 +73,9 @@ export function batchSummary(
 	energy?: HistoryEvent['energy']
 ) {
 	const baseline = reading(rates.find(([count]) => count === 1)?.[1]);
-	if (!baseline || baseline.value <= 0 || rates.length < 2) return '';
+	if (!baseline || baseline.value <= 0 || rates.length < 2) {
+		return '';
+	}
 	let best = baseline;
 	let size = 1;
 	for (const [count, rate] of rates) {
@@ -83,14 +85,17 @@ export function batchSummary(
 			size = count;
 		}
 	}
-	if (size === 1) return 'A single request matched or beat every larger batch in this test.';
+	if (size === 1) {
+		return 'A single request matched or beat every larger batch in this test.';
+	}
 	const factor = VALUE.format(best.value / baseline.value);
 	const baseEnergy = reading(energy?.[1]?.joulesPerToken)?.value;
 	const bestEnergy = reading(energy?.[size]?.joulesPerToken)?.value;
 	const difference = baseEnergy && bestEnergy ? (bestEnergy - baseEnergy) / baseEnergy : 0;
-	const efficiency = Math.abs(difference) >= 0.001
-		? `, using ${PERCENT.format(Math.abs(difference))} ${difference < 0 ? 'less' : 'more'} GPU energy per output token`
-		: '';
+	const efficiency =
+		Math.abs(difference) >= 0.001
+			? `, using ${PERCENT.format(Math.abs(difference))} ${difference < 0 ? 'less' : 'more'} GPU energy per output token`
+			: '';
 	return `With ${size} requests together, the model generated ${factor}× as many tokens per second as with one request${efficiency}.`;
 }
 
@@ -183,37 +188,28 @@ export function recipeComparison(experiment: HistoryEvent, current: HistoryEvent
 	}
 }
 
-function trendLabel(events: HistoryEvent[]) {
-	const [first] = events;
-	const labels: string[] = [];
-	if (first.configuration !== undefined) {
-		labels.push(`Configuration ${first.configuration}`);
+function trendLabel({ status, configurationLabel, build }: HistoryEvent) {
+	if (status === 'current') {
+		return configurationLabel ? `Current recipe · ${configurationLabel}` : 'Current recipe';
 	}
-	if (events.some(({ status }) => status === 'current')) {
-		labels.push('Current recipe');
-	} else if (!first.configurationLabel) {
-		labels.push(first.build?.endsWith(' (patched)') ? 'Patched build' : 'Earlier tests');
-	}
-	if (first.configurationLabel) {
-		labels.push(first.configurationLabel);
-	}
-	return labels.join(' · ');
+	return (
+		configurationLabel ?? (build?.endsWith(' (patched)') ? 'Patched build' : 'Earlier tests')
+	);
 }
 
-export function trendInfo(events: HistoryEvent[]) {
-	const [first] = events;
+export function trendInfo(event: HistoryEvent) {
 	const hardware = [
-		first.engine,
-		first.gpu,
-		first.precision,
-		first.bareMetal ? 'Bare metal' : 'VM',
+		event.engine,
+		event.gpu,
+		event.precision,
+		event.bareMetal ? 'Bare metal' : 'VM',
 	];
-	const workload = [first.workload];
-	if (first.context) {
-		workload.push(`Max context: ${COUNT.format(first.context)} tokens`);
+	const workload = [event.workload];
+	if (event.context) {
+		workload.push(`Max context: ${COUNT.format(event.context)} tokens`);
 	}
 	return {
-		configuration: trendLabel(events),
+		configuration: trendLabel(event),
 		title: hardware.filter(Boolean).join(' · '),
 		workload: workload.join(' · '),
 	};

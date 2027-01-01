@@ -5,7 +5,9 @@ const REPOSITORY = /^[\w-]+\/[\w-][\w.-]*$/u;
 const PINNED_REVISION = /^[\da-f]{7,64}$/iu;
 
 export function revisionUrl({ checkpoint, revision, modelScope }: RevisionSource) {
-	if (!(REPOSITORY.test(checkpoint) && PINNED_REVISION.test(revision))) return;
+	if (!(REPOSITORY.test(checkpoint) && PINNED_REVISION.test(revision))) {
+		return;
+	}
 	return modelScope
 		? `https://modelscope.cn/models/${checkpoint}/files?Revision=${revision}`
 		: `${checkpointUrl(checkpoint)}/tree/${revision}`;

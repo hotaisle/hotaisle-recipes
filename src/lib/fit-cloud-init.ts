@@ -48,9 +48,7 @@ export function cloudInitPin(params: URLSearchParams) {
 
 export function pinnedCloudInitPath(path: string, sha256: string | null) {
 	if (
-		!sha256 ||
-		!SHA256.test(sha256) ||
-		!path.startsWith(`${CLOUD_INIT_PATH}?`) ||
+		!(sha256 && SHA256.test(sha256) && path.startsWith(`${CLOUD_INIT_PATH}?`)) ||
 		path.includes('#') ||
 		new URL(path, FIT_ORIGIN).searchParams.has('sha256')
 	) {

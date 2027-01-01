@@ -1,26 +1,42 @@
 ---
-import { ArrowLeft, ArrowUpRight, Cpu, History, Link2, ListChecks, Terminal } from 'lucide-react';
-import Layout from '@/layouts/Layout.astro';
-import Prompts from '@/components/Prompts.astro';
-import Integrity from '@/components/Integrity.astro';
+import { ArrowLeft, ArrowUpRight, History, Link2, ListChecks, Terminal } from 'lucide-react';
 import Command from '@/components/Command.astro';
+import Configurator from '@/components/Configurator.astro';
+import Integrity from '@/components/Integrity.astro';
+import Prompts from '@/components/Prompts.astro';
 import TrainingResults from '@/components/TrainingResults.astro';
+import Layout from '@/layouts/Layout.astro';
 import { trainingSteps } from '@/lifecycle/training.ts';
-import { attempts, datasetHref, download, info, parameters, revision, rows, trainingPage, verify, whole } from '@/training.ts';
 import { consoleUrl } from '@/site.ts';
+import {
+	attempts,
+	datasetHref,
+	download,
+	info,
+	parameters,
+	revision,
+	rows,
+	trainingPage,
+	verify,
+	whole,
+} from '@/training.ts';
 import '@/styles/detail.css';
 
 export function getStaticPaths() {
-  return rows.map(row => ({ params: { size: row.size }, props: { row } }));
+	return rows.map((entry) => ({ params: { size: entry.size }, props: { row: entry } }));
 }
-interface Props { row: (typeof rows)[number] }
+interface Props {
+	row: (typeof rows)[number];
+}
 const { row } = Astro.props;
-const variants = rows.filter(item => item.bareMetal);
+const variants = rows.filter((item) => item.bareMetal);
 const steps = trainingSteps(row);
 const loss = parameters.canonicalLossTarget.toFixed(4);
 const active = row.gpus === row.allocated ? row.gpus : `${row.gpus} of ${row.allocated}`;
 const hardware = `${active} MI300X ${row.gpus === 1 ? 'GPU' : 'GPUs'}`;
-const billing = row.bareMetal ? `Billing covers all ${row.allocated} GPUs on the server.` : `VM minimum: ${row.minimum}.`;
+const billing = row.bareMetal
+	? `Billing covers all ${row.allocated} GPUs on the server.`
+	: `VM minimum: ${row.minimum}.`;
 ---
 <Layout
   title={`Train modded-NanoGPT with tinygrad on ${hardware}`}
@@ -40,8 +56,7 @@ const billing = row.bareMetal ? `Billing covers all ${row.allocated} GPUs on the
       <p class="explain">Train 11-layer ANVIL2 from scratch on FineWeb10B. Target: canonical loss ≤ {loss} after {whole(parameters.steps)} steps.</p>
     </div></div>
     <div class="workspace">
-      <aside class="configurator" aria-labelledby="configure-title">
-        <div class="config-head"><Cpu aria-hidden="true" size={19}/><h2 id="configure-title">AMD MI300X</h2><span>192 GB per GPU</span></div>
+      <Configurator name="modded-NanoGPT">
         <section><h3>GPUs per machine</h3><div class="bundles">
           {rows.filter(item => item.gpus === item.allocated).map(item => <a href={item.path} aria-current={item.allocated === row.allocated ? 'true' : undefined} data-event="gpu"><strong>{item.gpus}×</strong><span>{item.bareMetal ? 'Bare metal' : 'VM'}</span></a>)}
         </div></section>
@@ -51,7 +66,7 @@ const billing = row.bareMetal ? `Billing covers all ${row.allocated} GPUs on the
           <p>Minimum rental: {row.duration} ({row.minimum})</p>
           <a class="button" data-event="console" href={`${consoleUrl}?gpus=${row.allocated}`}>Rent in Console <ArrowUpRight size={17} aria-hidden="true"/></a>
         </section>
-      </aside>
+      </Configurator>
       <div class="activity">
         <div class="tabs" role="tablist" aria-label="Training information" data-tabs="view">
           <button type="button" role="tab" id="tab-details" aria-selected="true" aria-controls="details" data-event="details"><ListChecks aria-hidden="true" size={18}/> Details</button>

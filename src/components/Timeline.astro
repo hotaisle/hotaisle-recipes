@@ -1,17 +1,29 @@
 ---
 import { ArrowLeft, ChartNoAxesCombined, Link2 } from 'lucide-react';
-import { HistoryMeasurements } from '@/components/RecipeHistory.tsx';
-import { runDate } from '@/lib/run-date.ts';
 import type { Configuration } from '@/catalog.ts';
+import { HistoryMeasurements } from '@/components/RecipeHistory.tsx';
+import type { HistoryEvent } from '@/lib/fit-history.ts';
 import { historyDate, testAttribution } from '@/lib/fit-history.ts';
-import { revisionUrl } from '@/scripts/fit-revision.ts';
+import { runDate } from '@/lib/run-date.ts';
+import { runReport } from '@/lib/run-settings.ts';
 import { sha256 } from '@/manifest.ts';
-interface Props { config: Configuration }
+import { revisionUrl } from '@/scripts/fit-revision.ts';
+
+interface Props {
+	config: Configuration;
+}
 const { config } = Astro.props;
 const events = config.history?.events ?? [];
 const attribution = testAttribution(events);
-const measured = events.filter(event => event.throughput || event.sample || event.streaming).length;
+const measured = events.filter(
+	(event) => event.throughput || event.sample || event.streaming
+).length;
 const { choice } = config;
+const report = config.history && runReport(config.history);
+function runId(event: HistoryEvent) {
+	const { kind, engine, build, revision, gpu } = event;
+	return `run-${kind}-${sha256(JSON.stringify([event.at, engine, build, revision, event.configuration, event.workloadId, gpu])).slice(0, 16)}`;
+}
 ---
 <div class="heading-row"><h2>Execution history</h2>
   {measured > 0 && <>
@@ -20,6 +32,7 @@ const { choice } = config;
   </>}
 </div>
 {attribution && <p class="explain">{attribution}</p>}
+<p id="custom-history" class="caution" hidden>We haven’t tested your custom settings. These results are for the published recipe and the experiments listed here.</p>
 {measured > 0 && <div id="compare" hidden data-path={config.path} data-checkpoint={choice.checkpoint} data-version={choice.testedVersion} data-tested-launcher={!!choice.benchmarks?.testedLauncher}>
   <div id="fit-history" class="@container text-sm wrap-anywhere"><HistoryMeasurements/></div>
 </div>}
@@ -29,12 +42,33 @@ const { choice } = config;
     const { status, kind, build, detail, measuredAt, gpu, engine, revision, throughput, energy, validation, workload } = event;
     const when = historyDate(event);
     const source = revisionUrl(event);
-    const id = `run-${kind}-${sha256(JSON.stringify([event.at, engine, build, revision, event.configuration, event.workloadId, gpu])).slice(0,16)}`;
+    const id = runId(event);
+    const settings = report?.(event);
     const success = status === 'passed' || !!measuredAt;
-    return <li id={id} class:list={{ success, failed: status === 'failed' }}>
+    const context = event.context && `${event.context.toLocaleString('en-US')} tokens of context`;
+    const hardware = [gpu, event.bareMetal == null ? '' : event.bareMetal ? 'bare metal' : 'VM', event.precision, context].filter(Boolean).join(', ');
+    const configuration = [event.configuration !== undefined && `Config ${event.configuration}`, event.configurationLabel].filter(Boolean).join(', ');
+    return <li id={id} data-configuration={event.configuration} class:list={{ success, failed: status === 'failed' }}>
       <div class="line-meta"><strong>{kind === 'catalog' ? 'Recipe' : kind === 'experiment' ? 'Experiment' : 'Earlier build'}: {status}</strong><a href={`#${id}`} data-event="history"><time datetime={when}>{runDate(when)}</time><Link2 size={14} aria-hidden="true"/></a></div>
       <h3>{engine} {build}</h3>
-      <p>{[gpu, event.bareMetal == null ? '' : event.bareMetal ? 'bare metal' : 'VM', event.precision, event.configurationLabel].filter(Boolean).join(', ')}</p>
+      <p>{hardware}{hardware && configuration && ', '}{configuration && <span class="run-config">{configuration}</span>}</p>
+      {settings?.reference && !!settings.changes?.length && (
+        <div class="run-delta">
+          <span>Compared with <a class="inline-link" data-event="history" href={`#${runId(settings.reference)}`}>Config {settings.reference.configuration}</a></span>
+          <dl class="run-facts">
+            {settings.changes.map(({label, from, to}) => <div><dt>{label}</dt><dd>{from} → <strong>{to}</strong></dd></div>)}
+          </dl>
+        </div>
+      )}
+      {settings?.note && <p>{settings.note}</p>}
+      {!!settings?.options.length && (
+        <details class="run-settings" id={`settings-${id}`}>
+          <summary>Launch settings</summary>
+          <dl class="run-facts">
+            {settings.options.map(([label, value]) => <div><dt>{label}</dt><dd>{value}</dd></div>)}
+          </dl>
+        </details>
+      )}
       {event.status === 'current' && !measuredAt && <p>Published configuration. No measurement recorded for this build.</p>}
       {detail && <p>{detail}</p>}
       {workload && <p>{workload}</p>}

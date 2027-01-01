@@ -107,6 +107,8 @@ export interface HistoryEvent {
 	indexPatch?: { component: string; project: string; pr: number };
 	kind: 'catalog' | 'experiment' | 'historical';
 	latestExperiment?: true;
+	// Reviewed options from this measurement, never a reconstruction from the current recipe.
+	launchSettings?: Record<string, string>;
 	measuredAt?: string;
 	metrics?: string[];
 	modelScope?: true;
@@ -160,7 +162,9 @@ export function benchmarkRates(
 }
 
 export function testAttribution(events: HistoryEvent[]) {
-	return events.some(({ measuredAt, status }) => measuredAt || status === 'passed' || status === 'failed')
+	return events.some(
+		({ measuredAt, status }) => measuredAt || status === 'passed' || status === 'failed'
+	)
 		? 'Our team ran these tests on Hot Aisle’s MI300X GPUs.'
 		: '';
 }

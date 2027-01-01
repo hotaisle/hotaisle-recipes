@@ -30,20 +30,35 @@ addEventListener('message', event => {
   };
 }, {once: true});`;
 const digest = createHash('sha256').update(bootstrap).digest('base64');
-const collectors = 'https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com';
+const collectors =
+	'https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com';
 const policy = `default-src 'none'; sandbox allow-scripts; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; script-src 'sha256-${digest}' https://www.googletagmanager.com/gtag/; connect-src ${collectors}; img-src ${collectors}`;
 
 export function measurementFrame(request: Request) {
-  const headers = request.headers;
-  if (request.url !== origin + framePath || request.method !== 'GET' || headers.get('Sec-Fetch-Dest') !== 'iframe' ||
-      headers.get('Sec-Fetch-Site') !== 'same-origin' || headers.get('DNT') === '1' || headers.get('Sec-GPC') === '1') {
-    return new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
-  }
-  return new Response(`<!doctype html><meta charset="utf-8"><title>Analytics</title><script>${bootstrap}</script>`, {
-    headers: {
-      'Cache-Control': 'no-store', 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': policy,
-      'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex', 'X-Content-Type-Options': 'nosniff',
-      'X-Frame-Options': 'SAMEORIGIN', 'Cross-Origin-Resource-Policy': 'same-origin',
-    },
-  });
+	const { headers } = request;
+	if (
+		request.url !== origin + framePath ||
+		request.method !== 'GET' ||
+		headers.get('Sec-Fetch-Dest') !== 'iframe' ||
+		headers.get('Sec-Fetch-Site') !== 'same-origin' ||
+		headers.get('DNT') === '1' ||
+		headers.get('Sec-GPC') === '1'
+	) {
+		return new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
+	}
+	return new Response(
+		`<!doctype html><meta charset="utf-8"><title>Analytics</title><script>${bootstrap}</script>`,
+		{
+			headers: {
+				'Cache-Control': 'no-store',
+				'Content-Type': 'text/html; charset=utf-8',
+				'Content-Security-Policy': policy,
+				'Referrer-Policy': 'no-referrer',
+				'X-Robots-Tag': 'noindex',
+				'X-Content-Type-Options': 'nosniff',
+				'X-Frame-Options': 'SAMEORIGIN',
+				'Cross-Origin-Resource-Policy': 'same-origin',
+			},
+		}
+	);
 }

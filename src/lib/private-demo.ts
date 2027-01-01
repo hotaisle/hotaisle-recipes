@@ -1,6 +1,7 @@
 import images from '@/data/recipes/images.json';
 import { demoCloudInit } from '@/lib/demo-cloud-init.ts';
-import { type DemoRecipe, recipeCost, recipeURL } from '@/lib/inference-recipes.ts';
+import type { DemoRecipe } from '@/lib/inference-recipes.ts';
+import { recipeCost, recipeURL } from '@/lib/inference-recipes.ts';
 import { MI300X_VM_PRICE } from '@/lib/pricing.ts';
 import { BUDGET, CLI, SAFETY, SSH } from '@/lifecycle/safety.ts';
 import { sha256 } from '@/manifest.ts';
@@ -18,15 +19,19 @@ export const overview = {
 	intro: 'Try Qwen or DeepSeek on a dedicated virtual machine (VM) with one AMD MI300X GPU and 192 GB of GPU memory. Run a sample with an AI agent or connect yourself over SSH.',
 	pricing: `Estimates include setup and downloads at ${MI300X_VM_PRICE}. Check your team’s live rate and minimum charge before renting.`,
 	billing: 'The VM doesn’t expire. Billing continues until you delete it.',
-	isolation: 'The VM downloads the model online. Then it starts vLLM in a separate container with no external network and no published ports. The VM stays online for SSH.',
+	isolation:
+		'The VM downloads the model online. Then it starts vLLM in a separate container with no external network and no published ports. The VM stays online for SSH.',
 	scope: 'These checks cover the running container. They can’t verify the host, its physical location or data deletion.',
 	before: 'You’ll need team credit and a registered SSH public key. Review who can access the VM. Set a spending limit and a reminder to end the rental, even if setup fails.',
 	background: 'https://hotaisle.xyz/blog/case-for-small-distributed-on-demand-ai-compute',
 };
 
-export const demoReview = 'Check the cloud-init file, model license and image before renting. Compare the file’s SHA-256 with a trusted copy. Stop on a mismatch. Never put secrets in the URL, YAML or agent chat.';
-export const agentInstructions = 'Give this prompt to an agent with terminal access. Approve the rental and launch only after review. The agent runs just the sample and must ask again before deleting the VM.';
-export const release = 'Deleting the VM will permanently erase all files on it. Copy any results you need off the VM first. In Console, match the team, VM name and deployment ID, then choose Delete VM. Check that it’s gone from the active list and review the receipt in history. Closing SSH or powering down doesn’t stop billing.';
+export const demoReview =
+	'Check the cloud-init file, model license and image before renting. Compare the file’s SHA-256 with a trusted copy. Stop on a mismatch. Never put secrets in the URL, YAML or agent chat.';
+export const agentInstructions =
+	'Give this prompt to an agent with terminal access. Approve the rental and launch only after review. The agent runs just the sample and must ask again before deleting the VM.';
+export const release =
+	'Deleting the VM will permanently erase all files on it. Copy any results you need off the VM first. In Console, match the team, VM name and deployment ID, then choose Delete VM. Check that it’s gone from the active list and review the receipt in history. Closing SSH or powering down doesn’t stop billing.';
 
 function agentPrompt(recipe: DemoRecipe, yaml: string) {
 	return `Run a private demo of ${recipe.model} on one new, dedicated single-GPU AMD MI300X VM. Limit: ${recipe.minutes} minutes including setup (about ${recipeCost(recipe.minutes)} before rental minimums). This prompt is not consent to spend, launch or delete.
@@ -50,7 +55,9 @@ export function demoGuide(recipe: DemoRecipe) {
 	const digest = sha256(demoCloudInit(recipe));
 	const yaml = recipeURL(recipe, digest);
 	const revisionHref = revisionUrl({ checkpoint: recipe.model, revision: recipe.revision });
-	if (!revisionHref) throw new Error(`Invalid private demo revision: ${recipe.model}`);
+	if (!revisionHref) {
+		throw new Error(`Invalid private demo revision: ${recipe.model}`);
+	}
 	const [repository] = images.vllm.split('@');
 	return {
 		digest,
@@ -81,7 +88,11 @@ export function demoGuide(recipe: DemoRecipe) {
 			{
 				title: 'Chat over SSH (optional)',
 				text: 'After the checks pass, enter your own prompts directly in the terminal, not in the agent chat. Keep credentials out of prompts. Press Ctrl+C to leave.',
-				command: { id: 'chat', title: 'Start a fresh chat', code: 'sudo hotaisle-demo chat' },
+				command: {
+					id: 'chat',
+					title: 'Start a fresh chat',
+					code: 'sudo hotaisle-demo chat',
+				},
 			},
 		],
 	};

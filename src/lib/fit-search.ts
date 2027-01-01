@@ -28,7 +28,8 @@ export function modelFamily({ checkpoint }: { checkpoint: string }) {
 
 // The workbench distinguishes generations. The directory groups generations and
 // their specializations together, retaining distinct names such as K2-Horizon.
-const SERIES = /^(?:Cosmos|DeepSeek|GLM|Hy|InternVL|Kimi|LFM|Ling|Llama|Mellum|MiniCPM|MiniMax|Qwen|Wan)(?=[\d-])/u;
+const SERIES =
+	/^(?:Cosmos|DeepSeek|GLM|Hy|InternVL|Kimi|LFM|Ling|Llama|Mellum|MiniCPM|MiniMax|Qwen|Wan)(?=[\d-])/u;
 const SERIES_LABELS: Record<string, string> = {
 	Hy: 'Hunyuan',
 	Ministral: 'Mistral',

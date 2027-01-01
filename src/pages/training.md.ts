@@ -3,12 +3,12 @@ import { link, trainingHardware, trainingIndex } from '@/recipe-index.ts';
 import { rows, trainingPage } from '@/training.ts';
 
 export const GET: APIRoute = () => {
-  const { directory, url, markdown, manifest, sha256, configurations } = trainingIndex;
-  const setups = configurations.map((setup, i) => {
-    const row = rows[i];
-    return `- ${link(trainingHardware(setup), setup.url)}: ${row.training.toFixed(2)} s training, canonical loss ${row.canonical.toFixed(4)}.`;
-  });
-  const text = `# ${trainingPage.title}
+	const { directory, url, markdown, manifest, sha256, configurations } = trainingIndex;
+	const setups = configurations.map((setup, i) => {
+		const row = rows[i];
+		return `- ${link(trainingHardware(setup), setup.url)}: ${row.training.toFixed(2)} s training, canonical loss ${row.canonical.toFixed(4)}.`;
+	});
+	const text = `# ${trainingPage.title}
 
 [Training directory](${directory.url})
 
@@ -26,5 +26,5 @@ ${setups.join('\n')}
 
 Get explicit approval before spending, launching or deleting an allocation. Confirm release to stop billing.
 `;
-  return new Response(text, { headers: { 'Content-Type': 'text/markdown; charset=utf-8' } });
+	return new Response(text, { headers: { 'Content-Type': 'text/markdown; charset=utf-8' } });
 };

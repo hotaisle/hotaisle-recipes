@@ -1,6 +1,6 @@
 # Hot Aisle Recipes
 
-[Find a model on recipes.hotaisle.app](https://recipes.hotaisle.app/), then choose the number of AMD Instinct MI300X GPUs, inference engine and configuration. **Details** gives you an agent prompt and the commands to run yourself. **History** shows which builds ran, how fast they were and what failed.
+[Find a model on recipes.hotaisle.app](https://recipes.hotaisle.app/), then choose the number of AMD Instinct MI300X GPUs, inference engine and configuration. **Details** gives you an agent prompt and the commands to run yourself. **History** shows what we ran on our hardware, how fast it was and what failed. Open **Compare runs** to see which launch settings changed and which stayed the same.
 
 [![Hot Aisle Recipes model catalog showing GPU counts, inference engines, test results and hourly rates for Qwen, DeepSeek and GLM](docs/catalog.webp)](https://recipes.hotaisle.app/)
 
@@ -33,8 +33,10 @@ Open [localhost:4188](http://localhost:4188). Astro serves the pages and forward
 
 ## Improve a recipe
 
-Start in [inference data](src/data/recipes/) or [training data](src/data/training/). For a benchmark change, include the model revision, GPU count, software versions and the command that produced the result. Remove credentials and private logs before sharing.
+Start in [inference data](src/data/recipes/) or [training data](src/data/training/). For each measurement, record the model revision, GPU count, VM or bare metal, software versions and the exact launch arguments used for that run. If an older run is missing a setting, leave it unknown rather than copying the current recipe. Remove credentials and private logs before sharing.
 
-Run `bun run ci` before opening a pull request. It audits dependencies, checks types, runs the tests, builds the site and verifies the published files. Cloudflare deploys merged changes from `main`.
+Use `bun run lint` to check formatting and lint rules with Ultracite and Biome. Run `bun run fix` to apply automatic fixes.
+
+Run `bun run ci` before opening a pull request. It audits dependencies, checks formatting, lint rules and types, runs the tests, builds the site and verifies the published files. Cloudflare deploys merged changes from `main`.
 
 [Report a problem](https://github.com/hotaisle/hotaisle-recipes/issues/new) · [Report a vulnerability privately](https://github.com/hotaisle/hotaisle-recipes/security/advisories/new) · [MIT license](LICENSE)

@@ -1,0 +1,39 @@
+---
+import { Cpu } from 'lucide-react';
+import Publisher from '@/components/Publisher.astro';
+
+interface Props {
+	hardware?: string;
+	headingId?: string;
+	memory?: string;
+	name: string;
+	publisher?: string;
+}
+const {
+	name,
+	publisher,
+	hardware = 'AMD MI300X',
+	memory = '192 GB per GPU',
+	headingId = 'configure-title',
+} = Astro.props;
+---
+<aside class="configurator" aria-labelledby={headingId}>
+  <header class="config-head">
+    {publisher && <Publisher publisher={publisher}/>}
+    <Cpu aria-hidden="true" size={19}/>
+    <strong aria-hidden="true">{name}</strong>
+    <div class="config-specs">
+      <h2 id={headingId}>{hardware}</h2>
+      <span>{memory}</span>
+    </div>
+  </header>
+  <div class="config-options" role="region" aria-label="Recipe settings" tabindex="0"><slot /></div>
+</aside>
+
+<script>
+  const heading = document.querySelector('.model-heading h1')!;
+  const header = document.querySelector('.config-head')!;
+  new IntersectionObserver(([entry]) => {
+    header.toggleAttribute('data-compact', !entry.isIntersecting && entry.boundingClientRect.bottom <= 0);
+  }).observe(heading);
+</script>

@@ -1,12 +1,23 @@
 ---
-import { ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Search, SlidersHorizontal, CircleCheck, Cpu } from 'lucide-react';
-import Layout from '@/layouts/Layout.astro';
+import {
+	ArrowUp,
+	Check,
+	ChevronDown,
+	ChevronLeft,
+	ChevronRight,
+	CircleCheck,
+	Cpu,
+	Search,
+	SlidersHorizontal,
+} from 'lucide-react';
+import { configurations, models, testedCount } from '@/catalog.ts';
 import Publisher from '@/components/Publisher.astro';
-import { models, configurations, testedCount } from '@/catalog.ts';
-import { mi300xRental } from '@/lib/model-fit.ts';
+import Layout from '@/layouts/Layout.astro';
 import { catalogFamily, modelSearchText } from '@/lib/fit-search.ts';
+import { mi300xRental } from '@/lib/model-fit.ts';
 import '@/styles/catalog.css';
-const engines = [...new Set(configurations.flatMap(c => c.engine ? [c.engine] : []))].sort();
+
+const engines = [...new Set(configurations.flatMap((c) => (c.engine ? [c.engine] : [])))].sort();
 const columns = ['MI300X GPUs', 'Engine', 'Test status', 'Hourly rate'];
 ---
 <Layout title="Run AI models on AMD MI300X" description="Compare inference engines, hardware test results and rental costs on AMD MI300X GPUs. Choose a model and copy launch commands or an agent prompt.">

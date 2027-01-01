@@ -11,8 +11,17 @@ interface PublishedLaunch {
 
 interface Publication {
 	coverage: Record<
-		'standard' | 'experimental' | 'historical' | 'single' | 'access' | 'missing' |
-		'multiNode' | 'unsupported' | 'failed' | 'untested', number
+		| 'standard'
+		| 'experimental'
+		| 'historical'
+		| 'single'
+		| 'access'
+		| 'missing'
+		| 'multiNode'
+		| 'unsupported'
+		| 'failed'
+		| 'untested',
+		number
 	>;
 	experimentalRecipes: [string, PublishedLaunch][];
 	historicalRecipes: [string, PublishedLaunch][];
@@ -20,7 +29,9 @@ interface Publication {
 }
 
 // Build-time data only. The workbench fetches one selection's history on demand.
-const publication: Publication = JSON.parse(readFileSync('src/data/recipes/public-history.json', 'utf8'));
+const publication: Publication = JSON.parse(
+	readFileSync('src/data/recipes/public-history.json', 'utf8')
+);
 export const { histories, coverage } = publication;
 export const experimentalRecipes = new Map(publication.experimentalRecipes);
 export const historicalRecipes = new Map(publication.historicalRecipes);

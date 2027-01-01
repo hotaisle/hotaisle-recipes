@@ -1,9 +1,18 @@
 ---
-import { CalendarClock, FileCheck2, FileCode2, KeyRound, Power, ScanEye, ShieldCheck } from 'lucide-react';
-import Layout from '@/layouts/Layout.astro';
+import {
+	CalendarClock,
+	FileCheck2,
+	FileCode2,
+	KeyRound,
+	Power,
+	ScanEye,
+	ShieldCheck,
+} from 'lucide-react';
 import { configurations, testedCount } from '@/catalog.ts';
+import Layout from '@/layouts/Layout.astro';
 import { consoleUrl, repository } from '@/site.ts';
-const selected = configurations.find(c => c.tested);
+
+const selected = configurations.find((c) => c.tested);
 ---
 <Layout title="Security and verification" description="Check recipe downloads with SHA-256, verify your SSH connection, reach the model without exposing its API to the internet and end your GPU rental.">
   <article class="wrap security">
