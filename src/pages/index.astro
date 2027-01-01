@@ -11,7 +11,7 @@ import {
 	SlidersHorizontal,
 } from 'lucide-react';
 import { configurations, models, testedCount } from '@/catalog.ts';
-import { trellis } from '@/compatibility.ts';
+import { trellis, trellisSearch } from '@/compatibility.ts';
 import Publisher from '@/components/Publisher.astro';
 import Layout from '@/layouts/Layout.astro';
 import { catalogFamily, modelSearchText } from '@/lib/fit-search.ts';
@@ -20,16 +20,6 @@ import '@/styles/catalog.css';
 
 const engines = [...new Set(configurations.flatMap((c) => (c.engine ? [c.engine] : [])))].sort();
 const columns = ['MI300X GPUs', 'Engine', 'Test status', 'Hourly rate'];
-const trellisSearch = {
-	gpu: null,
-	engine: null,
-	nodes: 0,
-	status: trellis.status,
-	href: trellis.path,
-	text: modelSearchText(
-		`${trellis.publisher}/${trellis.name} 3D mesh text to 3D image to 3D ${trellis.status}`
-	),
-};
 ---
 <Layout title="Run AI models on AMD MI300X" description="Compare inference engines, hardware test results and rental costs on AMD MI300X GPUs. Choose a model and copy launch commands or an agent prompt.">
   <section class="hero" aria-labelledby="headline">

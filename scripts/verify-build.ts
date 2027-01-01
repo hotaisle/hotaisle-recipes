@@ -25,7 +25,7 @@ const aliases = new Map(models.map((model) => [model.path, defaultConfig(model).
 const demos = ['/private-inference', ...RECIPES.map(recipePath)];
 const tinygrad = '/training/tinygrad';
 const trainingPaths = ['', '/1', '/2', '/4', '/4-of-8'].map((suffix) => tinygrad + suffix);
-const guides = ['security', 'import'] as const;
+const guides = ['security', 'import', 'models/trellis-3'] as const;
 const urls = new Set(
 	[
 		'/',
@@ -50,6 +50,7 @@ for (const asset of ['/catalog.json', '/llms-full.txt', '/security']) {
 }
 for (const doc of [summary, allRecipes]) {
 	assert(doc.includes(`${origin}/import.md`), 'Missing model import guide');
+	assert(doc.includes(`${origin}/models/trellis-3.md`), 'Missing TRELLIS.3 compatibility guide');
 }
 for (const guide of guides) {
 	const page = read(`${guide}/index.html`);

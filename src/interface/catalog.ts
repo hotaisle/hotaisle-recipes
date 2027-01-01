@@ -1,15 +1,7 @@
 import { requiredAttribute, requiredElement } from '@/interface/dom.ts';
-import { matchesModel, modelSearchTerms, orderModels } from '@/lib/fit-search.ts';
+import { type CatalogOption, catalogFilter, orderModels } from '@/lib/fit-search.ts';
 import { MI300X_BARE_METAL_CENTS, MI300X_VM_CENTS } from '@/lib/pricing.ts';
 
-interface Option {
-	engine: string | null;
-	gpu: number | null;
-	href: string;
-	nodes: number;
-	status: string;
-	text: string;
-}
 interface Family {
 	autoOpen: boolean;
 	body: HTMLUListElement;
@@ -36,7 +28,7 @@ const empty = requiredElement(document, '#empty');
 const items = list.querySelectorAll('li');
 const rows = Array.from(items, (li) => ({
 	li,
-	options: JSON.parse(requiredAttribute(li, 'data-options')) as Option[],
+	options: JSON.parse(requiredAttribute(li, 'data-options')) as CatalogOption[],
 	link: requiredElement<HTMLAnchorElement>(li, 'a'),
 }));
 const names = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
@@ -198,7 +190,7 @@ function showFamilies(resultCount: number) {
 	}
 }
 
-function showMatch(link: HTMLAnchorElement, options: Option[]) {
+function showMatch(link: HTMLAnchorElement, options: CatalogOption[]) {
 	const [first] = options;
 	const counts = [...new Set(options.flatMap((o) => (o.gpu ? [o.gpu] : [])))].sort();
 	const engines = new Set(options.flatMap((o) => (o.engine ? [o.engine] : [])));
@@ -221,18 +213,12 @@ function showMatch(link: HTMLAnchorElement, options: Option[]) {
 }
 
 function update() {
-	const gpu = new FormData(form).get('gpus');
-	const terms = modelSearchTerms(input.value);
+	const gpu = String(new FormData(form).get('gpus') ?? '');
+	const match = catalogFilter(input.value, gpu, engine.value, tested.checked);
 	const grouped = sort.value === 'family';
-	const matches: { row: (typeof rows)[number]; found: Option[] }[] = [];
+	const matches: { row: (typeof rows)[number]; found: CatalogOption[] }[] = [];
 	for (const row of rows) {
-		const found = row.options.filter(
-			(o) =>
-				(!gpu || String(o.gpu) === gpu) &&
-				(!engine.value || o.engine === engine.value) &&
-				(!tested.checked || o.status === 'Tested') &&
-				matchesModel(o.text, terms)
-		);
+		const found = row.options.filter(match);
 		if (found.length) {
 			matches.push({ row, found });
 		} else {
