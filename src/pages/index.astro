@@ -1,5 +1,5 @@
 ---
-import { Check, ChevronDown, ChevronRight, Search, SlidersHorizontal, CircleCheck, Cpu } from 'lucide-react';
+import { ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Search, SlidersHorizontal, CircleCheck, Cpu } from 'lucide-react';
 import Layout from '@/layouts/Layout.astro';
 import Publisher from '@/components/Publisher.astro';
 import { models, configurations, testedCount } from '@/catalog.ts';
@@ -29,7 +29,7 @@ const columns = ['MI300X GPUs', 'Engine', 'Test status', 'Hourly rate'];
   <section id="models" class="wrap directory" aria-labelledby="catalog-title">
     <div class="heading-row">
       <h2 id="catalog-title">Models <output id="count" for="search engine tested">{models.length}</output></h2>
-      <a class="quiet workbench-link" href="/workbench?model=custom" data-event="workbench">Use a Hugging Face URL</a>
+      <a class="quiet import-link" href="/import" data-event="import">Import a model</a>
     </div>
     <form id="filters" role="search" action="/#models" autocomplete="off">
       <label class="search-box"><Search aria-hidden="true" size={19}/><input id="search" type="search" placeholder="Search models or publishers" aria-label="Search models or publishers" maxlength="100" data-event="search"/><kbd>/</kbd></label>
@@ -41,6 +41,19 @@ const columns = ['MI300X GPUs', 'Engine', 'Test status', 'Hourly rate'];
       <label class="selector sort" for="sort"><SlidersHorizontal size={15} aria-hidden="true"/><select id="sort" name="sort" aria-label="Sort or group models" data-event="sort"><option value="">Featured</option><option value="family">Model family</option><option value="recent">Newest</option><option value="name">Name A–Z</option><option value="gpus">Fewest GPUs</option></select><ChevronDown size={15} aria-hidden="true"/></label>
     </form>
     <noscript>All models are listed below. Use your browser’s Find to search.</noscript>
+    <nav id="pagination" aria-label="Model pages" hidden>
+      <span id="page-range"></span>
+      <div class="page-controls">
+        <a id="previous-page" aria-label="Previous page" data-event="pagination"><ChevronLeft size={17} aria-hidden="true"/></a>
+        <div id="page-links"></div>
+        <label class="page-picker">
+          <select id="page-select" aria-label="Jump to model page" data-event="pagination"></select>
+          <ChevronDown size={15} aria-hidden="true"/>
+        </label>
+        <a id="next-page" aria-label="Next page" data-event="pagination"><ChevronRight size={17} aria-hidden="true"/></a>
+      </div>
+      <a class="filter-jump" href="#models" data-event="catalog"><ArrowUp size={15} aria-hidden="true"/> Filters</a>
+    </nav>
     <div class="directory-grid">
       <template id="family-template">
         <details class="family">
@@ -74,10 +87,9 @@ const columns = ['MI300X GPUs', 'Engine', 'Test status', 'Hourly rate'];
           </li>;
         })}
       </ul>
-      <div id="empty" hidden><h3>No matching configurations</h3><p>Try fewer filters or check a model in the <a href="/workbench?model=custom">workbench</a>.</p><button type="reset" form="filters" class="button">Clear filters</button></div>
+      <div id="empty" hidden><h3>No matching configurations</h3><p>Try fewer filters or <a href="/import" data-event="import">paste a Hugging Face model ID or recipe URL</a>.</p><button type="reset" form="filters" class="button">Clear filters</button></div>
     </div>
-    <div class="more"><button class="button" id="more" type="button" hidden>Show more models <ChevronDown size={16} aria-hidden="true"/></button></div>
-    <p class="fineprint">Tested means the listed build ran on Hot Aisle hardware, not necessarily on the rental type shown. Prices are per machine. Console shows your team’s rate before you rent.</p>
+    <p class="fineprint"><span>Tested builds ran on Hot Aisle hardware.</span> <span>Your rental may differ.</span> <span>Console shows your team’s rate per machine.</span></p>
   </section>
   <script src="../interface/catalog.ts"></script>
 </Layout>
