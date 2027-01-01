@@ -1,5 +1,6 @@
 import type { Configuration } from '@/catalog.ts';
 import { configurations, models, testedCount } from '@/catalog.ts';
+import { trellis } from '@/compatibility.ts';
 import { RECIPES, recipePath } from '@/lib/inference-recipes.ts';
 import { openUncensoredModel } from '@/lib/open-uncensored.ts';
 import { ggufVariant } from '@/lib/step-gguf.ts';
@@ -135,8 +136,18 @@ export const shareCards = new Map<string, ShareCard>([
 		'/',
 		{
 			headline: 'Run AI models on AMD MI300X',
-			accent: `${models.length} models`,
+			accent: `${models.length + 1} models`,
 			detail: `${configurations.length} configurations, ${testedCount} tested`,
+		},
+	],
+	[
+		trellis.path,
+		{
+			publisher: trellis.publisher,
+			headline: trellis.name,
+			accent: 'Text and images to 3D meshes',
+			detail: trellis.status,
+			evidence: 'MI300X compatibility unknown',
 		},
 	],
 	[

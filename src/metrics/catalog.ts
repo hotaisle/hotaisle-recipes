@@ -10,7 +10,7 @@ import { changesRecipe, measuredGpu, pageType, publicId, trainingRoute } from '.
 
 interface Route {
 	model: string;
-	selection: string;
+	selection?: string;
 }
 const routes: Record<string, Route> = routesJson;
 const selections: Record<string, string> = selectionsJson;

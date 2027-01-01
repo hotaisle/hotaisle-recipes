@@ -147,6 +147,20 @@ test('links a scoped landing and Console intent without asserting an arrival, al
 	expect(JSON.stringify([points, events])).not.toMatch(identifyingHeaders);
 });
 
+test('a compatibility page has no recipe, GPU count or memory calculator', async () => {
+	const { points, submit } = capture();
+	const page = '/models/trellis-3';
+	await submit({ type: 'view', page, id: 'model' });
+	await submit({ type: 'fit', page, id: 'fit_1', engine: 'vllm' }, 400);
+	expect(points).toEqual([
+		{
+			indexes: ['view'],
+			doubles: [1, 0],
+			blobs: ['model', 'model', '', 'trellis-3', '', '', '', ''],
+		},
+	]);
+});
+
 test('only a completed private demo prompt copy is a hotOS demo action', async () => {
 	const { env, events } = capture();
 	const prompt = { page: '/private-inference/qwen3', type: 'copy', id: 'copy-prompt', visit };

@@ -7,7 +7,7 @@ import selections from './src/generated/selections.json';
 import { resolveLink } from './src/routing.ts';
 import { origin } from './src/site.ts';
 
-const nonCanonicalPage = /^\/(?:models\/[^/]+|404(?:\.html)?)\/?$/u;
+const trailingSlash = /\/$/u;
 
 export default defineConfig({
 	site: origin,
@@ -18,8 +18,11 @@ export default defineConfig({
 	integrations: [
 		react(),
 		sitemap({
-			// Saved /models/<slug> links show the default configuration at its own canonical URL.
-			filter: (page) => !nonCanonicalPage.test(new URL(page).pathname),
+			// Model shortcuts have a canonical configuration. Compatibility pages stand alone.
+			filter: (page) => {
+				const path = new URL(page).pathname.replace(trailingSlash, '');
+				return path !== '/404' && path !== '/404.html' && !Object.hasOwn(redirects, path);
+			},
 		}),
 	],
 	server: { host: 'localhost', port: 4188 },

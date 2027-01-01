@@ -11,6 +11,7 @@ import {
 	SlidersHorizontal,
 } from 'lucide-react';
 import { configurations, models, testedCount } from '@/catalog.ts';
+import { trellis } from '@/compatibility.ts';
 import Publisher from '@/components/Publisher.astro';
 import Layout from '@/layouts/Layout.astro';
 import { catalogFamily, modelSearchText } from '@/lib/fit-search.ts';
@@ -19,6 +20,16 @@ import '@/styles/catalog.css';
 
 const engines = [...new Set(configurations.flatMap((c) => (c.engine ? [c.engine] : [])))].sort();
 const columns = ['MI300X GPUs', 'Engine', 'Test status', 'Hourly rate'];
+const trellisSearch = {
+	gpu: null,
+	engine: null,
+	nodes: 0,
+	status: trellis.status,
+	href: trellis.path,
+	text: modelSearchText(
+		`${trellis.publisher}/${trellis.name} 3D mesh text to 3D image to 3D ${trellis.status}`
+	),
+};
 ---
 <Layout title="Run AI models on AMD MI300X" description="Compare inference engines, hardware test results and rental costs on AMD MI300X GPUs. Choose a model and copy launch commands or an agent prompt.">
   <section class="hero" aria-labelledby="headline">
@@ -39,7 +50,7 @@ const columns = ['MI300X GPUs', 'Engine', 'Test status', 'Hourly rate'];
   </section>
   <section id="models" class="wrap directory" aria-labelledby="catalog-title">
     <div class="heading-row">
-      <h2 id="catalog-title">Models <output id="count" for="search engine tested">{models.length}</output></h2>
+      <h2 id="catalog-title">Models <output id="count" for="search engine tested">{models.length + 1}</output></h2>
       <a class="quiet import-link" href="/import" data-event="import">Import a model</a>
     </div>
     <form id="filters" role="search" action="/#models" autocomplete="off">
@@ -97,6 +108,16 @@ const columns = ['MI300X GPUs', 'Engine', 'Test status', 'Hourly rate'];
             </a>
           </li>;
         })}
+        <li data-options={JSON.stringify([trellisSearch])} data-release="" data-name={trellis.name} data-family={catalogFamily({checkpoint: `${trellis.publisher}/${trellis.name}`})}>
+          <a class="model-grid model-row" href={trellis.path} data-model={trellis.slug} data-event="model">
+            <span class="identity"><Publisher publisher={trellis.publisher}/><span><strong>{trellis.name}</strong><small>{trellis.publisher}</small></span></span>
+            <span class="gpu-value">—</span>
+            <span class="engine-value">—</span>
+            <span class="status">{trellis.status}</span>
+            <span class="rate">—</span>
+            <ChevronRight className="go" size={18} aria-hidden="true"/>
+          </a>
+        </li>
       </ul>
       <div id="empty" hidden><h3>No matching configurations</h3><p>Try fewer filters or <a href="/import" data-event="import">paste a Hugging Face model ID or recipe URL</a>.</p><button type="reset" form="filters" class="button">Clear filters</button></div>
     </div>

@@ -1,5 +1,6 @@
 import type { Configuration } from '@/catalog.ts';
 import { defaultConfig, models } from '@/catalog.ts';
+import { trellis } from '@/compatibility.ts';
 import { lifecycle, manualLaunch } from '@/lifecycle/index.ts';
 import { manifest } from '@/manifest.ts';
 import { origin } from '@/site.ts';
@@ -29,7 +30,20 @@ interface InferenceEntry {
 	url: string;
 }
 
+const compatibility = [
+	{
+		name: trellis.name,
+		publisher: trellis.publisher,
+		status: trellis.status,
+		url: origin + trellis.path,
+		markdown: `${origin}${trellis.path}.md`,
+		source: trellis.source,
+		gallery: trellis.gallery,
+	},
+];
+
 interface RecipeIndex {
+	compatibility: typeof compatibility;
 	hardware: string;
 	models: { checkpoint: string; url: string; configurations: InferenceEntry[] }[];
 	schema: 1;
@@ -82,7 +96,13 @@ async function buildIndex(): Promise<RecipeIndex> {
 			async (config) => (await selection(config)).entry
 		),
 	}));
-	return { schema: 1, hardware: 'AMD Instinct MI300X', models: entries, training: trainingIndex };
+	return {
+		schema: 1,
+		hardware: 'AMD Instinct MI300X',
+		models: entries,
+		compatibility,
+		training: trainingIndex,
+	};
 }
 
 // Share the compact records between the two static indexes, not the manifest bodies or prompts.

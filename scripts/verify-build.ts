@@ -151,6 +151,13 @@ assert(
 );
 const index = JSON.parse(read('catalog.json'));
 assert.equal(index.models.length, models.length);
+for (const guide of index.compatibility) {
+	const path = new URL(guide.url).pathname;
+	assert.equal(guide.markdown, `${origin}${path}.md`);
+	const document = read(`${path.slice(1)}.md`);
+	assert(document.includes(guide.gallery) && document.includes(guide.source), path);
+	assert(!read(`${path.slice(1)}/index.html`).includes('Rent in Console'), path);
+}
 const entries = new Map<string, string>();
 for (const model of index.models) {
 	for (const config of model.configurations) {

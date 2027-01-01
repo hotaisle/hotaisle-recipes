@@ -21,7 +21,7 @@ function inlineMarkdown(guide: string, node: Element) {
 }
 
 // Parse only at build time, in inert template content disconnected from the document.
-export function guideMarkdown(guide: 'security' | 'import', html: string) {
+export function guideMarkdown(guide: 'security' | 'import' | `models/${string}`, html: string) {
 	const window = new Window({
 		settings: {
 			enableJavaScriptEvaluation: false,
@@ -39,7 +39,7 @@ export function guideMarkdown(guide: 'security' | 'import', html: string) {
 			assert(value, `Missing ${guide} content: ${selector}`);
 			return text(value);
 		}
-		const scope = guide === 'security' ? 'main article' : '#fit-wait';
+		const scope = guide === 'import' ? '#fit-wait' : 'main article';
 		for (const item of page.querySelectorAll(`${scope} .sr-only, ${scope} svg`)) {
 			item.remove();
 		}
@@ -49,20 +49,7 @@ export function guideMarkdown(guide: 'security' | 'import', html: string) {
 		const title = block('main h1');
 		const action = guide === 'import' ? title : `Open ${title}`;
 		const sections = [`# ${title}`, `[${action} in your browser](${origin}/${guide})`];
-		if (guide === 'security') {
-			const article = page.querySelector(scope);
-			assert(article, 'Missing security article');
-			assert(
-				article.querySelector('#end-rental p') && article.querySelector('#privacy p'),
-				'Missing security guidance'
-			);
-			for (const element of article.querySelectorAll('h2, p, .links a')) {
-				const label = text(element.textContent);
-				if (label) {
-					sections.push(element.localName === 'h2' ? `## ${label}` : label);
-				}
-			}
-		} else {
+		if (guide === 'import') {
 			// The calculator renders hidden templates for different models. Publish only
 			// instructions and assumptions, never a default price, command or fit result.
 			const description = page
@@ -76,6 +63,23 @@ export function guideMarkdown(guide: 'security' | 'import', html: string) {
 				block('#fit-estimate-note'),
 				`Review [security and verification](${origin}/security) before renting.`
 			);
+		} else {
+			const article = page.querySelector(scope);
+			assert(article, `Missing ${guide} article`);
+			if (guide === 'security') {
+				assert(
+					article.querySelector('#end-rental p') && article.querySelector('#privacy p'),
+					'Missing security guidance'
+				);
+			}
+			for (const element of article.querySelectorAll(
+				'h2, p, .links a, .model-heading a, .overview a'
+			)) {
+				const label = text(element.textContent);
+				if (label) {
+					sections.push(element.localName === 'h2' ? `## ${label}` : label);
+				}
+			}
 		}
 		return `${sections.join('\n\n')}\n`;
 	} finally {

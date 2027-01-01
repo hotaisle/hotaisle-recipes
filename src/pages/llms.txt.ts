@@ -1,3 +1,4 @@
+import { trellis } from '@/compatibility.ts';
 import { trainingIndex } from '@/recipe-index.ts';
 import { origin, repository } from '@/site.ts';
 
@@ -29,6 +30,7 @@ Check current team offers and SSH host keys in Console. Get fresh approval befor
 
 - [Recipe browser](${origin}/): Choose a configuration to adjust settings and review run history on its model page.
 - [Import a model](${origin}/import): For public Hugging Face models outside the catalog. [How memory is estimated](${origin}/import.md). Weight size alone does not establish fit.
+- [Microsoft TRELLIS.3 compatibility](${origin}${trellis.path}.md): No public weights or launch recipe. Includes Microsoft’s gallery.
 - [Source and feedback](${repository})
 `,
 		{ headers: { 'Content-Type': 'text/plain; charset=utf-8' } }

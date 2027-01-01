@@ -1,3 +1,4 @@
+import { trellis } from '@/compatibility.ts';
 import demos from '@/generated/demos.json';
 import trainingJson from '@/generated/training.json';
 
@@ -152,7 +153,7 @@ export function pageType(path: string) {
 
 // Call only after validating the page against the public routes.
 export function hasFitTools(page: string) {
-	return page === '/import' || page.startsWith('/models/');
+	return page === '/import' || (page.startsWith('/models/') && page !== trellis.path);
 }
 
 // Navigating to a directory or the importer clears the previous recipe's dimensions.

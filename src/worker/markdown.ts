@@ -2,7 +2,7 @@ import routesJson from '@/generated/routes.json';
 import { pageType } from '@/metrics/protocol.ts';
 import { origin } from '@/site.ts';
 
-const routes: Record<string, { selection: string }> = routesJson;
+const routes: Record<string, { model: string; selection?: string }> = routesJson;
 const discovery =
 	'</llms.txt>; rel="index"; type="text/plain", </catalog.json>; rel="collection"; type="application/json", </sitemap-index.xml>; rel="sitemap"';
 
@@ -23,7 +23,8 @@ function markdownPath(path: string) {
 		return '/recipes/tinygrad.md';
 	}
 	if (Object.hasOwn(routes, path)) {
-		return `/recipes/${routes[path].selection}.md`;
+		const { selection } = routes[path];
+		return selection ? `/recipes/${selection}.md` : `${path}.md`;
 	}
 }
 

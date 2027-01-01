@@ -3,7 +3,7 @@ import { hardware, inline, link, recipeIndex, trainingHardware } from '@/recipe-
 import { origin } from '@/site.ts';
 
 export async function GET() {
-	const { models, training, hardware: gpu } = await recipeIndex();
+	const { models, training, hardware: gpu, compatibility } = await recipeIndex();
 	const { model, engine: trainer } = training.configurations[0];
 	const lines = [
 		'# Hot Aisle Recipes',
@@ -39,6 +39,12 @@ export async function GET() {
 		const url = origin + recipePath(demo);
 		lines.push(
 			`- ${link(demo.name, url)}: ${inline(demo.task)}. ${link('Markdown', `${url}.md`)}`
+		);
+	}
+	lines.push('', '## Compatibility notes (no launch recipes)', '');
+	for (const guide of compatibility) {
+		lines.push(
+			`- ${link(`${guide.publisher} ${guide.name}`, guide.markdown)}: ${guide.status}.`
 		);
 	}
 	lines.push(

@@ -17,6 +17,7 @@ const assets = new Map([
 	[runner, '#!/bin/bash'],
 	['/security.md', '# Verification'],
 	['/import.md', '# Import a model'],
+	['/models/trellis-3.md', '# TRELLIS.3'],
 	['/private-inference.md', '# Demos'],
 	['/private-inference/qwen3.md', '# Private Qwen3'],
 ]);
@@ -74,6 +75,7 @@ test.each([
 	[configuration, '# DeepSeek R1'],
 	['/models/deepseek-r1-0528?utm_source=test', '# DeepSeek R1'],
 	['/models/qwen3-8b/inspect/qwen3-8b', '# Inspect only'],
+	['/models/trellis-3', '# TRELLIS.3'],
 	['/security', '# Verification'],
 	['/import?recipe=https%3A%2F%2Fexample.org%2Fprivate', '# Import a model'],
 	['/private-inference', '# Demos'],
