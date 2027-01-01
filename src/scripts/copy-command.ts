@@ -31,17 +31,27 @@ export function renderInstruction(target: HTMLElement, text: string) {
 }
 
 export function showCopyFeedback(button: HTMLButtonElement, status: 'success' | 'error') {
-	const site = button.ownerDocument.defaultView!;
-	const feedback = button.querySelector('[data-copy-feedback]') ??
-		button.parentElement?.querySelector(':scope > [data-copy-feedback]') ?? button;
+	const site = button.ownerDocument.defaultView;
+	if (!site) {
+		return;
+	}
+	const feedback =
+		button.querySelector('[data-copy-feedback]') ??
+		button.parentElement?.querySelector(':scope > [data-copy-feedback]') ??
+		button;
 	button.dataset.copyStatus = status;
 	feedback.textContent = status === 'success' ? 'Copied' : 'Failed';
-	if (button.dataset.copyResetTimeout) site.clearTimeout(Number(button.dataset.copyResetTimeout));
-	button.dataset.copyResetTimeout = String(site.setTimeout(() => {
-		delete button.dataset.copyStatus;
-		feedback.textContent = feedback === button ? (button.dataset.copyDefaultLabel ?? 'Copy') : '';
-		delete button.dataset.copyResetTimeout;
-	}, 2000));
+	if (button.dataset.copyResetTimeout) {
+		site.clearTimeout(Number(button.dataset.copyResetTimeout));
+	}
+	button.dataset.copyResetTimeout = String(
+		site.setTimeout(() => {
+			delete button.dataset.copyStatus;
+			feedback.textContent =
+				feedback === button ? (button.dataset.copyDefaultLabel ?? 'Copy') : '';
+			delete button.dataset.copyResetTimeout;
+		}, 2000)
+	);
 }
 
 export function initializeCopyCommandScript(doc: Document = document): void {

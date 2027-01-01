@@ -1,6 +1,19 @@
 export const LAUNCH_FIELDS = [
-	'tp', 'cp', 'dp', 'moe', 'ep', 'reasoning', 'tool-call', 'speculative', 'role',
-	'transfer', 'cache', 'storage', 'write', 'concurrency', 'mamba',
+	'tp',
+	'cp',
+	'dp',
+	'moe',
+	'ep',
+	'reasoning',
+	'tool-call',
+	'speculative',
+	'role',
+	'transfer',
+	'cache',
+	'storage',
+	'write',
+	'concurrency',
+	'mamba',
 ] as const;
 
 export function sharedOption(params: URLSearchParams, key: string) {
@@ -37,11 +50,20 @@ export function rememberDisclosure(
 	let open: boolean;
 	const implicit = (params: URLSearchParams) => {
 		switch (key) {
-			case 'sizing': return params.has('context') || params.has('sequences');
-			case 'playground': return details.open;
-			case 'replay': return params.has('replay');
-			case 'commands': return params.has('open', 'recipe') || params.has('open', 'replay') || params.has('replay');
-			default: return defaultOpen;
+			case 'sizing':
+				return params.has('context') || params.has('sequences');
+			case 'playground':
+				return details.open;
+			case 'replay':
+				return params.has('replay');
+			case 'commands':
+				return (
+					params.has('open', 'recipe') ||
+					params.has('open', 'replay') ||
+					params.has('replay')
+				);
+			default:
+				return defaultOpen;
 		}
 	};
 	const restore = () => {
@@ -66,8 +88,19 @@ export function rememberDisclosure(
 				query.append('open', key);
 			} else {
 				// An explicit collapse takes precedence over shared settings and old anchors.
-				if (key === 'playground' || implicit(query)) query.append('closed', key);
-				if (url.hash && details.contains(details.ownerDocument.getElementById(url.hash.slice(1)))) url.hash = '';
+				if (key === 'playground' || implicit(query)) {
+					query.append('closed', key);
+				}
+				if (
+					url.hash &&
+					details.contains(
+						details.ownerDocument.querySelector(
+							`#${site.CSS.escape(url.hash.slice(1))}`
+						)
+					)
+				) {
+					url.hash = '';
+				}
 			}
 			replaceLink(site, url);
 		},

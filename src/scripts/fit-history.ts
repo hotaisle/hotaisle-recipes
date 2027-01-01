@@ -337,8 +337,12 @@ function statusStyle(status: HistoryEvent['status'], tested: boolean) {
 }
 
 function runOrigin(event: HistoryEvent) {
-	if (event.supplemental) return 'Supplemental test';
-	if (event.kind === 'catalog') return '';
+	if (event.supplemental) {
+		return 'Supplemental test';
+	}
+	if (event.kind === 'catalog') {
+		return '';
+	}
 	return event.kind === 'experiment' ? 'Experiment' : 'Historical record';
 }
 
@@ -348,13 +352,18 @@ const runIds = new WeakMap<HistoryEvent, string>();
 function configurationLink(doc: Document, event: HistoryEvent, prefix = 'Config') {
 	const label = `${prefix} ${event.configuration}`;
 	const id = runIds.get(event);
-	if (!id) return doc.createTextNode(label);
+	if (!id) {
+		return doc.createTextNode(label);
+	}
 	const link = doc.createElement('a');
 	link.href = `#${id}`;
 	link.dataset.event = 'history';
 	link.className = 'text-hot-orange-contrast whitespace-nowrap underline';
 	link.textContent = label;
-	link.setAttribute('aria-label', `${label}: view run from ${measurementDate(historyDate(event))}`);
+	link.setAttribute(
+		'aria-label',
+		`${label}: view run from ${measurementDate(historyDate(event))}`
+	);
 	return link;
 }
 
@@ -386,16 +395,24 @@ function runHeader(
 	const origin = doc.createElement('span');
 	origin.className = 'font-medium';
 	const label = runOrigin(event);
-	if (label) origin.append(label);
+	if (label) {
+		origin.append(label);
+	}
 	if (!grouped && event.configuration !== undefined) {
-		if (label) origin.append(' · ');
+		if (label) {
+			origin.append(' · ');
+		}
 		origin.append(configurationLink(doc, event, 'Configuration'));
 	}
 	if (!grouped && event.configurationLabel) {
-		if (origin.hasChildNodes()) origin.append(' · ');
+		if (origin.hasChildNodes()) {
+			origin.append(' · ');
+		}
 		appendConfiguration(origin, event.configurationLabel);
 	}
-	if (origin.hasChildNodes()) header.append(origin);
+	if (origin.hasChildNodes()) {
+		header.append(origin);
+	}
 	const config = grouped
 		? [`Build ${event.build}`]
 		: [event.engine, event.build, event.gpu, event.precision];
@@ -607,6 +624,16 @@ function explainRecipe(
 	}
 }
 
+function configurationName(event?: HistoryEvent) {
+	if (event?.configurationLabel) {
+		return event.configurationLabel;
+	}
+	if (event?.status === 'current') {
+		return 'Current recipe';
+	}
+	return (event && runOrigin(event)) || 'Earlier build';
+}
+
 function showConfigurations(
 	details: HTMLDetailsElement,
 	history: FitHistory | undefined,
@@ -646,8 +673,7 @@ function showConfigurations(
 		const group = runs.get(Number(number));
 		const current = group?.find(({ status }) => status === 'current');
 		const event = current ?? group?.[0];
-		const origin = event && runOrigin(event);
-		const values = [event?.configurationLabel ?? (current ? 'Current recipe' : origin || 'Earlier build')];
+		const values = [configurationName(event)];
 		if (event?.precision) {
 			values.push(event.precision);
 		}
@@ -765,10 +791,14 @@ function showTrend(
 	options: TimelineOptions
 ) {
 	const doc = target.ownerDocument;
+	const reference =
+		group.find((event) => event.status === 'current' && remaining.has(event)) ??
+		group.findLast((event) => remaining.has(event));
+	if (!reference) {
+		return;
+	}
 	const article = doc.createElement('article');
 	article.className = 'fit-trend';
-	const reference = group.find((event) => event.status === 'current' && remaining.has(event))
-		?? group.findLast((event) => remaining.has(event))!;
 	const { header, title } = trendHeader(doc, reference);
 	const note = doc.createElement('p');
 	note.className = 'text-muted-foreground mt-1';
@@ -896,7 +926,9 @@ function setupTimeline(doc: Document, site: Window) {
 	const restorePage = () => {
 		const query = new URLSearchParams(site.location.search);
 		const saved = sharedOption(query, 'historyFilter');
-		const index = saved ? Array.from(filter.options).findIndex(({ value }) => value === saved) : 0;
+		const index = saved
+			? Array.from(filter.options).findIndex(({ value }) => value === saved)
+			: 0;
 		filter.selectedIndex = Math.max(0, index);
 		applyFilter();
 		const page = Number(sharedOption(query, 'historyPage'));
@@ -981,12 +1013,21 @@ function setupTimeline(doc: Document, site: Window) {
 		}
 		if (events.length) {
 			restorePage();
-			site.addEventListener('popstate', () => {
-				const params = new URLSearchParams(site.location.search);
-				const page = Number(sharedOption(params, 'historyPage') ?? 1);
-				const label = sharedOption(params, 'historyFilter') ?? '';
-				if (page !== pageStart / PAGE_SIZE + 1 || label !== (filter.selectedIndex > 0 ? filter.value : '')) restorePage();
-			}, { signal: historyController.signal });
+			site.addEventListener(
+				'popstate',
+				() => {
+					const params = new URLSearchParams(site.location.search);
+					const page = Number(sharedOption(params, 'historyPage') ?? 1);
+					const label = sharedOption(params, 'historyFilter') ?? '';
+					if (
+						page !== pageStart / PAGE_SIZE + 1 ||
+						label !== (filter.selectedIndex > 0 ? filter.value : '')
+					) {
+						restorePage();
+					}
+				},
+				{ signal: historyController.signal }
+			);
 		} else {
 			pageCharts.abort();
 			trends.replaceChildren();
@@ -1087,4 +1128,3 @@ export function setupHistoryMeasurements(doc: Document, site: Window, retryFocus
 	};
 	return { select, load };
 }
-

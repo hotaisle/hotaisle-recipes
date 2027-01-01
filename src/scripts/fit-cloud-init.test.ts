@@ -305,7 +305,7 @@ function runuser() {
 function installOmp(
 	script: string,
 	home: string,
-	{ tag = 'v42.0.1', manifest = `${OMP_DIGEST}  omp-linux-x64` } = {}
+	{ tag = 'v42.0.1', manifest: checksums = `${OMP_DIGEST}  omp-linux-x64` } = {}
 ) {
 	return spawnSync(['bash', '-c', `${OMP_HARNESS}${script}`], {
 		env: {
@@ -313,7 +313,7 @@ function installOmp(
 			TMPDIR: home,
 			PATH: '/usr/bin:/bin',
 			TAG: tag,
-			MANIFEST: manifest,
+			MANIFEST: checksums,
 		},
 		timeout: 2000,
 	});
@@ -342,7 +342,10 @@ describe('Cloud-init integrity', () => {
 			expect(get.headers.get(header)).toBe(digest);
 			expect(await get.arrayBuffer()).toEqual(bytes);
 			for (const url of [path, pinned]) {
-				const head = bootResponse(url, { method: 'HEAD', headers: { [header]: 'f'.repeat(64) } });
+				const head = bootResponse(url, {
+					method: 'HEAD',
+					headers: { [header]: 'f'.repeat(64) },
+				});
 				expect(head.status).toBe(200);
 				expect(head.headers.get(header)).toBe(digest);
 				expect(head.body).toBeNull();
@@ -350,47 +353,68 @@ describe('Cloud-init integrity', () => {
 		}
 	);
 
-	test.each(['GET', 'HEAD'])('refuses byte drift and swapped configurations on %s', async (method) => {
-		const body = await bootResponse(recipe).text();
-		const drift = new CryptoHasher('sha256').update(`${body}\n`).digest('hex');
-		const pin = new CryptoHasher('sha256').update(body).digest('hex');
-		const presetPin = bootResponse(preset, { method: 'HEAD' }).headers.get(header);
-		const otherEngine = modelCloudInitPath(FIT_MODELS[0], { ...DEFAULT_FIT_SETTINGS, engine: 'sglang' });
-		const headPin = bootResponse(recipeCloudInitPath('Qwen/Qwen3.8', 0), { method: 'HEAD' }).headers.get(header);
-		for (const path of [
-			pinnedCloudInitPath(recipe, drift),
-			pinnedCloudInitPath(`${recipe}&omp=1`, pin),
-			pinnedCloudInitPath(otherEngine, presetPin),
-			pinnedCloudInitPath(recipeCloudInitPath('Qwen/Qwen3.8', 1), headPin),
-		]) {
-			const response = bootResponse(path, { method, headers: { [header]: pin } });
-			expect(response.status).toBe(412);
-			expect(response.headers.has(header)).toBe(false);
-			expect(response.headers.get('Cache-Control')).toContain('no-store');
-			if (method === 'HEAD') expect(response.body).toBeNull();
-			expect(await response.text()).not.toContain('#cloud-config');
+	test.each(['GET', 'HEAD'])(
+		'refuses byte drift and swapped configurations on %s',
+		async (method) => {
+			const body = await bootResponse(recipe).text();
+			const drift = new CryptoHasher('sha256').update(`${body}\n`).digest('hex');
+			const pin = new CryptoHasher('sha256').update(body).digest('hex');
+			const presetPin = bootResponse(preset, { method: 'HEAD' }).headers.get(header);
+			const otherEngine = modelCloudInitPath(FIT_MODELS[0], {
+				...DEFAULT_FIT_SETTINGS,
+				engine: 'sglang',
+			});
+			const headPin = bootResponse(recipeCloudInitPath('Qwen/Qwen3.8', 0), {
+				method: 'HEAD',
+			}).headers.get(header);
+			const paths = [
+				pinnedCloudInitPath(recipe, drift),
+				pinnedCloudInitPath(`${recipe}&omp=1`, pin),
+				pinnedCloudInitPath(otherEngine, presetPin),
+				pinnedCloudInitPath(recipeCloudInitPath('Qwen/Qwen3.8', 1), headPin),
+			];
+			await Promise.all(
+				paths.map(async (path) => {
+					const response = bootResponse(path, { method, headers: { [header]: pin } });
+					expect(response.status).toBe(412);
+					expect(response.headers.has(header)).toBe(false);
+					expect(response.headers.get('Cache-Control')).toContain('no-store');
+					if (method === 'HEAD') {
+						expect(response.body).toBeNull();
+					}
+					expect(await response.text()).not.toContain('#cloud-config');
+				})
+			);
 		}
-	});
+	);
 
-	test.each(['GET', 'HEAD'])('rejects missing, malformed and duplicate pin values on %s', (method) => {
-		const digest = bootResponse(recipe, { method: 'HEAD' }).headers.get(header)!;
-		const pinned = pinnedCloudInitPath(recipe, digest);
-		for (const path of [
-			`${recipe}&sha256`,
-			`${recipe}&sha256=${digest.slice(1)}`,
-			`${recipe}&sha256=${'g'.repeat(64)}`,
-			`${recipe}&sha256=${digest}%0A`,
-			`${pinned}&sha256=${digest}`,
-			`${pinned}&%73ha256=${'0'.repeat(64)}`,
-			`${recipe}&sha256=&sha256=${digest}`,
-			`${pinned}&omp=1&omp=1`,
-		]) {
-			const response = bootResponse(path, { method });
-			expect(response.status).toBe(400);
-			expect(response.headers.has(header)).toBe(false);
-			if (method === 'HEAD') expect(response.body).toBeNull();
+	test.each(['GET', 'HEAD'])(
+		'rejects missing, malformed and duplicate pin values on %s',
+		(method) => {
+			const digest = bootResponse(recipe, { method: 'HEAD' }).headers.get(header);
+			if (!digest) {
+				throw new Error(`Missing ${header} for ${recipe}`);
+			}
+			const pinned = pinnedCloudInitPath(recipe, digest);
+			for (const path of [
+				`${recipe}&sha256`,
+				`${recipe}&sha256=${digest.slice(1)}`,
+				`${recipe}&sha256=${'g'.repeat(64)}`,
+				`${recipe}&sha256=${digest}%0A`,
+				`${pinned}&sha256=${digest}`,
+				`${pinned}&%73ha256=${'0'.repeat(64)}`,
+				`${recipe}&sha256=&sha256=${digest}`,
+				`${pinned}&omp=1&omp=1`,
+			]) {
+				const response = bootResponse(path, { method });
+				expect(response.status).toBe(400);
+				expect(response.headers.has(header)).toBe(false);
+				if (method === 'HEAD') {
+					expect(response.body).toBeNull();
+				}
+			}
 		}
-	});
+	);
 
 	test('never replaces an existing pin or puts a pin inside a fragment', () => {
 		const digest = '0'.repeat(64);
@@ -403,25 +427,34 @@ describe('Cloud-init integrity', () => {
 	test.each([
 		{ example: QWEN3_MODEL, variants: [null, '1'] },
 		{ example: WORLDFLOW_MODEL, variants: [null] },
-	])('publishes the selectable boot files for $example with independent pins', async ({ example, variants }) => {
-		const config = configurations.find(({ recipe }) => recipe?.example === example);
-		if (!config) throw new Error(`Missing cloud-init configuration for ${example}`);
-		const { artifacts } = await manifest(config);
-		const files = artifacts.filter(({ path }) => path.startsWith(`${CLOUD_INIT_PATH}?`));
-		const choices: readonly (string | null)[] = files.map(({ path }) => new URL(path, FIT_ORIGIN).searchParams.get('omp'));
-		expect(choices).toEqual(variants);
-		for (const { path, sha256 } of files) {
-			const params = new URL(path, FIT_ORIGIN).searchParams;
-			expect(params.getAll('sha256')).toEqual([sha256]);
-			expect(params.get('recipe')).toBe(example);
-			expect(params.get('node')).toBe('0');
-			const response = bootResponse(path);
-			expect(response.status).toBe(200);
-			const yaml = await response.text();
-			expect(new CryptoHasher('sha256').update(yaml).digest('hex')).toBe(sha256);
-			expect(yaml.includes('hotaisle-install-omp')).toBe(params.has('omp'));
+	])(
+		'publishes the selectable boot files for $example with independent pins',
+		async ({ example, variants }) => {
+			const config = configurations.find((entry) => entry.recipe?.example === example);
+			if (!config) {
+				throw new Error(`Missing cloud-init configuration for ${example}`);
+			}
+			const { artifacts } = await manifest(config);
+			const files = artifacts.filter(({ path }) => path.startsWith(`${CLOUD_INIT_PATH}?`));
+			const choices: readonly (string | null)[] = files.map(({ path }) =>
+				new URL(path, FIT_ORIGIN).searchParams.get('omp')
+			);
+			expect(choices).toEqual(variants);
+			await Promise.all(
+				files.map(async ({ path, sha256 }) => {
+					const params = new URL(path, FIT_ORIGIN).searchParams;
+					expect(params.getAll('sha256')).toEqual([sha256]);
+					expect(params.get('recipe')).toBe(example);
+					expect(params.get('node')).toBe('0');
+					const response = bootResponse(path);
+					expect(response.status).toBe(200);
+					const yaml = await response.text();
+					expect(new CryptoHasher('sha256').update(yaml).digest('hex')).toBe(sha256);
+					expect(yaml.includes('hotaisle-install-omp')).toBe(params.has('omp'));
+				})
+			);
 		}
-	});
+	);
 });
 
 describe('Optional omp setup', () => {

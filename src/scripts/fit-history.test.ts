@@ -6,8 +6,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { HistoryMeasurements } from '@/components/RecipeHistory.tsx';
 import type { ModelChoice } from '@/lib/fit-directory.ts';
 import type { FitHistory, HistoryEvent, StreamingPoint } from '@/lib/fit-history.ts';
-import { setupHistoryMeasurements } from '@/scripts/fit-history.ts';
 import { testAttribution } from '@/lib/fit-history.ts';
+import { setupHistoryMeasurements } from '@/scripts/fit-history.ts';
 
 const recipe: ModelChoice = {
 	id: 'llama-cpp-step-3-5-flash-int4',
@@ -51,7 +51,9 @@ const localTime = (iso: string) =>
 	new Date(iso).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'medium' });
 
 function fixture(suffix = '') {
-	const site = new TestWindow({ url: `https://recipes.hotaisle.app/models/step-3-5-flash-int4${suffix}` });
+	const site = new TestWindow({
+		url: `https://recipes.hotaisle.app/models/step-3-5-flash-int4${suffix}`,
+	});
 	const doc = site.document as unknown as Document;
 	doc.body.innerHTML = `<a href="?tab=history">All runs</a><div id="fit-history">${renderToStaticMarkup(createElement(HistoryMeasurements))}</div>`;
 	const pending: { url: string; signal: AbortSignal; resolve: (response: Response) => void }[] =
@@ -63,13 +65,21 @@ function fixture(suffix = '') {
 			return promise;
 		},
 	});
-	const panel = doc.getElementById('fit-history')!;
-	const retry = doc.querySelector<HTMLButtonElement>('#fit-history-retry')!;
-	const measurements = setupHistoryMeasurements(doc, site as unknown as Window, doc.querySelector('a')!);
+	const panel = doc.querySelector<HTMLElement>('#fit-history');
+	const retry = doc.querySelector<HTMLButtonElement>('#fit-history-retry');
+	const allRuns = doc.querySelector('a');
+	if (!(panel && retry && allRuns)) {
+		throw new Error('Missing history panel, retry button or all-runs link');
+	}
+	const measurements = setupHistoryMeasurements(doc, site as unknown as Window, allRuns);
 	const show = (choice?: ModelChoice) => {
-		measurements.select(choice && { ...choice, hasTestedLauncher: !!choice.benchmarks?.testedLauncher });
+		measurements.select(
+			choice && { ...choice, hasTestedLauncher: !!choice.benchmarks?.testedLauncher }
+		);
 	};
-	const toggle = () => { void measurements.load(); };
+	const toggle = () => {
+		void measurements.load();
+	};
 	const reply = async (index: number, data: FitHistory | Response) => {
 		pending[index].resolve(data instanceof Response ? data : Response.json(data));
 		await site.happyDOM.waitUntilComplete();
@@ -468,11 +478,14 @@ describe('Recipe history view', () => {
 					throughput: undefined,
 				});
 			}
-			doc.body.insertAdjacentHTML('beforeend', `<section id="history"><ol class="timeline">
+			doc.body.insertAdjacentHTML(
+				'beforeend',
+				`<section id="history"><ol class="timeline">
 				<li id="run-catalog-current" data-configuration="1"><time datetime="${measuredAt}"></time></li>
 				<li id="run-historical-portable" data-configuration="2"><time datetime="${data.events[1].at}"></time></li>
 				<li id="run-historical-original" data-configuration="1"><time datetime="${earlier.at}"></time></li>
-			</ol></section>`);
+			</ol></section>`
+			);
 			await reply(0, data);
 			const note = panel.querySelector('#fit-history-failures');
 			expect(note?.textContent).toContain('3 failed attempts on 2 × MI300X');
@@ -480,17 +493,28 @@ describe('Recipe history view', () => {
 			expect(panel.textContent?.match(/The model failed to load\./gu)).toHaveLength(1);
 			expect(panel.querySelectorAll('#fit-history-rows time')).toHaveLength(3);
 			const settings = panel.querySelector<HTMLDetailsElement>('#fit-history-configurations');
-			expect(settings?.hidden).toBeFalse();
-			const [base, portable, shared] = settings?.querySelectorAll('dd') ?? [];
+			if (!settings) {
+				throw new Error('Missing history configurations');
+			}
+			expect(settings.hidden).toBeFalse();
+			const [base, portable, shared] = settings.querySelectorAll('dd');
 			expect(base.textContent).toContain('Sequence limit: 256');
 			expect(portable.textContent).toContain('Portable launcher · Sequence limit: 512');
 			expect(shared.textContent).toBe('1 × MI300X');
-			expect(Array.from(settings!.querySelectorAll('dt a'), link => link.getAttribute('href')))
-				.toEqual(['#run-catalog-current', '#run-historical-portable']);
+			expect(
+				Array.from(settings.querySelectorAll('dt a'), (link) => link.getAttribute('href'))
+			).toEqual(['#run-catalog-current', '#run-historical-portable']);
 			const [alternate, current, original] =
 				panel.querySelectorAll<HTMLLIElement>('article li');
-			expect([alternate, current, original].map(row => row.querySelector('a')?.getAttribute('href')))
-				.toEqual(['#run-historical-portable', '#run-catalog-current', '#run-historical-original']);
+			expect(
+				[alternate, current, original].map((row) =>
+					row.querySelector('a')?.getAttribute('href')
+				)
+			).toEqual([
+				'#run-historical-portable',
+				'#run-catalog-current',
+				'#run-historical-original',
+			]);
 			const includeEarlier = panel.querySelector<HTMLInputElement>(
 				'article input[type="checkbox"]'
 			);
@@ -933,11 +957,14 @@ describe('Recipe history view', () => {
 
 		const restored = fixture(link);
 		try {
-			const runs = data.events.map(({ at }, index) =>
-				`<li id="run-historical-${index}" data-configuration="1"><time datetime="${at}"></time></li>`
+			const runs = data.events.map(
+				({ at }, index) =>
+					`<li id="run-historical-${index}" data-configuration="1"><time datetime="${at}"></time></li>`
 			);
-			restored.doc.body.insertAdjacentHTML('beforeend',
-				`<section id="history"><ol class="timeline">${runs.join('')}</ol></section>`);
+			restored.doc.body.insertAdjacentHTML(
+				'beforeend',
+				`<section id="history"><ol class="timeline">${runs.join('')}</ol></section>`
+			);
 			restored.show(recipe);
 			restored.toggle();
 			await restored.reply(0, data);
