@@ -19,15 +19,18 @@ export function knownPage(path: string) {
 	return Boolean(pageType(path) && (!path.startsWith('/models/') || Object.hasOwn(routes, path)));
 }
 
-export function knownSelection({ page, type, estimate, model, selection }: Metric) {
-	if (type === 'fit' || estimate) {
-		const route = routes[page];
-		if (
-			route &&
-			((model && model !== route.model) || (selection && selection !== route.selection))
-		) {
-			return false;
-		}
+export function knownSelection({ page, type, estimate, model, selection, gpu }: Metric) {
+	const route = routes[page];
+	if (route && !route.selection) {
+		// A compatibility guide has a model, but no launch or rental configuration.
+		return !(selection || gpu) && (!model || model === route.model);
+	}
+	if (
+		route &&
+		(type === 'view' || type === 'fit' || estimate) &&
+		((model && model !== route.model) || (selection && selection !== route.selection))
+	) {
+		return false;
 	}
 	if (
 		model !== undefined &&

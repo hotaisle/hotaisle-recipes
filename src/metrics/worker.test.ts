@@ -148,10 +148,15 @@ test('links a scoped landing and Console intent without asserting an arrival, al
 });
 
 test('a compatibility page has no recipe, GPU count or memory calculator', async () => {
-	const { points, submit } = capture();
+	const { points, submit, events } = capture();
 	const page = '/models/trellis-3';
-	await submit({ type: 'view', page, id: 'model' });
+	const guide = { type: 'view', page, id: 'model' };
+	await submit(guide);
+	await submit({ ...guide, selection: 'sglang-deepseek-r1-0528' }, 400);
+	await submit({ ...guide, model: 'deepseek-r1-0528' }, 400);
+	await submit({ ...cta, page }, 400);
 	await submit({ type: 'fit', page, id: 'fit_1', engine: 'vllm' }, 400);
+	expect(JSON.stringify(events)).not.toMatch(recipeDemand);
 	expect(points).toEqual([
 		{
 			indexes: ['view'],
@@ -455,6 +460,7 @@ test('rejects injected dimensions, off-catalog IDs, bogus paths, and attempts to
 		{ page: '/', type: 'click', id: 'workbench', target: '/import' },
 		{ ...cta, sha256: 'a'.repeat(64) },
 		{ ...cta, selection: 'unknown-model' },
+		{ type: 'view', id: 'configuration', page: configuration, selection: 'qwen3-8b' },
 		{ ...cta, model: 'constructor' },
 		{ ...cta, page: `${configuration}?auth=private` },
 		{ ...cta, page: '/models/secret' },
