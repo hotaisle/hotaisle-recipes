@@ -159,7 +159,7 @@ describe('measured launch evidence', () => {
 
 	test('parses literal launch arguments without treating quoted scripts or shell expressions as settings', () => {
 		const measured =
-			"docker run -e VLLM_ROCM_USE_AITER=1 --entrypoint python3 image -I -B -S -c 'text --tp 7' vllm serve model --tp 2 --engram-config '{\"cpu_offload\":true}'";
+			'docker run --rm --device=/dev/kfd -e VLLM_ROCM_USE_AITER=1 --entrypoint vllm image serve model --tp 2 --engram-config \'{"cpu_offload":true}\'';
 		expect(launchSettings({ commands: [measured] }, undefined, fingerprint)).toEqual({
 			'Tensor parallelism': '2',
 			'Engram CPU offload': 'enabled',
@@ -167,6 +167,9 @@ describe('measured launch evidence', () => {
 		});
 		for (const command of [
 			'echo vllm serve model --tp 4',
+			'docker run image echo vllm serve model --tp 4',
+			'docker run image echo --entrypoint vllm image serve model --tp 4',
+			"docker run --entrypoint python3 image -I -B -S -c 'text --tp 7' vllm serve model --tp 2",
 			'vllm serve model --tp 4; echo --tp 8',
 			'vllm serve model --tp $(echo 4)',
 		]) {

@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 // The archive contains arbitrary commands, JSON, file names and machine identifiers.
 // Only literal arguments or environment entries with a reviewed name AND value may leave it.
 export interface ArchivedLaunch {
@@ -240,42 +242,95 @@ function commandLaunch(command: string) {
 	}
 }
 
-function isEngine(argv: string[], i = 0) {
+function isEngine([executable, first, second]: string[]) {
 	return (
-		(argv[i] === 'vllm' && argv[i + 1] === 'serve') ||
-		argv[i] === '/app/llama-server' ||
-		argv[i] === 'llama-server' ||
-		(argv[i] === 'python3' && argv[i + 1] === '-m' && argv[i + 2] === 'sglang.launch_server')
+		(executable === 'vllm' && first === 'serve') ||
+		executable === '/app/llama-server' ||
+		executable === 'llama-server' ||
+		(executable === 'python3' && first === '-m' && second === 'sglang.launch_server')
 	);
 }
 
-function dockerLaunch(words: string[]) {
-	const entry = words.indexOf('--entrypoint');
-	const start = entry < 0 ? words.findIndex((_, i) => isEngine(words, i)) : entry;
-	if (start < 2) {
-		return;
+// Only these archived installers have been reviewed to forward argv to vLLM.
+const FORWARDERS = new Set([
+	'03083c7ce68326056cfa83e3509421fcba81a636ba42fd093b8ffd843da589ff',
+	'bfe34deca1258f30361533c96eb9fe6c3aa536010d0716cfed7634cc7134ea46',
+	'2e47602a82b382c0bdf57d36a1f03ec63524de81180826595ce473f9c4633342',
+]);
+const DOCKER_VALUES = new Set([
+	'--device',
+	'--group-add',
+	'--shm-size',
+	'-p',
+	'-e',
+	'--env',
+	'--ipc',
+	'--ulimit',
+	'-v',
+	'--network',
+	'--security-opt',
+	'--user',
+	'--cap-drop',
+	'--entrypoint',
+]);
+
+function dockerEnvironment(environment: Record<string, string>, assignment: string) {
+	const equal = assignment.indexOf('=');
+	const name = assignment.slice(0, equal);
+	if (equal > 0 && fields.has(name)) {
+		environment[name] = assignment.slice(equal + 1);
 	}
-	let argv = entry < 0 ? words.slice(start) : [words[entry + 1], ...words.slice(entry + 3)];
-	// The measured LoRA installer forwards the remaining arguments to vLLM.
-	if (argv.slice(0, 5).join(' ') === 'python3 -I -B -S -c' && argv[6] === 'vllm') {
-		argv = argv.slice(6);
-	}
-	if (!isEngine(argv)) {
-		return;
-	}
+}
+
+function dockerOptions(words: string[]) {
 	const environment: Record<string, string> = {};
-	for (let i = 2; i < start; i += 1) {
-		if (words[i] !== '-e' && words[i] !== '--env') {
+	let entrypoint: string | undefined;
+	let i = 2;
+	while (words[i]?.startsWith('-')) {
+		const option = words[i];
+		i += 1;
+		if (option === '--rm' || option === '-i') {
 			continue;
 		}
-		const assignment = words[i + 1];
-		const equal = assignment.indexOf('=');
-		const name = assignment.slice(0, equal);
-		if (equal > 0 && fields.has(name)) {
-			environment[name] = assignment.slice(equal + 1);
+		const separator = option.indexOf('=');
+		const flag = separator < 0 ? option : option.slice(0, separator);
+		const value = separator < 0 ? words[i] : option.slice(separator + 1);
+		if (!(DOCKER_VALUES.has(flag) && value)) {
+			return;
+		}
+		if (separator < 0) {
+			i += 1;
+		}
+		if (flag === '--entrypoint') {
+			entrypoint = value;
+		} else if (flag === '-e' || flag === '--env') {
+			dockerEnvironment(environment, value);
 		}
 	}
-	return { argv, environment };
+	// The first positional argument is the image. Never scan its arguments for an engine.
+	return words[i] ? { entrypoint, environment, start: i + 1 } : undefined;
+}
+
+function dockerLaunch(words: string[]) {
+	const options = dockerOptions(words);
+	if (!options) {
+		return;
+	}
+	const { entrypoint, environment, start } = options;
+	let argv = words.slice(start);
+	if (entrypoint) {
+		argv.unshift(entrypoint);
+	}
+	if (
+		argv.slice(0, 5).join(' ') === 'python3 -I -B -S -c' &&
+		argv[6] === 'vllm' &&
+		FORWARDERS.has(createHash('sha256').update(argv[5]).digest('hex'))
+	) {
+		argv = argv.slice(6);
+	}
+	if (isEngine(argv)) {
+		return { argv, environment };
+	}
 }
 
 const INDEX_PATCHES: Record<string, [string, string]> = {
