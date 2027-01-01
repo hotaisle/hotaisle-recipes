@@ -382,7 +382,8 @@ export function initializeMetrics(doc: Document = document) {
 		if (!link && event.type === 'auxclick') {
 			return;
 		}
-		const metric = activationMetric(event, element, link, page);
+		// Comparison replaces a model alias with its canonical path without loading a new page.
+		const metric = activationMetric(event, element, link, site.location.pathname);
 		const visit = record(metric);
 		if (visit && link && metric.target === 'console') {
 			handoff(site, link, visit);

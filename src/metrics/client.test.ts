@@ -225,6 +225,24 @@ test('distinguishes successful copy from a button press, ignores clipboard and f
 	}
 });
 
+test('jumping to a comparison run after canonicalizing a model alias is not new demand', async () => {
+	const { doc, site, calls, click, close } = page('/models/qwen4-35b-a3b');
+	try {
+		const path = '/models/qwen4-35b-a3b/1/vllm/vllm-qwen4-35b-a3b';
+		doc.head.innerHTML = `<link rel="canonical" href="${origin}${path}">`;
+		doc.body.innerHTML =
+			'<article data-model="qwen4-35b-a3b" data-selection="vllm-qwen4-35b-a3b"><a data-event="history" href="#run-historical-932b73bac2f47e9f">Config 1</a></article>';
+		initializeMetrics(doc);
+		site.history.replaceState(null, '', `${path}?tab=history&compare=1`);
+		click(doc.querySelector('a') as HTMLAnchorElement);
+		expect(calls[1]).toMatchObject({ type: 'click', id: 'history', target: 'local' });
+		expect(calls[1]).not.toHaveProperty('start');
+		expect(calls[1]).not.toHaveProperty('visit');
+	} finally {
+		await close();
+	}
+});
+
 test('tracks model aliases, visible offer pages and release copies without inventing an extra impression or launch', async () => {
 	const { doc, site, calls, click, close } = page('/models/deepseek-r1-0528?token=private');
 	try {
