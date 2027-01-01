@@ -501,8 +501,18 @@
 .failed .line-meta strong {
 	color: var(--error);
 }
-.timeline li:target .line-meta a {
+.timeline li:target .line-meta a,
+.timeline li:target .run-config {
 	color: var(--warm);
+}
+.run-config {
+	font-weight: 600;
+}
+.timeline li:target .run-config {
+	background: var(--tint);
+	border-radius: 0.2rem;
+	box-shadow: 0 0 0 0.15rem var(--tint);
+	box-decoration-break: clone;
 }
 .line-meta a:hover {
 	color: var(--ink);
