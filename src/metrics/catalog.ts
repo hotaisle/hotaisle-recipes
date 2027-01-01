@@ -10,7 +10,7 @@ import { changesRecipe, measuredGpu, pageType, publicId, trainingRoute } from '.
 
 interface Route {
 	model: string;
-	selection: string;
+	selection?: string;
 }
 const routes: Record<string, Route> = routesJson;
 const selections: Record<string, string> = selectionsJson;
@@ -19,21 +19,28 @@ export function knownPage(path: string) {
 	return Boolean(pageType(path) && (!path.startsWith('/models/') || Object.hasOwn(routes, path)));
 }
 
-export function knownSelection({ page, type, estimate, model, selection }: Metric) {
-	if (type === 'fit' || estimate) {
-		const route = routes[page];
+export function knownSelection({ page, type, model, selection, gpu, target }: Metric) {
+	const route = routes[page];
+	if (route) {
+		// Model pages supply their own dimensions. Guides have no rental configuration.
+		return (
+			(!model || model === route.model) &&
+			(!selection || selection === route.selection) &&
+			(!gpu || !!route.selection)
+		);
+	}
+	if (model !== undefined) {
+		const destination = target && routes[target];
 		if (
-			route &&
-			((model && model !== route.model) || (selection && selection !== route.selection))
+			page !== '/' ||
+			type !== 'click' ||
+			gpu ||
+			!publicId.test(model) ||
+			!Object.hasOwn(routes, `/models/${model}`) ||
+			(destination && destination.model !== model)
 		) {
 			return false;
 		}
-	}
-	if (
-		model !== undefined &&
-		!(publicId.test(model) && Object.hasOwn(routes, `/models/${model}`))
-	) {
-		return false;
 	}
 	if (selection === undefined) {
 		return true;

@@ -1,0 +1,49 @@
+---
+import { ArrowLeft, ArrowUpRight, Link2 } from 'lucide-react';
+import { trellis } from '@/compatibility.ts';
+import Publisher from '@/components/Publisher.astro';
+import Layout from '@/layouts/Layout.astro';
+import '@/styles/detail.css';
+
+const { name, publisher, slug, description, source, gallery } = trellis;
+---
+<Layout title={`${publisher} ${name}: weights and AMD MI300X compatibility`} description={description}>
+  <article class="wrap detail" data-model={slug}>
+    <div class="heading-row crumbs">
+      <a class="quiet" href="/#models" data-event="catalog"><ArrowLeft size={16} aria-hidden="true"/> All models</a>
+      <button class="quiet" type="button" data-copy="permalink" data-event="copy-link"><Link2 size={17} aria-hidden="true"/><span>Copy link</span><span data-copy-feedback role="status"></span></button>
+    </div>
+    <header class="model-heading">
+      <Publisher publisher={publisher} large/>
+      <div><h1>{name}</h1><a href={source} data-event="source">Microsoft on GitHub <ArrowUpRight size={15} aria-hidden="true"/></a></div>
+    </header>
+    <div class="heading-row overview">
+      <p>TRELLIS.3 turns a text prompt or up to eight reference images into a 3D mesh.</p>
+      <a class="button" href={gallery} data-event="source">View Microsoft’s gallery <ArrowUpRight size={16} aria-hidden="true"/></a>
+    </div>
+    <section>
+      <h2>Model weights</h2>
+      <p>Microsoft published the inference code, but the <a href={`${source}#pretrained-weights`} data-event="source">trained weights</a> aren’t public yet. Without them, the code can’t generate a mesh.</p>
+    </section>
+    <section>
+      <h2>AMD MI300X support</h2>
+      <div>
+        <p>Microsoft’s code uses NVIDIA CUDA for mesh processing. We haven’t tested it on AMD GPUs.</p>
+        <p>We’re watching for a release. If Microsoft makes the weights public, we’ll check what it takes to run TRELLIS.3 on MI300X and update this page.</p>
+      </div>
+    </section>
+  </article>
+</Layout>
+<style>
+  .overview {padding-bottom:1.8rem}
+  .overview p {font-size:1.08rem}
+  section {display:grid;grid-template-columns:minmax(13rem,.46fr) minmax(0,1fr);gap:1.5rem;border-top:1px solid var(--rule);padding-block:1.65rem}
+  h2 {font-size:1.14rem}
+  section p {color:var(--body);line-height:1.7}
+  p + p {margin-top:.9rem}
+  p a {color:var(--warm);text-decoration:underline}
+  p a:hover {color:var(--ink)}
+  @media (max-width: 700px) {
+    section {grid-template-columns:1fr;gap:.6rem;padding-block:1.25rem}
+  }
+</style>

@@ -116,7 +116,13 @@
 }
 @media (any-hover: hover) {
 	.hardware img {
-		transition: filter 0.22s ease-out;
+		transform: translateY(0);
+		transition:
+			transform 0.32s cubic-bezier(0.2, 0.75, 0.25, 1),
+			filter 0.22s ease-out;
+	}
+	.hardware:hover img {
+		transform: translateY(-2.5%) rotate(3deg) scale(1.055);
 	}
 	.annotation {
 		transition: color 0.22s ease-out;
@@ -134,14 +140,9 @@
 		border-color: currentColor;
 	}
 }
-@media (any-hover: hover) and (prefers-reduced-motion: no-preference) {
-	.hardware img {
-		transition:
-			transform 0.36s cubic-bezier(0.2, 0.75, 0.25, 1),
-			filter 0.22s ease-out;
-	}
+@media (any-hover: hover) and (prefers-reduced-motion: reduce) {
 	.hardware:hover img {
-		transform: translateY(-1.4%) rotate(1.5deg) scale(1.035);
+		transform: none;
 	}
 }
 .directory {

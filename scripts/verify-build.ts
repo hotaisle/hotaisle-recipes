@@ -25,7 +25,7 @@ const aliases = new Map(models.map((model) => [model.path, defaultConfig(model).
 const demos = ['/private-inference', ...RECIPES.map(recipePath)];
 const tinygrad = '/training/tinygrad';
 const trainingPaths = ['', '/1', '/2', '/4', '/4-of-8'].map((suffix) => tinygrad + suffix);
-const guides = ['security', 'import'] as const;
+const guides = ['security', 'import', 'models/trellis-3'] as const;
 const urls = new Set(
 	[
 		'/',
@@ -50,6 +50,7 @@ for (const asset of ['/catalog.json', '/llms-full.txt', '/security']) {
 }
 for (const doc of [summary, allRecipes]) {
 	assert(doc.includes(`${origin}/import.md`), 'Missing model import guide');
+	assert(doc.includes(`${origin}/models/trellis-3.md`), 'Missing TRELLIS.3 compatibility guide');
 }
 for (const guide of guides) {
 	const page = read(`${guide}/index.html`);
@@ -91,12 +92,11 @@ for (const file of files) {
 			canonical,
 			path
 		);
-		const image = socialImage(canonical);
-		assert.equal(
-			html.match(/<meta property="og:image" content="(?<url>[^"]+)"/u)?.groups?.url,
-			image,
-			path
-		);
+		const image = html.match(/<meta property="og:image" content="(?<url>[^"]+)"/u)?.groups?.url;
+		assert(image, `Missing share image: ${path}`);
+		const preview = new URL(image);
+		assert.equal(preview.origin + preview.pathname, socialImage(canonical), path);
+		assert(preview.searchParams.get('v'), `Missing share image version: ${path}`);
 		assert.equal(
 			html.match(/<meta name="twitter:image" content="(?<url>[^"]+)"/u)?.groups?.url,
 			image,
@@ -141,8 +141,24 @@ const socialImages = urls.values().map(async (canonical) => {
 for await (const { image, meta } of socialImages) {
 	assert(meta.format === 'jpeg' && meta.width === 1200 && meta.height === 630, image);
 }
+// Above the artwork the shared plate should be continuous across the text/photo join.
+const strip = await sharp(`${root}og/index.jpg`)
+	.extract({ left: 560, top: 16, width: 128, height: 1 })
+	.raw()
+	.toBuffer();
+assert(
+	strip.every((value, i) => Math.abs(value - strip[i % 3]) <= 3),
+	'Share card background is split'
+);
 const index = JSON.parse(read('catalog.json'));
 assert.equal(index.models.length, models.length);
+for (const guide of index.compatibility) {
+	const path = new URL(guide.url).pathname;
+	assert.equal(guide.markdown, `${origin}${path}.md`);
+	const document = read(`${path.slice(1)}.md`);
+	assert(document.includes(guide.gallery) && document.includes(guide.source), path);
+	assert(!read(`${path.slice(1)}/index.html`).includes('Rent in Console'), path);
+}
 const entries = new Map<string, string>();
 for (const model of index.models) {
 	for (const config of model.configurations) {

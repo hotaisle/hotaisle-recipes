@@ -83,11 +83,12 @@ const brand = svg(`
   ${line('Recipes', body, 33, 89, '#dbdce0', 314)}
 `);
 
-// Decode, crop and brand the common photographic plate only once for the whole catalog.
+// Flatten the transparent GPU and extend the text area with the same color before JPEG encoding.
+const background = '#0e0f11';
 const plate = sharp('public/mi300x-1536.avif')
+	.flatten({ background })
 	.resize(580, 630, { position: 'left' })
-	.extend({ left: 620, background: '#000' })
-	.linear([0.95, 0.95, 0.95], [12, 13, 15])
+	.extend({ left: 620, background })
 	.composite([{ input: brand, left: 0, top: 0 }])
 	.raw()
 	.toBuffer({ resolveWithObject: true });

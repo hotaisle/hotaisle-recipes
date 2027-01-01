@@ -126,14 +126,14 @@ li:is(:last-child, :has(+ li > h3)) > .fit-run::before {
 
 .fit-comparison {
 	--inset: clamp(0.75rem, 2cqi, 1rem);
-	--columns: minmax(14rem, 30%) minmax(0, 1fr) 9rem;
+	--columns: minmax(14rem, 36%) minmax(0, 1fr) 9rem;
 	--hover: color-mix(in srgb, var(--hot-orange-contrast) 8%, var(--card));
 	container-type: inline-size;
 	font-variant-numeric: tabular-nums;
 	border: 1px solid var(--border);
 
 	&[data-energy] {
-		--columns: minmax(14rem, 28%) minmax(0, 1fr) 9rem 6rem 6rem;
+		--columns: minmax(12rem, 1.3fr) minmax(0, 1fr) 8.75rem 5.5rem 6rem;
 	}
 
 	&:not([data-energy])
@@ -248,7 +248,7 @@ li:is(:last-child, :has(+ li > h3)) > .fit-run::before {
 	.fit-plot-point {
 		display: grid;
 		grid-template-columns: var(--columns);
-		column-gap: 1rem;
+		column-gap: 0.625rem;
 		align-items: center;
 		text-align: end;
 	}
@@ -289,7 +289,7 @@ li:is(:last-child, :has(+ li > h3)) > .fit-run::before {
 		display: none;
 	}
 
-	@container (inline-size >= 54rem) {
+	@container (inline-size >= 40rem) {
 		.fit-reading > :first-child {
 			position: absolute;
 			inline-size: 1px;
@@ -348,12 +348,12 @@ li:is(:last-child, :has(+ li > h3)) > .fit-run::before {
 		color: var(--hot-orange-contrast);
 	}
 
-	&[data-single] :is(.fit-plot-head, .fit-plot-point) {
-		grid-template-columns: minmax(0, 1fr) auto;
+	&[data-single] {
+		--columns: minmax(0, 1fr) 9rem;
 	}
 
-	&[data-single][data-energy] :is(.fit-plot-head, .fit-plot-point) {
-		grid-template-columns: minmax(0, 1fr) 9rem 6rem 6rem;
+	&[data-single][data-energy] {
+		--columns: minmax(0, 1fr) 9rem 6rem 6rem;
 	}
 }
 
@@ -366,13 +366,26 @@ li:is(:last-child, :has(+ li > h3)) > .fit-run::before {
 	border: 0;
 }
 
-@container (inline-size < 65rem) {
-	.fit-dot-axis span:nth-child(even) {
-		visibility: hidden;
+/* Label only the endpoints in the narrower plot beside the energy readings. */
+.fit-comparison .fit-dot-axis span:nth-child(even),
+.fit-comparison[data-energy] .fit-dot-axis span:nth-child(3) {
+	visibility: hidden;
+}
+
+@container (inline-size < 46rem) {
+	.fit-comparison[data-energy] {
+		.fit-dot-axis,
+		.fit-dot-track {
+			display: none;
+		}
+
+		:is(.fit-plot-head, .fit-plot-point) {
+			--columns: minmax(0, 1fr) 9rem 6rem 6rem;
+		}
 	}
 }
 
-@container (inline-size < 54rem) {
+@container (inline-size < 40rem) {
 	.fit-comparison {
 		fieldset label {
 			padding-inline: 0.5rem;
@@ -382,23 +395,12 @@ li:is(:last-child, :has(+ li > h3)) > .fit-run::before {
 			gap: 0.25rem;
 		}
 
-		.fit-plot-head > :not(.fit-dot-axis) {
+		.fit-dot-track,
+		.fit-plot-head {
 			display: none;
 		}
 
-		.fit-dot-axis,
-		.fit-dot-track {
-			grid-row: 3;
-			grid-column: 1 / -1;
-			margin-inline: 1.5rem;
-		}
-
-		.fit-dot-track {
-			margin-block: 0.5rem 0;
-		}
-
-		:is(.fit-plot-head, .fit-plot-point),
-		&[data-single][data-energy] :is(.fit-plot-head, .fit-plot-point) {
+		.fit-plot-point {
 			grid-template-columns: 1.4fr 1fr 1fr;
 			column-gap: 0.5rem;
 			align-items: start;
@@ -429,11 +431,6 @@ li:is(:last-child, :has(+ li > h3)) > .fit-run::before {
 		grid-column: 1 / -1;
 		gap: 0.125rem 0.5rem;
 		justify-content: space-between;
-	}
-
-	.fit-comparison .fit-dot-track {
-		grid-row: auto;
-		order: 1;
 	}
 }
 

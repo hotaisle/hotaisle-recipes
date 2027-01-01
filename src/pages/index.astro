@@ -11,6 +11,7 @@ import {
 	SlidersHorizontal,
 } from 'lucide-react';
 import { configurations, models, testedCount } from '@/catalog.ts';
+import { trellis, trellisSearch } from '@/compatibility.ts';
 import Publisher from '@/components/Publisher.astro';
 import Layout from '@/layouts/Layout.astro';
 import { catalogFamily, modelSearchText } from '@/lib/fit-search.ts';
@@ -39,7 +40,7 @@ const columns = ['MI300X GPUs', 'Engine', 'Test status', 'Hourly rate'];
   </section>
   <section id="models" class="wrap directory" aria-labelledby="catalog-title">
     <div class="heading-row">
-      <h2 id="catalog-title">Models <output id="count" for="search engine tested">{models.length}</output></h2>
+      <h2 id="catalog-title">Models <output id="count" for="search engine tested">{models.length + 1}</output></h2>
       <a class="quiet import-link" href="/import" data-event="import">Import a model</a>
     </div>
     <form id="filters" role="search" action="/#models" autocomplete="off">
@@ -97,6 +98,16 @@ const columns = ['MI300X GPUs', 'Engine', 'Test status', 'Hourly rate'];
             </a>
           </li>;
         })}
+        <li data-options={JSON.stringify([trellisSearch])} data-release="" data-name={trellis.name} data-family={catalogFamily({checkpoint: `${trellis.publisher}/${trellis.name}`})}>
+          <a class="model-grid model-row" href={trellis.path} data-model={trellis.slug} data-event="model">
+            <span class="identity"><Publisher publisher={trellis.publisher}/><span><strong>{trellis.name}</strong><small>{trellis.publisher}</small></span></span>
+            <span class="gpu-value">—</span>
+            <span class="engine-value">—</span>
+            <span class="status">{trellis.status}</span>
+            <span class="rate">—</span>
+            <ChevronRight className="go" size={18} aria-hidden="true"/>
+          </a>
+        </li>
       </ul>
       <div id="empty" hidden><h3>No matching configurations</h3><p>Try fewer filters or <a href="/import" data-event="import">paste a Hugging Face model ID or recipe URL</a>.</p><button type="reset" form="filters" class="button">Clear filters</button></div>
     </div>

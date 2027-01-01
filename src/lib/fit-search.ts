@@ -49,12 +49,22 @@ export function modelSearchText(value: string) {
 	return value.toLowerCase().replace(SEPARATORS, '');
 }
 
-export function modelSearchTerms(query: string) {
-	return query.split(WORD_BREAK).map(modelSearchText).filter(Boolean);
+export interface CatalogOption {
+	engine: string | null;
+	gpu: number | null;
+	href: string;
+	nodes: number;
+	status: string;
+	text: string;
 }
 
-export function matchesModel(text: string, terms: readonly string[]) {
-	return terms.every((term) => text.includes(term));
+export function catalogFilter(query: string, gpu: string, engine: string, testedOnly: boolean) {
+	const terms = query.split(WORD_BREAK).map(modelSearchText).filter(Boolean);
+	return (option: CatalogOption) =>
+		(!gpu || String(option.gpu) === gpu) &&
+		(!engine || option.engine === engine) &&
+		(!testedOnly || option.status === 'Tested') &&
+		terms.every((term) => option.text.includes(term));
 }
 
 // Keep keyboard, screen reader and visual order identical without replacing links or options.

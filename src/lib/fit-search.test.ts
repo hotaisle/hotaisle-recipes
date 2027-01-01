@@ -1,5 +1,15 @@
 import { expect, test } from 'bun:test';
-import { catalogFamily } from '@/lib/fit-search.ts';
+import { trellisSearch } from '@/compatibility.ts';
+import { catalogFamily, catalogFilter } from '@/lib/fit-search.ts';
+
+test('TRELLIS.3 is searchable but never presented as a launchable configuration', () => {
+	for (const query of ['TRELLIS.3', 'trellis-3', 'Microsoft', 'Microsoft TRELLIS']) {
+		expect(catalogFilter(query, '', '', false)(trellisSearch)).toBeTrue();
+	}
+	expect(catalogFilter('trellis', '1', '', false)(trellisSearch)).toBeFalse();
+	expect(catalogFilter('trellis', '', 'vLLM', false)(trellisSearch)).toBeFalse();
+	expect(catalogFilter('trellis', '', '', true)(trellisSearch)).toBeFalse();
+});
 
 test('directory groups generations, specializations and third-party checkpoints by family', () => {
 	const families = {

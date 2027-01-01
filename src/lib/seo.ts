@@ -1,9 +1,11 @@
 import type { Configuration } from '@/catalog.ts';
 import { configurations, models, testedCount } from '@/catalog.ts';
+import { trellis } from '@/compatibility.ts';
 import { RECIPES, recipePath } from '@/lib/inference-recipes.ts';
 import { openUncensoredModel } from '@/lib/open-uncensored.ts';
 import { ggufVariant } from '@/lib/step-gguf.ts';
 import { manualLaunch } from '@/lifecycle/index.ts';
+import { sha256 } from '@/manifest.ts';
 import { origin } from '@/site.ts';
 import { rows, trainingPage } from '@/training.ts';
 
@@ -134,8 +136,18 @@ export const shareCards = new Map<string, ShareCard>([
 		'/',
 		{
 			headline: 'Run AI models on AMD MI300X',
-			accent: `${models.length} models`,
+			accent: `${models.length + 1} models`,
 			detail: `${configurations.length} configurations, ${testedCount} tested`,
+		},
+	],
+	[
+		trellis.path,
+		{
+			publisher: trellis.publisher,
+			headline: trellis.name,
+			accent: 'Text and images to 3D meshes',
+			detail: trellis.status,
+			evidence: 'MI300X compatibility unknown',
 		},
 	],
 	[
@@ -222,7 +234,7 @@ export function previewImage(canonical: string) {
 	const { publisher, headline, accent, detail, evidence } = card;
 	const subject = publisher ? `${publisher}/${headline}` : headline;
 	return {
-		url: `${origin}/og/${imageFile(canonical)}`,
+		url: `${origin}/og/${imageFile(canonical)}?v=${sha256(JSON.stringify(card)).slice(0, 16)}`,
 		alt: `${siteName}: ${subject}. ${accent}. ${detail}.${evidence ? ` ${evidence}.` : ''} Pictured: AMD Instinct MI300X.`,
 	};
 }

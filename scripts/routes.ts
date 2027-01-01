@@ -1,8 +1,11 @@
 import { defaultConfig, models } from '../src/catalog.ts';
+import { trellis } from '../src/compatibility.ts';
 import { RECIPES, recipePath } from '../src/lib/inference-recipes.ts';
 import { rows } from '../src/training.ts';
 
-const routes: Record<string, { model: string; selection: string }> = {};
+const routes: Record<string, { model: string; selection?: string }> = {
+	[trellis.path]: { model: trellis.slug },
+};
 const redirects: Record<string, string> = {};
 const selections: Record<string, string> = {};
 for (const model of models) {
