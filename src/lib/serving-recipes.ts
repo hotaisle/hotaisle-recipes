@@ -256,7 +256,7 @@ export function recipeRuntime(recipe: ServingRecipe) {
 		return 'Use the cloud-init file to set up a VM with Docker and at least 160 GB of free disk space. Setup downloads about 103 GB of weights without a Hugging Face token. After the sample finishes, render your own prompt over SSH. Inference runs offline, without an API server.';
 	}
 	if (launcher) {
-		return `${MACHINE_SETUP} Run over SSH. The command verifies the launcher’s SHA-256 before starting Docker. Set HF_CACHE to a disk with space for a fresh copy of the weights. Test from a second SSH session. Stopping the server removes the temporary weights and setup files.`;
+		return `${MACHINE_SETUP} For a manual launch, set HF_CACHE to a directory with room for the weights and run the command over SSH. It checks the launcher’s SHA-256 before starting the container. Wait for the server log to say it’s ready, then run the check in a second SSH session. Stopping the server removes the temporary weights and setup files.`;
 	}
 	if (runtime !== 'Docker') {
 		return `Run the commands over SSH with ROCm and ${runtime} installed.`;

@@ -114,7 +114,8 @@ describe('reviewed MI300X launcher safeguards', () => {
 		}
 		const image = launch.recipe.engine === 'llama.cpp' ? LLAMA_IMAGE : images.vllm;
 		// Exercise Podman's docker compatibility command as well as native Docker.
-		const rootless = id.endsWith('mlx-8bit');
+		const fallback = id.endsWith('mlx-4bit');
+		const rootless = fallback || id.endsWith('mlx-8bit');
 		const weights = id.includes('mlx') ? 'converted' : 'model';
 		const result = spawnSync(
 			'bash',
@@ -130,6 +131,15 @@ describe('reviewed MI300X launcher safeguards', () => {
 			sha256sum() { return 0; }
 			stat() { if [[ $3 == /dev/kfd ]]; then echo 44; else echo 128; fi; }
 			docker() {
+				if ${fallback}; then
+					[[ "$1" == info ]] || return 1
+					echo '["name=rootless"]'
+					return
+				fi
+				container "$@"
+			}
+			podman() { ${fallback} && container "$@"; }
+			container() {
 				if [[ "$1" == info ]]; then echo ${rootless}; return; fi
 				if [[ "$*" == *--device=/dev/kfd* ]]; then
 					[[ " $* " == *" --device=/dev/dri/renderD136 "* ]] || return 1
@@ -183,6 +193,7 @@ describe('reviewed MI300X launcher safeguards', () => {
 			docker() {
 				if [[ "$*" == *SecurityOptions* ]]; then echo '["name=rootless"]'; fi
 			}
+			podman() { return 1; }
 			curl() { echo download; return 1; }
 			${ajaxTestScript(launch.script)}`,
 			],

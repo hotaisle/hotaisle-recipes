@@ -18,14 +18,18 @@ if [[ -z "$render" ]]; then
   echo 'No gfx942 GPU found in the KFD topology.' >&2
   exit 1
 fi
+if [[ "$runtime" == docker && $(timeout 15s docker info --format '{{json .SecurityOptions}}' 2>/dev/null) == *name=rootless* ]]; then
+  if ! timeout 15s podman info >/dev/null 2>&1; then
+    echo 'Rootless Docker cannot map the GPU and file permissions this launcher needs. Use rootful Docker or Podman.' >&2
+    exit 1
+  fi
+  runtime=podman
+fi
 identity=(--user "$(id -u):$(id -g)")
 # podman-docker can expose rootless Podman under the docker command.
 if [[ $(timeout 15s "$runtime" info --format '{{.Host.Security.Rootless}}' 2>/dev/null) == true ]]; then
   identity=(--userns=keep-id)
   groups=(--group-add keep-groups)
-elif [[ "$runtime" == docker && $(timeout 15s docker info --format '{{json .SecurityOptions}}' 2>/dev/null) == *name=rootless* ]]; then
-  echo 'Rootless Docker cannot map the GPU and file permissions this launcher needs. Use rootful Docker or Podman.' >&2
-  exit 1
 else
   kfd_gid=$(stat -c %g /dev/kfd)
   render_gid=$(stat -c %g "$render")
