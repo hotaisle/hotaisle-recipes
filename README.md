@@ -1,0 +1,38 @@
+# Hot Aisle Recipes
+
+[Find a model on recipes.hotaisle.app](https://recipes.hotaisle.app/), then choose the number of AMD Instinct MI300X GPUs, inference engine and configuration. **Details** gives you an agent prompt and the commands to run yourself. **History** shows which builds ran, how fast they were and what failed.
+
+[![Hot Aisle Recipes model catalog showing GPU counts, inference engines, test results and hourly rates for Qwen, DeepSeek and GLM](docs/catalog.webp)](https://recipes.hotaisle.app/)
+
+- [Workbench](https://recipes.hotaisle.app/workbench): try a Hugging Face model and see how context length and concurrent requests affect memory use.
+- [Private inference](https://recipes.hotaisle.app/private-inference): run a model on a rented VM and reach it over SSH without opening a public API port.
+- [Training](https://recipes.hotaisle.app/training): compare tinygrad runs by time, validation loss and rental cost.
+
+Before you approve a rental, check the minimum charge in Console and [verify the files](https://recipes.hotaisle.app/security#downloads). **Stopping the model does not end billing.** Save your results, then [delete the VM or release the server](https://recipes.hotaisle.app/security#end-rental).
+
+## Use a recipe from an agent
+
+Start with the [agent index](https://recipes.hotaisle.app/llms.txt) or [JSON catalog](https://recipes.hotaisle.app/catalog.json). Request Markdown at the same URL you would open in a browser:
+
+```sh
+curl -fsS -H 'Accept: text/markdown' https://recipes.hotaisle.app/training/tinygrad
+```
+
+## Run locally
+
+Use Node.js 24 and Bun 1.5.0. From the repository root:
+
+```sh
+bun install --frozen-lockfile --ignore-scripts
+bun run dev
+```
+
+Open [localhost:4188](http://localhost:4188). Astro serves the pages and forwards `/api/` requests to the local Cloudflare Worker on port 4191.
+
+## Improve a recipe
+
+Start in [inference data](src/data/recipes/) or [training data](src/data/training/). For a benchmark change, include the model revision, GPU count, software versions and the command that produced the result. Remove credentials and private logs before sharing.
+
+Run `bun run ci` before opening a pull request. It audits dependencies, checks types, runs the tests, builds the site and verifies the published files. Cloudflare deploys merged changes from `main`.
+
+[Report a problem](https://github.com/hotaisle/hotaisle-recipes/issues/new) · [Report a vulnerability privately](https://github.com/hotaisle/hotaisle-recipes/security/advisories/new) · [MIT license](LICENSE)
