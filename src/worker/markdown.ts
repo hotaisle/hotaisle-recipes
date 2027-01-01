@@ -7,9 +7,10 @@ const discovery = '</llms.txt>; rel="index"; type="text/plain", </catalog.json>;
 
 function markdownPath(path: string) {
   if (path === '/') return '/llms.txt';
-  if (path === '/security' || path === '/workbench' || pageType(path) === 'demo') return `${path}.md`;
+  const kind = pageType(path);
+  if (kind === 'security' || kind === 'workbench' || kind === 'demo' || kind === 'training-directory') return `${path}.md`;
+  if (kind === 'training') return '/recipes/tinygrad.md';
   if (Object.hasOwn(routes, path)) return `/recipes/${routes[path].selection}.md`;
-  if (pageType(path) === 'training') return '/recipes/tinygrad.md';
 }
 
 // Only an explicit Markdown range opts in. At equal quality, prefer an explicit

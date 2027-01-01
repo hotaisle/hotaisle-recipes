@@ -27,5 +27,5 @@ export function resolveLink(url: URL, selections: Record<string, string>, shortc
     const selection = shortcuts[path];
     if (selection) return `/workbench?model=${selection}${url.search.replace('?', '&')}`;
   }
-  return !guide && Object.hasOwn(shortcuts, path) ? `${shortcuts[path]}${url.search}` : undefined;
+  return !guide && Object.hasOwn(shortcuts, path) ? `${shortcuts[path]}${url.search}${url.hash}` : undefined;
 }

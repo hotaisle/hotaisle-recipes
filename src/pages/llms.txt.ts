@@ -1,3 +1,4 @@
+import { trainingIndex } from '@/recipe-index.ts';
 import { origin, repository } from '@/site.ts';
 
 export function GET() {
@@ -13,8 +14,9 @@ Check current team offers and SSH host keys in Console. Get fresh approval befor
 
 - [All configurations](${origin}/llms-full.txt): Inference and training selections with status, Markdown, canonical pages and manifest hashes.
 - [Catalog JSON](${origin}/catalog.json): Read models[].configurations[] for inference. Each selection has a markdown URL, manifest URL and SHA-256. Training sizes share training.markdown.
-- [Train modded-NanoGPT with tinygrad](${origin}/recipes/tinygrad.md): Compare active and billed GPUs. Four active GPUs on bare metal still bill for eight.
-- [Training manifest](${origin}/manifest/tinygrad.json): Runner, dataset, image, commands and checksums for every size.
+- [Training recipes](${trainingIndex.directory.markdown}): Choose a setup for [tinygrad](${trainingIndex.url}). The default uses all eight GPUs on a bare-metal server.
+- [Train modded-NanoGPT with tinygrad](${trainingIndex.markdown}): Four active GPUs on bare metal still bill for eight.
+- [Training manifest](${trainingIndex.manifest}): Runner, dataset, image, commands and checksums for every size.
 - [Private inference](${origin}/private-inference.md): Run Qwen or DeepSeek in a container without external networking after the weights download. Check isolation over SSH.
 
 ## Verify

@@ -91,7 +91,7 @@ import { calculatorChoices, experimentalRecipes } from '../../scripts/recipe_his
 
 const CONTROL_GRID = 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] gap-x-6';
 const FIELD =
-	'border-muted-foreground bg-background focus-visible:outline-hot-orange-contrast min-h-12 w-full min-w-0 border px-3 text-base font-normal focus-visible:outline-2 focus-visible:outline-offset-2 dark:scheme-dark';
+	'border-muted-foreground bg-background focus-visible:outline-hot-orange-contrast min-h-12 w-full min-w-0 border px-3 text-base font-normal focus-visible:outline-2 focus-visible:outline-offset-2';
 const BUTTON =
 	'bg-foreground text-background focus-visible:outline-hot-orange-contrast inline-flex min-h-12 shrink-0 items-center justify-center gap-2 px-5 font-semibold hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60';
 const LINK =
@@ -684,7 +684,7 @@ function ModelOptions({ initial }: { initial: ReturnType<typeof initialSelection
 						</span>
 					</div>
 					<input
-						className="accent-hot-orange-contrast focus-visible:outline-hot-orange-contrast mt-2 block h-12 w-full cursor-pointer focus-visible:outline-2 dark:scheme-dark"
+						className="accent-hot-orange-contrast focus-visible:outline-hot-orange-contrast mt-2 block h-12 w-full cursor-pointer focus-visible:outline-2"
 						defaultValue={DEFAULT_SEQUENCES}
 						id="fit-sequences"
 						max={MAX_SEQUENCES}
@@ -1538,23 +1538,17 @@ export function ModelFit({ guide }: { guide?: ModelPage }) {
 								</div>
 								<div className="mt-4" hidden id="fit-rent">
 									<a
-										aria-describedby="fit-title fit-rate fit-terms fit-rent-note"
+										aria-describedby="fit-title fit-rate fit-terms"
 										className={`${BUTTON} w-full py-3 sm:w-auto`}
 										href="https://console.hotaisle.app"
 										id="fit-rent-link"
 										rel="noopener noreferrer"
 										target="_blank"
 									>
-										Rent this configuration
+										Rent in Console
 										<ArrowUpRight aria-hidden="true" size={18} />
+										<span className="sr-only"> (opens in a new tab)</span>
 									</a>
-									<p
-										className="text-muted-foreground mt-2 text-sm"
-										id="fit-rent-note"
-									>
-										Check availability and confirm in the Console. Opens in a
-										new tab.
-									</p>
 								</div>
 								<RecipeNotices recipe={initial.recipe} />
 								<div className="mt-4 space-y-3 pb-3" hidden id="fit-weights-only">
@@ -1707,7 +1701,7 @@ export function ModelFit({ guide }: { guide?: ModelPage }) {
 										rel="noopener"
 										target="_blank"
 									>
-										Open Hot Aisle console
+										Rent in Console
 										<ArrowUpRight
 											aria-hidden="true"
 											className="shrink-0"

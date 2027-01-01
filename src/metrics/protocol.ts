@@ -1,4 +1,5 @@
 import demos from '@/generated/demos.json';
+import trainingJson from '@/generated/training.json';
 
 export const endpoint = '/api/metrics';
 export const visitId = /^[0-9a-f]{32}$/u;
@@ -17,7 +18,7 @@ export const copyOptions: Record<string, string[]> = {
   'copy-prompt': ['text-all', 'text-provision', 'text-run', 'text-verify', 'text-release'],
 };
 export const controls = [
-  'catalog', 'training', 'demo', 'assistant', 'manual', 'workbench', 'security', 'console', 'feedback', 'improve', 'search', 'gpu',
+  'catalog', 'training', 'demo', 'assistant', 'manual', 'workbench', 'security', 'theme', 'console', 'feedback', 'improve', 'search', 'gpu',
   'engine', 'tested', 'sort', 'family', 'model', 'configuration', 'details', 'history', 'copy-prompt',
   'copy-command', 'copy-hash', 'copy-link', 'copy-cloud', 'source', 'manifest', 'download',
   'inspect', 'compare', 'link', 'button', 'input', 'select', 'textarea', 'copy',
@@ -32,18 +33,23 @@ export const destinations = [
   'external', 'github', 'website', 'local', 'cloud-init', 'console', 'quick-start',
 ];
 
+const training: Record<string, { model: string; engine: string; selection: string; gpu: number }> = trainingJson;
+export function trainingRoute(path: string) {
+  return Object.hasOwn(training, path) ? training[path] : undefined;
+}
+
 // Only public, site-owned route shapes. The Worker additionally requires a match
 // against the built catalog before emitting any dimensions.
 const modelRoute = /^\/models\/[a-z0-9][a-z0-9-]{0,127}(?:\/(inspect|[1248]\/(?:vllm|sglang|llama\.cpp|pytorch))\/[a-z0-9][a-z0-9._-]{0,127})?$/u;
 export function pageType(path: string) {
   switch (path) {
     case '/': return 'catalog';
-    case '/tinygrad': case '/tinygrad/1': case '/tinygrad/2':
-    case '/tinygrad/4': case '/tinygrad/4-of-8': return 'training';
+    case '/training': return 'training-directory';
     case '/workbench': return 'workbench';
     case '/security': return 'security';
     case '/private-inference': return 'demo';
     default: {
+      if (trainingRoute(path)) return 'training';
       if (demos.includes(path)) return 'demo';
       const route = modelRoute.exec(path);
       if (!route) return null;
@@ -51,6 +57,12 @@ export function pageType(path: string) {
       return route[1] ? 'configuration' : 'model';
     }
   }
+}
+
+// Navigating to a directory clears the previous recipe's dimensions.
+export function changesRecipe(kind: string | null) {
+  return kind === 'configuration' || kind === 'training' || kind === 'training-directory' ||
+    kind === 'demo' || kind === 'model' || kind === 'inspect';
 }
 
 export interface Interaction {
@@ -105,7 +117,9 @@ export function actionFor(event: Interaction) {
     case 'quick-start': return 'quick_start';
     case 'cloud-init': return event.id === 'download' ? 'cloud_download' : undefined;
     default:
-      if (event.target && (pageType(event.target) === 'configuration' || demos.includes(event.target))) return 'recipe';
+      if (!event.target) return;
+      const kind = pageType(event.target);
+      if (kind === 'configuration' || kind === 'training' || demos.includes(event.target)) return 'recipe';
   }
 }
 

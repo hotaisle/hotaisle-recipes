@@ -1,0 +1,57 @@
+---
+import { ChevronRight } from 'lucide-react';
+import Layout from '@/layouts/Layout.astro';
+import { eight, trainingPage } from '@/training.ts';
+import '@/styles/detail.css';
+
+const { title, description, path } = trainingPage;
+---
+<Layout title={title} description={description} canonical={path}>
+  <div class="wrap detail">
+    <header class="model-heading"><div>
+      <h1 id="recipes">{title}</h1>
+      <p>{description}</p>
+    </div></header>
+    <nav aria-labelledby="recipes">
+      <a href={eight.path} aria-labelledby="tinygrad" data-event="configuration">
+        <article>
+          <div>
+            <h2 id="tinygrad">tinygrad</h2>
+            <p>Train modded-NanoGPT (ANVIL2) from scratch on FineWeb10B.</p>
+            <p>Choose a VM with 1, 2 or 4 GPUs, or an 8-GPU bare-metal server.</p>
+          </div>
+          <div class="result">
+            <p>Earlier runner on 8 GPUs</p>
+            <dl>
+              <div><dt>Training time</dt><dd>{eight.training.toFixed(2)} s</dd></div>
+              <div><dt>Canonical loss</dt><dd>{eight.canonical.toFixed(4)}</dd></div>
+            </dl>
+          </div>
+        </article>
+        <ChevronRight size={19} aria-hidden="true"/>
+      </a>
+    </nav>
+    <div class="related">
+      <a href={`${eight.path}#performance`} data-event="history">Compare tinygrad runs</a>
+      <a href={`${path}.md`}>View as Markdown</a>
+    </div>
+  </div>
+</Layout>
+<style>
+  header p {margin-block-start:.8rem;color:var(--dim)}
+  nav {container-type:inline-size;border-block:1px solid var(--rule)}
+  nav a,article {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:clamp(1rem,3cqi,2rem)}
+  nav a {padding:1.5rem .75rem;font-size:.92rem;color:var(--dim)}
+  nav a:is(:hover,:focus-visible) {background:var(--panel)}
+  nav a:is(:hover,:focus-visible) h2 {color:var(--warm)}
+  h2 {font-size:1.45rem;color:var(--ink);margin-block-end:.5rem}
+  .result {text-align:end}
+  dl {display:flex;flex-wrap:wrap;gap:.75rem 2rem;margin-block-start:.5rem}
+  dt {font-size:.82rem}
+  dd {font:550 1.1rem var(--mono);color:var(--ink)}
+  @container (inline-size < 49rem) {
+    nav a {padding-inline:0}
+    article {grid-template-columns:minmax(0,1fr)}
+    .result {text-align:start}
+  }
+</style>

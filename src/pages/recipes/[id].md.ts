@@ -3,7 +3,7 @@ import { configurations, type Configuration } from '@/catalog.ts';
 import { launchWarning, recipeSummary } from '@/lib/serving-recipes.ts';
 import { trainingSteps } from '@/lifecycle/training.ts';
 import { sha256, type Artifact } from '@/manifest.ts';
-import { hardware, inline, link, selection, trainingHardware } from '@/recipe-index.ts';
+import { hardware, inline, link, selection, trainingHardware, trainingIndex } from '@/recipe-index.ts';
 import { origin } from '@/site.ts';
 import { datasetHref, download, info, parameters, rows, training, verify } from '@/training.ts';
 
@@ -87,6 +87,7 @@ function trainingMarkdown() {
   const { model, engine } = training[0];
   const sections = [
     `# Train ${model} with ${engine} on AMD Instinct MI300X`,
+    `${link('Training recipes', trainingIndex.directory.url)}. ${link('Default configuration: 8 GPUs on bare metal', trainingIndex.url)}.`,
     `Train from scratch on ${inline(parameters.dataset)}. Target: canonical loss ≤ ${parameters.canonicalLossTarget.toFixed(4)} after ${parameters.steps} steps.`,
     'Measurements used an earlier runner with a different SHA-256. They do not verify this download. Both bare-metal setups bill for eight GPUs.',
     approval, verification(info),

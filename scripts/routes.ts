@@ -1,5 +1,6 @@
 import { defaultConfig, models } from '../src/catalog.ts';
 import { RECIPES, recipePath } from '../src/lib/inference-recipes.ts';
+import { rows } from '../src/training.ts';
 
 const routes: Record<string, { model: string; selection: string }> = {};
 const redirects: Record<string, string> = {};
@@ -18,7 +19,13 @@ for (const model of models) {
     redirects[enginePath] ??= path;
   }
 }
+const training: Record<string, { model: string; engine: string; selection: string; gpu: number }> = {};
+for (const { path, gpus, allocated } of rows) {
+  const width = gpus === allocated ? gpus : `${gpus}-of-${allocated}`;
+  training[path] = { model: 'anvil2', engine: 'tinygrad', selection: `tinygrad-${width}`, gpu: allocated };
+  redirects[path.slice('/training'.length)] = path;
+}
 const demos = RECIPES.map(recipePath);
-for (const [name, data] of Object.entries({ routes, redirects, selections, demos })) {
+for (const [name, data] of Object.entries({ routes, redirects, selections, demos, training })) {
   await Bun.write(`src/generated/${name}.json`, JSON.stringify(data));
 }

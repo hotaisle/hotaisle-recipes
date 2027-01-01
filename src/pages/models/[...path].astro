@@ -100,7 +100,7 @@ const runLabel = steps.length > 1 ? 'Run with an agent' : 'Inspect with an agent
         {rental && <section class="rental">
           <div class="price"><strong>{rental.rate}</strong><span>{nodes > 1 ? 'per machine' : `${gpus! * 192} GB total HBM3`}</span></div>
           <p>{rental.terms}</p>
-          {steps.length > 1 && <a class="button" data-event="console" href={`${consoleUrl}?gpus=${gpus}`}>Check offers in Console <ArrowUpRight size={17} aria-hidden="true"/></a>}
+          {steps.length > 1 && <a class="button" data-event="console" href={`${consoleUrl}?gpus=${gpus}`}>Rent in Console <ArrowUpRight size={17} aria-hidden="true"/></a>}
         </section>}
       </aside>
       <div class="activity">

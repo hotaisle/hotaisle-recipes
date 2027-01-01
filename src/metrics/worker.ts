@@ -113,9 +113,12 @@ function messages(event: Metric, selection?: string) {
   // A product referral, not a paid acquisition. Never accept campaign fields,
   // arrival, signup, provisioning or billing claims from a public client.
   if (visit && event.type === 'view') {
+    // hotOS accepts only inference engines in recipe_count. Identify a
+    // training landing by its published selection, never a client-supplied ID.
+    const creative = event.id === 'training' ? selection : event.id;
     batch.push({ body: {
       v: 1, kind: 'landing_view', visit, at, source: 'recipes', medium: 'referral',
-      campaign: 'mi300x', creative: event.id, term: '', country: 'XX', device: 'unknown',
+      campaign: 'mi300x', creative, term: '', country: 'XX', device: 'unknown',
     } });
   }
   const demo = demoAction(event);

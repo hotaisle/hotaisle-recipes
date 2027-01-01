@@ -4,7 +4,7 @@ import { RECIPES, recipePath } from '@/lib/inference-recipes.ts';
 import { openUncensoredModel } from '@/lib/open-uncensored.ts';
 import { ggufVariant } from '@/lib/step-gguf.ts';
 import { origin } from '@/site.ts';
-import { rows } from '@/training.ts';
+import { rows, trainingPage } from '@/training.ts';
 
 export const siteName = 'Hot Aisle Recipes';
 
@@ -78,6 +78,10 @@ export const shareCards = new Map<string, ShareCard>([
     headline: 'Run AI models on AMD MI300X', accent: `${models.length} models`,
     detail: `${configurations.length} configurations, ${testedCount} tested`,
   }],
+  [trainingPage.path, {
+    headline: trainingPage.title, accent: 'tinygrad on AMD MI300X',
+    detail: 'Train modded-NanoGPT', evidence: 'Compare 1, 2, 4 and 8 GPUs',
+  }],
   ['/workbench', {
     headline: 'MI300X workbench', accent: 'Memory and rental costs',
     detail: 'Import a Hugging Face model', evidence: 'Customize vLLM and SGLang commands',
@@ -147,12 +151,13 @@ export function pageSchema(url: string, title: string, description: string, arti
     },
   ];
   if (url !== home) {
+    const training = origin + trainingPage.path;
+    const trail = [{ name: siteName, item: home }];
+    if (url.startsWith(`${training}/`)) trail.push({ name: trainingPage.title, item: training });
+    trail.push({ name: title, item: url });
     graph.push({
       '@type': 'BreadcrumbList', '@id': `${url}#breadcrumbs`,
-      itemListElement: [
-        { '@type': 'ListItem', position: 1, name: siteName, item: home },
-        { '@type': 'ListItem', position: 2, name: title, item: url },
-      ],
+      itemListElement: trail.map(({ name, item }, i) => ({ '@type': 'ListItem', position: i + 1, name, item })),
     });
   }
   if (article) {

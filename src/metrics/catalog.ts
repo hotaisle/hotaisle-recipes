@@ -6,7 +6,7 @@ import { FIT_MODELS } from '@/lib/fit-models.ts';
 import { RECIPES, recipePath } from '@/lib/inference-recipes.ts';
 import { ENGINES } from '@/lib/model-fit.ts';
 import type { Metric } from './protocol.ts';
-import { pageType, publicId } from './protocol.ts';
+import { changesRecipe, pageType, publicId, trainingRoute } from './protocol.ts';
 
 interface Route { model: string; selection: string }
 const routes: Record<string, Route> = routesJson;
@@ -24,19 +24,13 @@ export function knownSelection({ model, selection }: Metric) {
 }
 
 export function dimensions(event: Metric) {
-  const pathType = event.target && pageType(event.target);
-  const destination = event.target && pathType && ['demo', 'training', 'model', 'configuration', 'inspect'].includes(pathType) ? event.target : event.page;
-  const kind = pageType(destination);
-  if (kind === 'demo') {
+  const destination = event.target && changesRecipe(pageType(event.target)) ? event.target : event.page;
+  if (destination === '/training') return { model: '', engine: '', selection: '', gpu: 0 };
+  const training = trainingRoute(destination);
+  if (training) return training;
+  if (pageType(destination) === 'demo') {
     const slug = destination.split('/')[2];
     return { model: slug, engine: slug ? 'vllm' : '', selection: slug && `demo-${slug}`, gpu: slug ? 1 : 0 };
-  }
-  if (kind === 'training') {
-    const width = destination.split('/')[2] ?? '8';
-    return {
-      model: 'anvil2', engine: 'tinygrad', selection: `tinygrad-${width}`,
-      gpu: width === '4-of-8' ? 8 : Number(width),
-    };
   }
   const target = event.target && routes[event.target];
   const route = target || (event.selection && routes[selections[event.selection]]) || routes[event.page];

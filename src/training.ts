@@ -5,6 +5,12 @@ import { MI300X_BARE_METAL_CENTS, MI300X_MINIMUM_MINUTES, MI300X_VM_CENTS } from
 import { sha256 } from '@/manifest.ts';
 import { origin } from '@/site.ts';
 
+export const trainingPage = {
+  path: '/training',
+  title: 'Training recipes',
+  description: 'Compare training times, validation loss and rental costs on AMD MI300X GPUs.',
+};
+const tinygradPath = `${trainingPage.path}/tinygrad`;
 export const { parameters } = history.workloads[0];
 const run = history.runs[1];
 export const revision = history.revisions.find(item => item.id === run.revisionId)!;
@@ -36,9 +42,10 @@ function measured(gpus: keyof typeof MI300X_MINIMUM_MINUTES, label: string, bare
   const command = metric('cliWallTime');
   // The subset experiment still occupies the entire bare-metal allocation.
   const hourly = bareMetal ? run.system.accelerator.count * MI300X_BARE_METAL_CENTS : gpus * MI300X_VM_CENTS;
+  const size = gpus === 8 ? undefined : bareMetal ? `${gpus}-of-8` : String(gpus);
   return {
     label, gpus, bareMetal, allocated: bareMetal ? 8 : gpus,
-    path: gpus === 8 ? '/tinygrad' : bareMetal ? '/tinygrad/4-of-8' : `/tinygrad/${gpus}`,
+    size, path: size ? `${tinygradPath}/${size}` : tinygradPath,
     training, command, testedAt: attempt.testedAt,
     trainer: metric('trainerWallTime'),
     raw: metric('rawValidationLoss'),

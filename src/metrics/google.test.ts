@@ -17,8 +17,31 @@ test('GA4 distinguishes intent and copies without exporting Console join keys or
   expect(googleEvent({ page, id: 'copy-prompt', type: 'copy', option: 'text-release' }, 'DeepSeek')).toMatchObject({
     name: 'recipes_copy', parameters: { control: 'copy-prompt', control_option: 'text-release' },
   });
-  const training = googleEvent({ page: '/tinygrad/4-of-8', id: 'training', type: 'view', visit }, 'Training');
-  expect(training).toMatchObject({ name: 'page_view', parameters: { recipe_selection: 'tinygrad-4-of-8', gpu_count: '8' } });
+});
+
+test.each([['', '8', '8'], ['/1', '1', '1'], ['/2', '2', '2'], ['/4', '4', '4'], ['/4-of-8', '4-of-8', '8']])(
+  'GA4 identifies the selected tinygrad%s recipe and its billed GPUs', (suffix, width, billed) => {
+    const path = `/training/tinygrad${suffix}`;
+    const expected = { recipe_model: 'anvil2', recipe_selection: `tinygrad-${width}`, inference_engine: 'tinygrad', gpu_count: billed };
+    const view = googleEvent({ page: path, id: 'training', type: 'view' }, 'Training');
+    expect(view).toMatchObject({ name: 'page_view', parameters: { page_location: origin + path, ...expected } });
+    const click = googleEvent({ page: '/training', id: 'training', type: 'click', target: path }, 'Training');
+    expect(click.parameters).toMatchObject({ destination: 'training', ...expected });
+  },
+);
+
+test('the training directory never inherits a recipe or an eight-GPU default', () => {
+  const view = googleEvent({ page: '/training', type: 'view', id: 'training-directory' }, 'Training');
+  const click = googleEvent({ page, type: 'click', id: 'training', target: '/training', model: 'deepseek-r1-0528',
+    gpu: '4', engine: 'sglang', selection: 'sglang-deepseek-r1-0528' }, 'DeepSeek');
+  expect(view.parameters.page_kind).toBe('training-directory');
+  expect(click.parameters.destination).toBe('training-directory');
+  for (const { parameters } of [view, click]) {
+    expect(parameters.recipe_model).toBeUndefined();
+    expect(parameters.recipe_selection).toBeUndefined();
+    expect(parameters.gpu_count).toBeUndefined();
+    expect(parameters.inference_engine).toBeUndefined();
+  }
 });
 
 test('a GPU or engine switch is attributed to the destination, not the previous configuration', () => {

@@ -52,7 +52,7 @@ export function RecipeHistory() {
 				>
 					<select
 						aria-label="Filter recipe history"
-						className="bg-background border-border min-h-11 max-w-full border px-2 dark:scheme-dark"
+						className="bg-background border-border min-h-11 max-w-full border px-2"
 						id="fit-history-filter"
 					/>
 					<div className="flex flex-wrap items-center gap-2">

@@ -6,12 +6,12 @@ import Integrity from '@/components/Integrity.astro';
 import Command from '@/components/Command.astro';
 import TrainingResults from '@/components/TrainingResults.astro';
 import { trainingSteps } from '@/lifecycle/training.ts';
-import { attempts, datasetHref, download, info, parameters, revision, rows, verify, whole } from '@/training.ts';
+import { attempts, datasetHref, download, info, parameters, revision, rows, trainingPage, verify, whole } from '@/training.ts';
 import { consoleUrl } from '@/site.ts';
 import '@/styles/detail.css';
 
 export function getStaticPaths() {
-  return rows.map(row => ({ params: { size: row.path.split('/')[2] }, props: { row } }));
+  return rows.map(row => ({ params: { size: row.size }, props: { row } }));
 }
 interface Props { row: (typeof rows)[number] }
 const { row } = Astro.props;
@@ -31,7 +31,7 @@ const billing = row.bareMetal ? `Billing covers all ${row.allocated} GPUs on the
 >
   <article class="wrap detail">
     <div class="heading-row crumbs">
-      <a class="quiet" href="/#models" data-event="catalog"><ArrowLeft size={16} aria-hidden="true"/> All models</a>
+      <a class="quiet" href={trainingPage.path} data-event="training"><ArrowLeft size={16} aria-hidden="true"/> Training</a>
       <a class="quiet jump" href="#details" data-event="details">AI prompt</a>
       <button class="quiet" type="button" data-copy="permalink" data-event="copy-link"><Link2 size={17} aria-hidden="true"/><span>Copy link</span><span data-copy-feedback role="status"></span></button>
     </div>
@@ -47,9 +47,9 @@ const billing = row.bareMetal ? `Billing covers all ${row.allocated} GPUs on the
         </div></section>
         {row.bareMetal && <section><h3>Active GPUs</h3><div class="engine-choice">{variants.map(item => <a class="choice" href={item.path} aria-current={item.path === row.path ? 'page' : undefined} data-event="configuration">{item.gpus} of 8</a>)}</div><p>Both options bill for all eight GPUs.</p></section>}
         <section class="rental">
-          <div class="price"><strong>{row.hourly}/hr</strong><span>{row.minimum} minimum</span></div>
-          <p>Minimum rental: {row.duration}. Check your team’s offer before reserving.</p>
-          <a class="button" data-event="console" href={`${consoleUrl}?gpus=${row.allocated}`}>Check offers in Console <ArrowUpRight size={17} aria-hidden="true"/></a>
+          <div class="price"><strong>{row.hourly}/hr</strong><span>{row.bareMetal ? 'Bare metal' : 'Virtual machine'}</span></div>
+          <p>Minimum rental: {row.duration} ({row.minimum})</p>
+          <a class="button" data-event="console" href={`${consoleUrl}?gpus=${row.allocated}`}>Rent in Console <ArrowUpRight size={17} aria-hidden="true"/></a>
         </section>
       </aside>
       <div class="activity">

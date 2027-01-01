@@ -18,6 +18,13 @@ test('every saved selection and original guide setting restores the same model',
     }
   }
 });
+test.each(['', '/1', '/2', '/4', '/4-of-8'])('old /tinygrad%s links retain filters and fragments in one hop', suffix => {
+  const state = '?model=custom&utm_source=a%2Bb&view=history#performance';
+  const target = `/training/tinygrad${suffix}${state}`;
+  expect(resolve(`/tinygrad${suffix}${state}`)).toBe(target);
+  expect(resolve(`/tinygrad${suffix}/${state}`)).toBe(target);
+  expect(resolve(target)).toBeUndefined();
+});
 test('custom imports and ambiguous legacy parameters reach the workbench unchanged', () => {
   for (const query of ['model=custom&recipe=https%3A%2F%2Fexample.org%2Fa%2Bb%3D%3D', 'model=custom&model=other', 'model=__proto__', 'model=one&precision=fp8&engine=sglang']) {
     expect(resolve(`/?${query}`)).toBe(`/workbench?${query}`);

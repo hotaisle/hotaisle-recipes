@@ -1,5 +1,5 @@
 ---
-import { ArrowUpRight, GitPullRequest, MessageSquare } from 'lucide-react';
+import { ArrowUpRight, GitPullRequest, MessageSquare, Moon, Sun } from 'lucide-react';
 import { pageSchema, previewImage, siteName } from '@/lib/seo.ts';
 import { consoleUrl, feedback, origin, repository } from '@/site.ts';
 import '@/styles/site.css';
@@ -18,7 +18,7 @@ const home = canonical === '/';
 const image = noindex ? undefined : previewImage(canonical);
 const links = [
   { label: 'Models', href: '/#models', event: 'catalog', current: home || canonical.startsWith('/models/') },
-  { label: 'Training', href: '/tinygrad', event: 'training', current: canonical.startsWith('/tinygrad') },
+  { label: 'Training', href: '/training', event: 'training', current: canonical === '/training' || canonical.startsWith('/training/') },
   { label: 'Private inference', href: '/private-inference', event: 'demo', current: canonical.startsWith('/private-inference') },
   { label: 'Workbench', href: '/workbench', event: 'workbench', current: canonical === '/workbench' },
   { label: 'Security', href: '/security', event: 'security', current: canonical === '/security' },
@@ -29,8 +29,9 @@ const links = [
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#0e0f11" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#ffffff" />
+    <script is:inline src="/theme.js"></script>
     <title>{title} · {siteName}</title>
     <meta name="description" content={description} />
     <meta name="robots" content={noindex ? 'noindex' : 'max-image-preview:large'} />
@@ -78,6 +79,15 @@ const links = [
       </a>)}</nav>
       <div class="actions">
         <a class="quiet github" href={repository} data-event="source"><GitPullRequest size={16} aria-hidden="true"/> GitHub</a>
+        <label class="theme-picker">
+          <Sun size={18} aria-hidden="true" className="sun"/>
+          <Moon size={18} aria-hidden="true" className="moon"/>
+          <select id="theme" aria-label="Color theme" data-event="theme">
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </label>
         <a class="button small" href={consoleUrl} data-event="console">Console <ArrowUpRight size={16} aria-hidden="true"/></a>
       </div>
     </div></header>

@@ -7,7 +7,6 @@ import { MODEL_PAGES } from '../src/lib/fit-catalog.ts';
 import { RECIPES, recipePath } from '../src/lib/inference-recipes.ts';
 import { handleFitCloudInit } from '../src/worker/fit-cloud-init.ts';
 import { origin } from '../src/site.ts';
-import { rows } from '../src/training.ts';
 import { guideMarkdown } from './guide-markdown.ts';
 
 const root = 'dist-static/';
@@ -16,7 +15,9 @@ function sha(bytes: string | Buffer) { return createHash('sha256').update(bytes)
 function read(path: string) { return readFileSync(root + path, 'utf8'); }
 const aliases = new Map(models.map(model => [model.path, defaultConfig(model).path]));
 const demos = ['/private-inference', ...RECIPES.map(recipePath)];
-const urls = new Set(['/', '/security', '/workbench', ...demos, ...configurations.map(c => c.path), ...rows.map(row => row.path)].map(path => origin + path));
+const tinygrad = '/training/tinygrad';
+const trainingPaths = ['', '/1', '/2', '/4', '/4-of-8'].map(suffix => tinygrad + suffix);
+const urls = new Set(['/', '/security', '/workbench', '/training', ...trainingPaths, ...demos, ...configurations.map(c => c.path)].map(path => origin + path));
 const pending = new Set(urls);
 const mapUrls = Array.from(read('sitemap-0.xml').matchAll(/<loc>([^<]+)<\/loc>/gu), match => match[1]);
 assert.equal(mapUrls.length, urls.size, 'Incorrect sitemap size or duplicate URL');
@@ -121,12 +122,22 @@ for (const demo of RECIPES) {
   assert(read(path.slice(1) + '/index.html').includes(digest), path);
   assert(read(path.slice(1) + '.md').includes(digest) && allRecipes.includes(origin + path + '.md'), path);
 }
+const directory = read('training/index.html');
+const directoryDoc = read('training.md');
 const training = JSON.parse(read('manifest/tinygrad.json'));
 const trainingDoc = read('recipes/tinygrad.md');
+assert.equal(index.training.directory.url, origin + '/training');
+assert.equal(index.training.directory.markdown, origin + '/training.md');
+assert.equal(index.training.url, origin + tinygrad);
 assert.equal(index.training.markdown, origin + '/recipes/tinygrad.md');
+assert.equal(index.training.manifest, origin + '/manifest/tinygrad.json');
+assert(directory.includes(`href="${tinygrad}"`) && directory.includes(`href="${index.training.directory.markdown}"`));
+for (const doc of [summary, allRecipes]) assert(doc.includes(index.training.directory.markdown));
+assert(directoryDoc.includes(index.training.markdown) && directoryDoc.includes(index.training.manifest));
 assert(allRecipes.includes(index.training.markdown) && trainingDoc.includes(index.training.sha256));
 assert.equal(index.training.sha256, sums.get('manifest/tinygrad.json'));
 assert.deepEqual(index.training.configurations, training.configurations);
+assert.deepEqual(new Set(training.configurations.map(({ url }: { url: string }) => url)), new Set(trainingPaths.map(path => origin + path)));
 assert.equal(sha(training.download), training.downloadSha256);
 assert.equal(sha(training.verify), training.verifySha256);
 const runner = read(training.artifacts[0].path.slice(1));
@@ -135,8 +146,10 @@ for (const file of training.artifacts) assert.equal(sums.get(file.path.slice(1))
 const history = JSON.parse(read('recipe-history/tinygrad.json'));
 for (const setup of training.configurations) {
   const path = new URL(setup.url).pathname.slice(1);
-  assert(trainingDoc.includes(setup.url) && allRecipes.includes(setup.url), setup.url);
+  for (const doc of [directoryDoc, trainingDoc, allRecipes]) assert(doc.includes(`](${setup.url})`), setup.url);
   const page = read(`${path}/index.html`);
+  assert(page.includes(`Configuration: ${setup.url}\n`) && page.includes(`SHA-256: ${index.training.sha256}`), `Wrong prompt: ${path}`);
+  assert(page.includes(`href="${index.training.markdown}"`) && page.includes(`href="${index.training.manifest}"`), path);
   assert.equal(setup.billedGPUs, setup.bareMetal ? 8 : setup.gpus);
   assert.equal(setup.command, `bash train.sh ${setup.gpus}`);
   assert.equal(sha(setup.command), setup.commandSha256);

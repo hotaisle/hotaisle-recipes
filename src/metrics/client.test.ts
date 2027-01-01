@@ -70,6 +70,22 @@ test('a dynamic Console link carries the same anonymous reference on modified an
   } finally { await close(); }
 });
 
+test('records one training directory view and only starts a recipe when a configuration is chosen', async () => {
+  const { doc, calls, click, close } = page('/training?token=private#private');
+  try {
+    doc.body.innerHTML = `<button data-event="theme" value="dark">Theme</button>
+      <a data-event="training" href="/training/tinygrad?token=private#private">tinygrad</a>`;
+    initializeMetrics(doc);
+    click(doc.querySelector('button') as HTMLButtonElement);
+    click(doc.querySelector('a') as HTMLAnchorElement);
+    expect(calls).toEqual([
+      { page: '/training', type: 'view', id: 'training-directory', visit: expect.any(String) },
+      { page: '/training', type: 'click', id: 'theme' },
+      { page: '/training', type: 'click', id: 'training', target: '/training/tinygrad', start: '1', visit: calls[0].visit },
+    ]);
+  } finally { await close(); }
+});
+
 test('suppresses tracking and forgets the reference on denied storage, GPC, DNT, automation and preview origins', async () => {
   const { site, doc, calls, click, close } = page();
   try {

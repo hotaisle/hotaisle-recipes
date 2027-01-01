@@ -12,7 +12,10 @@ export default defineConfig(({ mode }) => ({
     assets: {
       htmlHandling: 'drop-trailing-slash',
       notFoundHandling: '404-page',
-      runWorkerFirst: ['/', '/models/*', '/tinygrad', '/tinygrad/*', '/security', '/workbench', '/private-inference', '/private-inference/*', '/api/*'],
+      runWorkerFirst: [
+        '/', '/models/*', '/training', '/training/*', '/tinygrad', '/tinygrad/*',
+        '/security', '/workbench', '/private-inference', '/private-inference/*', '/api/*',
+      ],
     },
     env: {
       ASSETS: bindings.assets(),

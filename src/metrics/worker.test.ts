@@ -95,17 +95,41 @@ test('resolves the selected catalog target, including an inspect-only choice; co
   expect(JSON.stringify(events)).not.toMatch(/launch_copy|rental_created|console_click/u);
 });
 
-test('separates training on a four-GPU VM from a four-GPU run billed for eight', async () => {
+test.each([['', '8', '8'], ['/1', '1', '1'], ['/2', '2', '2'], ['/4', '4', '4'], ['/4-of-8', '4-of-8', '8']])(
+  'counts a tinygrad%s landing once with its active selection and billed GPUs', async (suffix, width, billed) => {
+    const { events, points, env } = capture();
+    const event = { ...view, page: `/training/tinygrad${suffix}`, id: 'training' };
+    expect((await handleMetrics(request(event), env)).status).toBe(204);
+    expect(points).toEqual([{
+      indexes: ['view'], doubles: [1, Number(billed)],
+      blobs: ['training', 'training', '', 'anvil2', `tinygrad-${width}`, 'tinygrad', '', ''],
+    }]);
+    expect(events).toEqual([
+      expect.objectContaining({ kind: 'landing_view', creative: `tinygrad-${width}`, visit }),
+      expect.objectContaining({ kind: 'fit_count', metrics: ['view'], placement: 'standalone' }),
+    ]);
+  },
+);
+
+test('clears recipe dimensions on directory visits, then attributes selections to the destination', async () => {
   const { events, points, env } = capture();
-  for (const width of ['4', '4-of-8', '3']) {
-    const event = { ...view, page: `/tinygrad/${width}`, id: 'training' };
-    expect((await handleMetrics(request(event), env)).status).toBe(width === '3' ? 400 : 204);
+  const directory = { ...view, page: '/training', id: 'training-directory' };
+  const enter = { type: 'click', page: configuration, id: 'training', target: '/training', selection: 'sglang-deepseek-r1-0528' };
+  const select = { type: 'click', page: '/training', id: 'training', target: '/training/tinygrad/4-of-8', visit, start: '1' };
+  for (const event of [enter, directory, select]) {
+    expect((await handleMetrics(request(event), env)).status).toBe(204);
   }
-  expect(points).toEqual(['4', '4-of-8'].map((width, i) => ({
-    indexes: ['view'], doubles: [1, i ? 8 : 4],
-    blobs: ['training', 'training', '', 'anvil2', `tinygrad-${width}`, 'tinygrad', '', ''],
-  })));
-  expect(JSON.stringify(events)).not.toMatch(/recipe_count|rental_created/u);
+  expect(points).toMatchObject([
+    { doubles: [1, 0], blobs: ['training', 'configuration', 'training-directory', '', '', '', '', ''] },
+    { doubles: [1, 0], blobs: ['training-directory', 'training-directory', '', '', '', '', '', ''] },
+    { doubles: [1, 8], blobs: ['training', 'training-directory', 'training', 'anvil2', 'tinygrad-4-of-8', 'tinygrad', '', ''] },
+  ]);
+  expect(events).toEqual([
+    expect.objectContaining({ kind: 'landing_view', creative: 'training-directory' }),
+    expect.objectContaining({ kind: 'fit_count', metrics: ['view'] }),
+    expect.objectContaining({ kind: 'model_fit', action: 'recipe', visit }),
+    expect.objectContaining({ kind: 'fit_count', metrics: ['start'] }),
+  ]);
 });
 
 test('rejects injected dimensions, off-catalog IDs, bogus paths, and attempts to spoof server evidence', async () => {
@@ -118,6 +142,8 @@ test('rejects injected dimensions, off-catalog IDs, bogus paths, and attempts to
     { page: '/workbench', type: 'copy', id: 'copy-command', option: 'release', visit },
     { ...cta, sha256: 'a'.repeat(64) }, { ...cta, selection: 'unknown-model' }, { ...cta, model: 'constructor' },
     { ...cta, page: `${configuration}?auth=private` }, { ...cta, page: '/models/secret' },
+    { ...view, page: '/tinygrad', id: 'training' }, { ...view, page: '/training', id: 'training' },
+    { ...view, page: '/training/tinygrad/8', id: 'training' }, { ...cta, target: '/training/tinygrad/3' },
     { ...cta, page: configuration.replace('/4/', '/2/') }, { ...cta, target: '/models/private/1/vllm/foo' },
     { ...cta, model: 'qwen3-8b', selection: 'sglang-deepseek-r1-0528' },
     { page: '/', type: 'change', id: 'search', option: 'private' },

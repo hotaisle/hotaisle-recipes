@@ -2,10 +2,13 @@ import { defaultConfig, models, type Configuration } from '@/catalog.ts';
 import { lifecycle, manualLaunch } from '@/lifecycle/index.ts';
 import { manifest } from '@/manifest.ts';
 import { origin } from '@/site.ts';
-import { info, training } from '@/training.ts';
+import { eight, info, training, trainingPage } from '@/training.ts';
 
+const directory = origin + trainingPage.path;
 export const trainingIndex = {
-  manifest: origin + info.path, sha256: info.sha256, markdown: `${origin}/recipes/tinygrad.md`, configurations: training,
+  directory: { url: directory, markdown: `${directory}.md` },
+  url: origin + eight.path, markdown: `${origin}/recipes/tinygrad.md`,
+  manifest: origin + info.path, sha256: info.sha256, configurations: training,
 };
 
 interface InferenceEntry {

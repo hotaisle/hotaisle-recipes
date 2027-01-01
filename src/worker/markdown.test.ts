@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { origin } from '../site.ts';
+import { runner } from '../training.ts';
 import worker from './index.ts';
 
 const configuration = '/models/deepseek-r1-0528/4/sglang/sglang-deepseek-r1-0528';
@@ -7,7 +8,9 @@ const recipe = '/recipes/sglang-deepseek-r1-0528.md';
 const assets = new Map([
   ['/', '<html>Catalog</html>'], ['/llms.txt', '# Agent index'],
   [recipe, '# DeepSeek R1'], ['/recipes/qwen3-8b.md', '# Inspect only'],
-  ['/recipes/tinygrad.md', '# Training'], ['/security.md', '# Verification'], ['/workbench.md', '# Calculator'],
+  ['/training.md', '# Training directory'], ['/recipes/tinygrad.md', '# Training'],
+  ['/manifest/tinygrad.json', '{}'], ['/recipe-history/tinygrad.json', '{}'], [runner, '#!/bin/bash'],
+  ['/security.md', '# Verification'], ['/workbench.md', '# Calculator'],
   ['/private-inference.md', '# Demos'], ['/private-inference/qwen3.md', '# Private Qwen3'],
 ]);
 
@@ -35,7 +38,8 @@ test.each([
   ['/models/qwen3-8b/inspect/qwen3-8b', '# Inspect only'], ['/security', '# Verification'],
   ['/workbench?recipe=https%3A%2F%2Fexample.org%2Fprivate', '# Calculator'],
   ['/private-inference', '# Demos'], ['/private-inference/qwen3', '# Private Qwen3'],
-  ...['', '/1', '/2', '/4', '/4-of-8'].map(suffix => [`/tinygrad${suffix}`, '# Training']),
+  ['/training?utm_source=docs', '# Training directory'],
+  ...['', '/1', '/2', '/4', '/4-of-8'].map(suffix => [`/training/tinygrad${suffix}`, '# Training']),
 ])('serves the matching static document for %s without forwarding private state', async (path, content) => {
   const { calls, response } = await visit(path);
   expect(await response.text()).toBe(content);
@@ -72,6 +76,7 @@ test.each(['text/markdown, */*', 'TEXT/MARKDOWN; charset=utf-8; Q=0.9, text/html
 test.each([
   ['/?model=sglang-deepseek-r1-0528&utm_source=a', `${configuration}?utm_source=a`],
   ['/models/deepseek-r1-0528/4/sglang', configuration],
+  ['/tinygrad/4-of-8/?view=history', '/training/tinygrad/4-of-8?view=history'],
   ['/models/deepseek-r1-0528?context=4096', '/workbench?model=sglang-deepseek-r1-0528&context=4096'],
 ])('resolves %s before negotiating', async (path, target) => {
   const { response, calls } = await visit(path);
@@ -80,7 +85,17 @@ test.each([
   expect(response.headers.get('Location')).toBe(origin + target);
 });
 
-test.each(['/tinygrad/8', '/tinygrad/4/extra', '/models/unknown', '/security/', '/models/unknown/inspect/qwen3-8b',
+test.each(['/training.md', '/recipes/tinygrad.md', '/manifest/tinygrad.json', '/recipe-history/tinygrad.json', runner])(
+  'serves the direct file %s without redirect or negotiation', async path => {
+    const { calls, response } = await visit(path);
+    expect(response.status).toBe(200);
+    expect(calls[0].url).toBe(origin + path);
+    expect(response.headers.has('Link')).toBe(false);
+  },
+);
+
+test.each(['/tinygrad/8', '/tinygrad/4/extra', '/training/4', '/training/tinygrad/8', '/training/tinygrad/4/extra',
+  '/models/unknown', '/security/', '/models/unknown/inspect/qwen3-8b',
   '/models/deepseek-r1-0528/1/sglang/sglang-deepseek-r1-0528', '/api/unknown'])('does not invent Markdown for %s', async path => {
   const { response } = await visit(path);
   expect(response.status).toBe(404);

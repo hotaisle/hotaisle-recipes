@@ -35,18 +35,17 @@
 	--card-foreground: var(--foreground);
 	--muted: var(--raised);
 	--muted-foreground: var(--dim);
-	--accent: #16352e;
-	--accent-foreground: #83dfbb;
+	--accent: var(--positive-bg);
+	--accent-foreground: var(--ok);
 	--success: var(--accent-foreground);
-	--success-foreground: #07271e;
-	--destructive: #ff928a;
+	--success-foreground: var(--bg);
+	--destructive: var(--error);
 	--border: var(--edge);
 	--hot-orange: var(--hot);
 	--hot-orange-contrast: var(--warm);
 	--radius: 0.4rem;
 	--font-sans: Inter, system-ui, sans-serif;
 	--font-mono: var(--mono);
-	color-scheme: dark;
 	line-height: 1.5;
 	scroll-margin-block-start: 5rem;
 }

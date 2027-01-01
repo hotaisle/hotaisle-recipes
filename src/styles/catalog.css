@@ -1,9 +1,9 @@
-.hero {isolation:isolate;position:relative;overflow:clip;background:#0b0c0e;border-bottom:1px solid var(--rule)}
+.hero {isolation:isolate;position:relative;overflow:clip;background:var(--bg);border-bottom:1px solid var(--rule)}
 .hero-inner {display:grid;grid-template-columns:1.12fr 1fr;align-items:center;position:relative}
 .intro {position:relative;z-index:1;padding-block:clamp(2.6rem,4vw,3.6rem)}
 .intro h1 {font-size:clamp(2.5rem,1.1rem + 3.65vw,4.42rem);line-height:1.045;letter-spacing:-.064em;font-weight:600}
 .intro h1 span {color:var(--hot)}
-.intro p {max-width:29rem;color:#b7bac3;font-size:clamp(1rem,.85rem + .32vw,1.14rem);line-height:1.58;margin:1.25rem 0 1.72rem;text-wrap:pretty;letter-spacing:-.015em}
+.intro p {max-width:29rem;color:var(--dim);font-size:clamp(1rem,.85rem + .32vw,1.14rem);line-height:1.58;margin:1.25rem 0 1.72rem;text-wrap:pretty;letter-spacing:-.015em}
 .hero-stats,.hero-stats > * {display:flex;align-items:center}
 .hero-stats {color:var(--dim);font-size:.86rem;gap:1.05rem;flex-wrap:wrap}
 .hero-stats > * {gap:.36rem;line-height:1.15}
@@ -11,11 +11,11 @@
 .hero-stats strong {font:550 .92rem var(--mono);color:var(--ink)}
 .hero-stats a svg {color:var(--ok)}
 .hero-stats a:hover {color:var(--ink);text-decoration:underline}
-.hardware {align-self:stretch;position:relative;mix-blend-mode:screen}
-.hardware img {position:absolute;width:103%;height:106%;top:-3%;right:0;object-fit:contain;mix-blend-mode:screen}
-.annotation {display:flex;align-items:center;position:absolute;right:0;bottom:11%;gap:.75rem;letter-spacing:.045em;font:400 .74rem var(--mono);color:#bcb5af}
-.annotation i {position:relative;width:clamp(2rem,5vw,4rem);border-top:1px solid #746357}
-.annotation i::before {content:'';position:absolute;right:100%;bottom:0;width:2.4rem;border-top:1px solid #746357;transform-origin:right;transform:rotate(45deg)}
+.hardware {align-self:stretch;position:relative}
+.hardware img {position:absolute;width:103%;height:106%;top:-3%;right:0;object-fit:contain;filter:drop-shadow(0 .75rem 1rem rgb(0 0 0 / .17))}
+.annotation {display:flex;align-items:center;position:absolute;right:0;bottom:11%;gap:.75rem;letter-spacing:.045em;font:400 .74rem var(--mono);color:var(--dim)}
+.annotation i {position:relative;width:clamp(2rem,5vw,4rem);border-top:1px solid var(--control)}
+.annotation i::before {content:'';position:absolute;right:100%;bottom:0;width:2.4rem;border-top:1px solid var(--control);transform-origin:right;transform:rotate(45deg)}
 .annotation i::after {content:'';position:absolute;width:6px;aspect-ratio:1;background:var(--hot);border-radius:50%;left:-1.87rem;bottom:1.48rem}
 .directory {padding-top:2.12rem;scroll-margin-top:.4rem}
 .directory h2 {display:flex;align-items:center;gap:.75rem}
@@ -23,8 +23,8 @@
 .workbench-link {font-size:.85rem;color:var(--dim)}
 .workbench-link:hover {color:var(--warm)}
 #filters {display:flex;flex-wrap:wrap;gap:.65rem;align-items:center;margin-block:1.36rem 1.45rem;font-size:.873rem}
-#filters > * {display:flex;align-items:center;height:2.8rem;border-radius:.58rem;background:var(--panel);border:1px solid var(--edge);color:#d5d6dc;min-width:0}
-#filters > *:hover {border-color:#5c606b}
+#filters > * {display:flex;align-items:center;height:2.8rem;border-radius:.58rem;background:var(--panel);border:1px solid var(--edge);color:var(--body);min-width:0}
+#filters > *:hover {border-color:var(--control)}
 :root:not([data-focus=pointer]) #filters > :not(.gpu-picker):has(:focus-visible) {border-color:var(--hot);outline:2px solid var(--warm);outline-offset:2px}
 #filters :is(input,select):focus {outline:none}
 #filters svg {color:var(--subtle)}
@@ -38,7 +38,7 @@ kbd {font-size:.8rem;border:1px solid var(--edge);padding:.08rem .4rem;border-ra
 .gpu-picker label span {min-width:2.05rem;display:grid;place-items:center;min-height:2rem;border-radius:.38rem;font-size:.85rem;font-weight:500;padding:0 .52rem}
 .gpu-picker label:hover :not(:checked) + span {background:var(--raised)}
 .gpu-picker input,.tested-toggle input {position:absolute;opacity:0;margin:0;width:1px;height:1px}
-.gpu-picker :checked + span {background:#39251e;color:var(--warm)}
+.gpu-picker :checked + span {background:var(--tint);color:var(--warm)}
 :root:not([data-focus=pointer]) .gpu-picker :focus-visible + span {outline:2px solid var(--warm);outline-offset:-2px}
 .selector {position:relative}
 .selector select {appearance:none;padding:0 2.35rem 0 .9rem;width:100%;height:100%}
@@ -47,14 +47,14 @@ kbd {font-size:.8rem;border:1px solid var(--edge);padding:.08rem .4rem;border-ra
 .selector.sort select {padding-left:2.26rem}
 .selector.sort svg:first-child {left:.83rem}
 .tested-toggle {gap:.55rem;padding-inline:.88rem}
-.tested-toggle span {display:grid;place-items:center;width:1rem;height:1rem;border:1px solid #696e78;border-radius:.28rem}
+.tested-toggle span {display:grid;place-items:center;width:1rem;height:1rem;border:1px solid var(--control);border-radius:.28rem}
 .tested-toggle input:not(:checked)+span svg {visibility:hidden}
 .tested-toggle :checked+span {background:var(--hot);border-color:var(--hot)}
 #filters .tested-toggle svg {color:var(--bg);stroke-width:3}
 .model-grid {display:grid;grid-template-columns:minmax(0,2.65fr) minmax(0,1.15fr) minmax(0,1.3fr) 1fr .8fr 1.4rem;align-items:center;gap:.85rem;padding-inline:1.35rem}
-.directory-grid {border:1px solid var(--rule);border-radius:.8rem;overflow:clip;background:#121315}
+.directory-grid {border:1px solid var(--rule);border-radius:.8rem;overflow:clip;background:var(--bg)}
 .column-head,.family summary {font-size:.77rem;color:var(--dim);font-weight:500;min-height:2.8rem}
-.column-head,.family[open] summary {background:#191a1e}
+.column-head,.family[open] summary {background:var(--panel)}
 #family-list:not([hidden]) + .column-head,.family:not([open]) summary > [aria-hidden] {display:none}
 #model-list,.family ul {list-style:none;padding:0}
 .family:not([hidden]) ~ .family {border-top:1px solid var(--rule)}
@@ -66,7 +66,7 @@ kbd {font-size:.8rem;border:1px solid var(--edge);padding:.08rem .4rem;border-ra
 .family[open] summary svg {rotate:90deg}
 .family summary:hover {background:var(--raised)}
 .family summary:hover :is(svg,strong) {color:var(--warm)}
-.model-row {min-height:4.65rem;border-top:1px solid var(--rule);font-size:.868rem;color:#d3d5dc;padding-block:.78rem}
+.model-row {min-height:4.65rem;border-top:1px solid var(--rule);font-size:.868rem;color:var(--body);padding-block:.78rem}
 .model-row:focus-visible,.family summary:focus-visible {outline-offset:-3px}
 .model-row:hover {background:var(--hover)}
 .identity,.gpu-value {display:flex;gap:.94rem;align-items:center;min-width:0;overflow-wrap:anywhere}
@@ -76,8 +76,8 @@ kbd {font-size:.8rem;border:1px solid var(--edge);padding:.08rem .4rem;border-ra
 .gpu-value {gap:.4rem;font-size:.875rem;font-weight:500}
 .gpu-value small {white-space:nowrap}
 .column-head span:last-child,.family summary > span:last-child,.rate {text-align:right;white-space:nowrap}
-.rate {font:400 .85rem var(--mono);color:#e7e8ed}
-.go {color:#888f9d;justify-self:end}
+.rate {font:400 .85rem var(--mono);color:var(--ink)}
+.go {color:var(--subtle);justify-self:end}
 .model-row:hover .go,.model-row:hover strong {color:var(--warm)}
 .more {display:flex;justify-content:center;margin:1.4rem 0}
 .more [hidden] {display:none}

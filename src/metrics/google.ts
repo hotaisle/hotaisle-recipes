@@ -1,5 +1,5 @@
 import { origin } from '@/site.ts';
-import { pageType, type Metric } from './protocol.ts';
+import { changesRecipe, pageType, trainingRoute, type Metric } from './protocol.ts';
 
 export const framePath = '/api/measurement';
 
@@ -9,25 +9,24 @@ export function googleEvent(metric: Metric, title: string) {
   const { type, page, id, target, gpu, selection, model, option, engine, modified } = metric;
   const name = type === 'view' ? 'page_view'
     : type === 'click' && target === 'console' ? 'recipes_console_click' : `recipes_${type}`;
-  const destination = target && pageType(target);
-  const changesRecipe = destination === 'configuration' || destination === 'training' || destination === 'demo' ||
-    destination === 'model' || destination === 'inspect';
-  const route = changesRecipe && target ? target : page;
+  const destination = target ? pageType(target) : null;
+  const route = target && changesRecipe(destination) ? target : page;
+  const training = trainingRoute(route);
+  const routeOnly = route !== page || route === '/training' || !!training;
   const [, , slug, width, runtime, variant] = route.split('/');
-  const training = pageType(route) === 'training';
   const demo = pageType(route) === 'demo' && slug;
   const inspect = width === 'inspect';
-  const routeGpu = demo ? '1' : training ? (slug === '4-of-8' ? '8' : slug ?? '8') : inspect ? undefined : width;
-  const routeSelection = demo ? `demo-${slug}` : inspect ? runtime : variant;
+  const routeGpu = training ? String(training.gpu) : demo ? '1' : inspect ? undefined : width;
+  const routeSelection = training?.selection ?? (demo ? `demo-${slug}` : inspect ? runtime : variant);
   return {
     name,
     parameters: {
       page_location: origin + page, page_title: title, page_referrer: '',
       page_kind: pageType(page), control: id, destination: destination || target,
-      gpu_count: changesRecipe ? routeGpu : gpu ?? routeGpu,
-      recipe_model: training ? 'anvil2' : changesRecipe ? slug : model ?? slug,
-      recipe_selection: training ? `tinygrad-${slug ?? '8'}` : changesRecipe ? routeSelection : selection ?? routeSelection,
-      inference_engine: demo ? 'vllm' : training ? 'tinygrad' : inspect ? undefined : changesRecipe ? runtime : engine ?? runtime,
+      gpu_count: routeOnly ? routeGpu : gpu ?? routeGpu,
+      recipe_model: routeOnly ? training?.model ?? slug : model ?? slug,
+      recipe_selection: routeOnly ? routeSelection : selection ?? routeSelection,
+      inference_engine: demo ? 'vllm' : inspect ? undefined : routeOnly ? training?.engine ?? runtime : engine ?? runtime,
       control_option: option, modified,
     },
   };
