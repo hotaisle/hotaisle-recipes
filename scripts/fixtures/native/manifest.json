@@ -1,0 +1,303 @@
+[
+  {
+    "project": "ROCm/aiter",
+    "revision": "a31d36da43f2778496715bf5c2f76aba45899fa6",
+    "path": "aiter/fused_moe.py",
+    "fixture": "aiter/aiter/fused_moe.py",
+    "sha256": "cc9526819307fe49ab309d2440e48ffa0bd52575e12c5c50f5e71454cb8732d2"
+  },
+  {
+    "project": "ROCm/aiter",
+    "revision": "040f5d711589e0ea34bdd44476e523708fce9976",
+    "path": "aiter/jit/core.py",
+    "fixture": "aiter/aiter/jit/core.py",
+    "sha256": "8c89c43e2cc278a6642a132ecb3974a1729931b6ec210a77aa604b43f7b91957"
+  },
+  {
+    "project": "ROCm/aiter",
+    "revision": "5b0e22a3fffd8363a94d300b22b455524c465042",
+    "path": "aiter/moev2/dispatch/resolver.py",
+    "fixture": "aiter/aiter/moev2/dispatch/resolver.py",
+    "sha256": "859dfbad66c36c9fc378c6ba72d22a147c80167e8134c5568cb2b81074d23778"
+  },
+  {
+    "project": "ROCm/aiter",
+    "revision": "5b0e22a3fffd8363a94d300b22b455524c465042",
+    "path": "aiter/moev2/dispatch/tuned.py",
+    "fixture": "aiter/aiter/moev2/dispatch/tuned.py",
+    "sha256": "a637bc8dff8334fb3e69807d129b64e8ec869021a58604ff64cd328f0e7f1c3d"
+  },
+  {
+    "project": "ROCm/aiter",
+    "revision": "3055d7934e6b9dc556e2558f784c9027f6af5605",
+    "path": "LICENSE",
+    "fixture": "aiter/LICENSE",
+    "sha256": "0baca809927cad448401b252ce3bae12687c2987597ad7088cf3423f872d5bcd"
+  },
+  {
+    "project": "inclusionAI/Ling-3.2-air",
+    "revision": "3916830cb103f417b20d31ee4bec501627ea5385",
+    "path": "config.json",
+    "fixture": "bailing/model-config.json",
+    "sha256": "a250c2bf0f35c1f4c3307b368d31c6f73fb8aec1fd563dfc44c36980e0d08f83"
+  },
+  {
+    "project": "vllm-project/vllm",
+    "revision": "145e89dc1f975bc133fafb413bda1ffcea8caf44",
+    "path": "vllm/model_executor/layers/rotary_embedding/__init__.py",
+    "fixture": "bailing/vllm/model_executor/layers/rotary_embedding/__init__.py",
+    "sha256": "bda0054439eabce9ab85de72977a08b9dd59c8f857ed139ebf3ec546efb3d1b2"
+  },
+  {
+    "project": "vllm-project/vllm",
+    "revision": "145e89dc1f975bc133fafb413bda1ffcea8caf44",
+    "path": "vllm/model_executor/layers/rotary_embedding/bailing_mrope.py",
+    "fixture": "bailing/vllm/model_executor/layers/rotary_embedding/bailing_mrope.py",
+    "sha256": "074e1b9e8add2f6a36a3fa6b9b5d1536316475723af67993e856aab47123526e"
+  },
+  {
+    "project": "vllm-project/vllm",
+    "revision": "145e89dc1f975bc133fafb413bda1ffcea8caf44",
+    "path": "vllm/model_executor/layers/rotary_embedding/base.py",
+    "fixture": "bailing/vllm/model_executor/layers/rotary_embedding/base.py",
+    "sha256": "77ccb93f414b7f77789a5fe87098692cdf71f0a6f844d58aa1aad12542059e9b"
+  },
+  {
+    "project": "vllm-project/vllm",
+    "revision": "145e89dc1f975bc133fafb413bda1ffcea8caf44",
+    "path": "vllm/model_executor/layers/rotary_embedding/mrope.py",
+    "fixture": "bailing/vllm/model_executor/layers/rotary_embedding/mrope.py",
+    "sha256": "dcce51ed8a8e1308eae285a0c15ce74f49be34dcca358cef0929267526edf765"
+  },
+  {
+    "project": "vllm-project/vllm",
+    "revision": "145e89dc1f975bc133fafb413bda1ffcea8caf44",
+    "path": "vllm/model_executor/layers/rotary_embedding/yarn_scaling_rope.py",
+    "fixture": "bailing/vllm/model_executor/layers/rotary_embedding/yarn_scaling_rope.py",
+    "sha256": "577d9589ac9b1e5c27e4114cbbe28b8a4bc70528bb14cba7eee9afbc245486a8"
+  },
+  {
+    "project": "vllm-project/vllm",
+    "revision": "145e89dc1f975bc133fafb413bda1ffcea8caf44",
+    "path": "vllm/models/bailing_v3/common/attention.py",
+    "fixture": "bailing/vllm/models/bailing_v3/common/attention.py",
+    "sha256": "077d01214723bfe1f6311cb042ecaba1a017adefeea3b3d32effc6ac4f24de18"
+  },
+  {
+    "project": "vllm-project/vllm",
+    "revision": "145e89dc1f975bc133fafb413bda1ffcea8caf44",
+    "path": "vllm/models/bailing_v3/common/model.py",
+    "fixture": "bailing/vllm/models/bailing_v3/common/model.py",
+    "sha256": "309805a6286d36b50ef6078a55c5812144f553f841cb65121eac342c9ca2d770"
+  },
+  {
+    "project": "vllm-project/vllm",
+    "revision": "145e89dc1f975bc133fafb413bda1ffcea8caf44",
+    "path": "vllm/models/bailing_v3/common/multimodal.py",
+    "fixture": "bailing/vllm/models/bailing_v3/common/multimodal.py",
+    "sha256": "dfbb40edb700e1d523863b2f4e74e176e7878a2e347cd4f7a4ae6aa2ad7c0b15"
+  },
+  {
+    "project": "vllm-project/vllm",
+    "revision": "145e89dc1f975bc133fafb413bda1ffcea8caf44",
+    "path": "vllm/transformers_utils/configs/bailing_moe_v3_vl.py",
+    "fixture": "bailing/vllm/transformers_utils/configs/bailing_moe_v3_vl.py",
+    "sha256": "6ec17f4459785b40a8de349706cd9e1d78017fbff1c21ae5d62b96f046487f88"
+  },
+  {
+    "project": "sgl-project/sglang",
+    "revision": "48602b700b00aab999a28a1925c8012bec4c604a",
+    "path": "LICENSE",
+    "fixture": "sglang/LICENSE",
+    "sha256": "1495e1e757ef4d0925a2350563cf5754bb23c51701a8ec4fb3c5cdcbedae6747"
+  },
+  {
+    "project": "sgl-project/sglang",
+    "revision": "48602b700b00aab999a28a1925c8012bec4c604a",
+    "path": "python/sglang/srt/layers/moe/moe_runner/aiter.py",
+    "fixture": "sglang/python/sglang/srt/layers/moe/moe_runner/aiter.py",
+    "sha256": "c919e4c85fa4c7eae585f9467230271613d2d73d072ba83b0ffe2d0187cb0e20"
+  },
+  {
+    "project": "sgl-project/sglang",
+    "revision": "48602b700b00aab999a28a1925c8012bec4c604a",
+    "path": "python/sglang/srt/layers/quantization/fp8.py",
+    "fixture": "sglang/python/sglang/srt/layers/quantization/fp8.py",
+    "sha256": "24cf319cf671dca9e92bcab03e51e21afe923701772e677941f3da989d37d47e"
+  },
+  {
+    "project": "sgl-project/sglang",
+    "revision": "48602b700b00aab999a28a1925c8012bec4c604a",
+    "path": "python/sglang/srt/models/deepseek_common/attention_forward_methods/forward_mla_rocm.py",
+    "fixture": "sglang/python/sglang/srt/models/deepseek_common/attention_forward_methods/forward_mla_rocm.py",
+    "sha256": "b952b02aea1a51880f1e082131dd9f8f2a2482374a3db9eacf09a294394ee452"
+  },
+  {
+    "project": "sgl-project/sglang",
+    "revision": "48602b700b00aab999a28a1925c8012bec4c604a",
+    "path": "python/sglang/srt/models/deepseek_common/attention_forward_methods/forward_mla.py",
+    "fixture": "sglang/python/sglang/srt/models/deepseek_common/attention_forward_methods/forward_mla.py",
+    "sha256": "21b0c63ba0535a3f0a798274413d73c7a4d477574a56789040ae51dcffefa60f"
+  },
+  {
+    "project": "geohot/tinygrad",
+    "revision": "a9129bd8fdd3341b834e90ae783b0fd56ffd52dc",
+    "path": "examples/modded_nanogpt/kernels.py",
+    "fixture": "tinygrad/examples/modded_nanogpt/kernels.py",
+    "sha256": "c66e82985acd1cdaeb4ce85f03aaa0433fa189d2f0c53013e49a1a454eb8f21f"
+  },
+  {
+    "project": "geohot/tinygrad",
+    "revision": "a9129bd8fdd3341b834e90ae783b0fd56ffd52dc",
+    "path": "examples/modded_nanogpt/model.py",
+    "fixture": "tinygrad/examples/modded_nanogpt/model.py",
+    "sha256": "3f58c62e9178f75ac4680042b1ea2d85cb6af44c8a1bddf6a005f12b2051c6e3"
+  },
+  {
+    "project": "geohot/tinygrad",
+    "revision": "a9129bd8fdd3341b834e90ae783b0fd56ffd52dc",
+    "path": "examples/modded_nanogpt/ngram.py",
+    "fixture": "tinygrad/examples/modded_nanogpt/ngram.py",
+    "sha256": "e8371af9be476c3461256c28d9bce18c222930239d91d99f686b34071d434e28"
+  },
+  {
+    "project": "geohot/tinygrad",
+    "revision": "a9129bd8fdd3341b834e90ae783b0fd56ffd52dc",
+    "path": "examples/modded_nanogpt/optim.py",
+    "fixture": "tinygrad/examples/modded_nanogpt/optim.py",
+    "sha256": "a03b64a84c5a53ff62c2cb82623985ed3bbe2a642a36903da451c55a049ee51b"
+  },
+  {
+    "project": "geohot/tinygrad",
+    "revision": "a9129bd8fdd3341b834e90ae783b0fd56ffd52dc",
+    "path": "examples/modded_nanogpt/train.py",
+    "fixture": "tinygrad/examples/modded_nanogpt/train.py",
+    "sha256": "1ed475d0a6b0d475a5848ab251f99d71692e609b410fb2693d7b7ff81ffb801e"
+  },
+  {
+    "project": "geohot/tinygrad",
+    "revision": "a9129bd8fdd3341b834e90ae783b0fd56ffd52dc",
+    "path": "LICENSE",
+    "fixture": "tinygrad/LICENSE",
+    "sha256": "00146150f1082f320d608ba481acc3fbfacf8a9914354c2c96b6f44719d5e977"
+  },
+  {
+    "project": "vllm-project/vllm",
+    "revision": "770a0d5eab903ce8c34f7fd24334cb190dabae94",
+    "path": "csrc/moe/moe_wna16_utils.h",
+    "fixture": "vllm/csrc/moe/moe_wna16_utils.h",
+    "sha256": "b14d161c75db659a11cda8158303a42d51c3e9430adbbb81da7e0850f09b132d"
+  },
+  {
+    "project": "vllm-project/vllm",
+    "revision": "770a0d5eab903ce8c34f7fd24334cb190dabae94",
+    "path": "csrc/moe/moe_wna16.cu",
+    "fixture": "vllm/csrc/moe/moe_wna16.cu",
+    "sha256": "ce2f79438f7fafb5682ba321c6358d71366a18d5e03cf6c48e036f2c7844ce97"
+  },
+  {
+    "project": "vllm-project/vllm",
+    "revision": "770a0d5eab903ce8c34f7fd24334cb190dabae94",
+    "path": "LICENSE",
+    "fixture": "vllm/LICENSE",
+    "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+  },
+  {
+    "project": "vllm-project/vllm",
+    "revision": "770a0d5eab903ce8c34f7fd24334cb190dabae94",
+    "path": "vllm/model_executor/kernels/linear/mixed_precision/triton_w4a16.py",
+    "fixture": "vllm/vllm/model_executor/kernels/linear/mixed_precision/triton_w4a16.py",
+    "sha256": "d10324ca9f07799d60006e282084f22707466f682841b759b489444a78ea71f0"
+  },
+  {
+    "project": "vllm-project/vllm",
+    "revision": "770a0d5eab903ce8c34f7fd24334cb190dabae94",
+    "path": "vllm/model_executor/layers/fused_moe/experts/triton_moe.py",
+    "fixture": "vllm/vllm/model_executor/layers/fused_moe/experts/triton_moe.py",
+    "sha256": "e16252daeb17ec1e8503bd4548622c1cdab9827f2b38003cc7d9ca2bd4064c20"
+  },
+  {
+    "project": "vllm-project/vllm",
+    "revision": "770a0d5eab903ce8c34f7fd24334cb190dabae94",
+    "path": "vllm/model_executor/layers/fused_moe/oracle/int_wna16.py",
+    "fixture": "vllm/vllm/model_executor/layers/fused_moe/oracle/int_wna16.py",
+    "sha256": "fd2179cd7b0f6f5cd62b71d9d9a33f1a269c1068edc66ca4f0dfc837071edcdc"
+  },
+  {
+    "project": "vllm-project/vllm",
+    "revision": "770a0d5eab903ce8c34f7fd24334cb190dabae94",
+    "path": "vllm/model_executor/layers/quantization/compressed_tensors/compressed_tensors_moe/compressed_tensors_moe_wna16.py",
+    "fixture": "vllm/vllm/model_executor/layers/quantization/compressed_tensors/compressed_tensors_moe/compressed_tensors_moe_wna16.py",
+    "sha256": "86e6dba96b65f888898e3e58e7b3c749d9207f7e470cb7ef228fa4b46393890d"
+  },
+  {
+    "project": "vllm-project/vllm",
+    "revision": "770a0d5eab903ce8c34f7fd24334cb190dabae94",
+    "path": "vllm/model_executor/layers/quantization/compressed_tensors/schemes/compressed_tensors_wNa8o8.py",
+    "fixture": "vllm/vllm/model_executor/layers/quantization/compressed_tensors/schemes/compressed_tensors_wNa8o8.py",
+    "sha256": "c279a1367fb6fd594b645c1d3d935402f1875076a5fcc4e863daa3b2f2c71dc4"
+  },
+  {
+    "project": "vllm-project/vllm",
+    "revision": "770a0d5eab903ce8c34f7fd24334cb190dabae94",
+    "path": "vllm/model_executor/layers/quantization/moe_wna16.py",
+    "fixture": "vllm/vllm/model_executor/layers/quantization/moe_wna16.py",
+    "sha256": "acfbf3372689e8ef0da4670195611ed132f68121488c324d8b9091e40a46a4e7"
+  },
+  {
+    "project": "vllm-project/vllm",
+    "revision": "770a0d5eab903ce8c34f7fd24334cb190dabae94",
+    "path": "vllm/model_executor/layers/quantization/utils/fp8_utils.py",
+    "fixture": "vllm/vllm/model_executor/layers/quantization/utils/fp8_utils.py",
+    "sha256": "995496533a6192f862e0d9fb14199e86aa5b8cf91d02f142c3f80a15d23807ad"
+  },
+  {
+    "project": "vllm-project/vllm",
+    "revision": "770a0d5eab903ce8c34f7fd24334cb190dabae94",
+    "path": "vllm/model_executor/models/laguna.py",
+    "fixture": "vllm/vllm/model_executor/models/laguna.py",
+    "sha256": "f202de5ff20594d6d580db1ceddaad8cf039d79beb12c3fdb15f188422e4fc46"
+  },
+  {
+    "project": "vllm-project/vllm",
+    "revision": "770a0d5eab903ce8c34f7fd24334cb190dabae94",
+    "path": "vllm/model_executor/models/transformers/moe.py",
+    "fixture": "vllm/vllm/model_executor/models/transformers/moe.py",
+    "sha256": "8aff833fb639163c2ec46c5e9cbd4663e94b05200fb9e94b2dbbb3a0420a295f"
+  },
+  {
+    "project": "vllm-project/vllm",
+    "revision": "770a0d5eab903ce8c34f7fd24334cb190dabae94",
+    "path": "vllm/models/flint/model.py",
+    "fixture": "vllm/vllm/models/flint/model.py",
+    "sha256": "2463ad6bfdebbf17d09248aabf551be8f8e75f8fbc2938166595811c4b9fed8f"
+  },
+  {
+    "project": "vllm-project/vllm",
+    "revision": "770a0d5eab903ce8c34f7fd24334cb190dabae94",
+    "path": "vllm/models/flint/ops/qk_norm_rope.py",
+    "fixture": "vllm/vllm/models/flint/ops/qk_norm_rope.py",
+    "sha256": "8258e3ac1e727cb0d25387bd5d2bb5217c469735985d839f72489a8049dd5126"
+  },
+  {
+    "project": "vllm-project/vllm",
+    "revision": "770a0d5eab903ce8c34f7fd24334cb190dabae94",
+    "path": "vllm/models/inkling/amd/mlp.py",
+    "fixture": "vllm/vllm/models/inkling/amd/mlp.py",
+    "sha256": "fe662a6450be0c80386d065dc3b60ec3db7cdadc2fb51f691c3d0774870adb3e"
+  },
+  {
+    "project": "vllm-project/vllm",
+    "revision": "770a0d5eab903ce8c34f7fd24334cb190dabae94",
+    "path": "vllm/models/inkling/amd/moe.py",
+    "fixture": "vllm/vllm/models/inkling/amd/moe.py",
+    "sha256": "e81305ed2d6d93dd116cb872d330262423c39bf743cb9af7454c850b78ceb2a3"
+  },
+  {
+    "project": "vllm-project/vllm",
+    "revision": "770a0d5eab903ce8c34f7fd24334cb190dabae94",
+    "path": "vllm/models/inkling/amd/ops/silu_and_mul.py",
+    "fixture": "vllm/vllm/models/inkling/amd/ops/silu_and_mul.py",
+    "sha256": "df255981b0d211d39a21252019134dce240b2868401944527fac90b193da2c79"
+  }
+]

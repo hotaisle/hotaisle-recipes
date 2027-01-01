@@ -19,7 +19,7 @@ const current = new Map(
 
 describe('reviewed recipe publication', () => {
 	test.each(Array.from(experimentalRecipes))(
-		'%s matches the measured launch, not an upstream default',
+		'%s preserves measured configuration and verifies its launcher pins',
 		(id, { recipe, script }) => {
 			const events = current.get(id);
 			expect(events).toHaveLength(1);

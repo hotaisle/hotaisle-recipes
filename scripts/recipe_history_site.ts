@@ -6,6 +6,7 @@ import { recipeTools } from '@/lib/fit-tools.ts';
 import type { ServingRecipe } from '@/lib/serving-recipes.ts';
 import { ajaxRecipes } from '@/worker/ajax.ts';
 import { ajaxLauncher } from './ajax/launcher.ts';
+import { withRecipeSecurity } from './recipe_security.ts';
 
 interface PublishedLaunch {
 	recipe: ServingRecipe;
@@ -40,7 +41,9 @@ const ajaxHistory: FitHistory[] = JSON.parse(
 	readFileSync('src/data/recipes/ajax-history.json', 'utf8')
 );
 export const histories = publication.histories.concat(ajaxHistory);
-export const experimentalRecipes = new Map(publication.experimentalRecipes);
+export const experimentalRecipes = new Map(
+	publication.experimentalRecipes.map(([id, launch]) => [id, withRecipeSecurity(id, launch)])
+);
 for (const [id, recipe] of ajaxRecipes) {
 	const { checkpoint, precision, memory } = recipe;
 	const measured = ajaxHistory
