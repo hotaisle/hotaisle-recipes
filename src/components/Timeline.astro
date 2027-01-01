@@ -44,7 +44,8 @@ function runId(event: HistoryEvent) {
     const id = runId(event);
     const settings = report?.(event);
     const success = status === 'passed' || !!measuredAt;
-    const hardware = [gpu, event.bareMetal == null ? '' : event.bareMetal ? 'bare metal' : 'VM', event.precision].filter(Boolean).join(', ');
+    const context = event.context && `${event.context.toLocaleString('en-US')} tokens of context`;
+    const hardware = [gpu, event.bareMetal == null ? '' : event.bareMetal ? 'bare metal' : 'VM', event.precision, context].filter(Boolean).join(', ');
     const configuration = [event.configuration !== undefined && `Config ${event.configuration}`, event.configurationLabel].filter(Boolean).join(', ');
     return <li id={id} data-configuration={event.configuration} class:list={{ success, failed: status === 'failed' }}>
       <div class="line-meta"><strong>{kind === 'catalog' ? 'Recipe' : kind === 'experiment' ? 'Experiment' : 'Earlier build'}: {status}</strong><a href={`#${id}`} data-event="history"><time datetime={when}>{runDate(when)}</time><Link2 size={14} aria-hidden="true"/></a></div>

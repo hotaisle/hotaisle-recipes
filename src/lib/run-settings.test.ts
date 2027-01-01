@@ -31,6 +31,22 @@ const history: FitHistory = {
 };
 
 describe('run-specific launch evidence', () => {
+	test('distinguishes an automatic limit from the context the engine actually allocated', () => {
+		const vm = { ...earlier, context: 38_896 };
+		const server = { ...current, context: 42_992 };
+		const runs = {
+			...history,
+			configurations: { 1: ['Context limit: auto'], 2: ['Context limit: auto'] },
+			events: [server, vm],
+		};
+		expect(configurationReport(runs).shared).toContainEqual(['Context limit', 'auto']);
+		expect(runReport(runs)(vm).changes).toContainEqual({
+			label: 'Resolved context',
+			from: '42,992 tokens',
+			to: '38,896 tokens',
+		});
+	});
+
 	test('does not attribute current launch options to a VM run without a saved command', () => {
 		const report = runReport(history);
 		expect(report(earlier).options).toEqual([]);

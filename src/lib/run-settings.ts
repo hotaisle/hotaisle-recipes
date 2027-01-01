@@ -59,6 +59,9 @@ function machineFacts(settings: string[], event?: HistoryEvent) {
 	if (event.precision) {
 		facts.set('Precision', event.precision);
 	}
+	if (event.context) {
+		facts.set('Resolved context', `${event.context.toLocaleString('en-US')} tokens`);
+	}
 	return facts;
 }
 
@@ -68,7 +71,7 @@ function settingsNote(event: HistoryEvent | undefined, options: Map<string, stri
 	}
 	return event?.launchSettings
 		? 'No additional launch options were published for this run.'
-		: 'The launch arguments weren’t recorded for this run.';
+		: 'Launch arguments weren’t recorded in this public result.';
 }
 
 function snapshot(settings: string[], event?: HistoryEvent) {
