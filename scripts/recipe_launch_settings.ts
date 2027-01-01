@@ -194,6 +194,7 @@ function jsonOptions(settings: Settings, name: string, value: string) {
 
 const ARGUMENT = /^(?<name>--[a-z][\w.-]*)(?:=(?<value>[^\r\n]*))?$/u;
 function argumentsToSettings(settings: Settings, argv: string[]) {
+	let structured: Set<string> | undefined;
 	for (const [i, arg] of argv.entries()) {
 		if (arg === '--') {
 			break;
@@ -205,12 +206,19 @@ function argumentsToSettings(settings: Settings, argv: string[]) {
 		const name = match.name.includes('.') ? match.name : match.name.replaceAll('_', '-');
 		const next = argv[i + 1];
 		const value = match.value ?? (next?.startsWith('-') ? undefined : next);
-		if (value && nested.has(name)) {
+		if (nested.has(name)) {
+			// Different engines replace or merge repeated JSON options differently.
+			structured ??= new Set();
+			if (!value || structured.has(name)) {
+				return false;
+			}
+			structured.add(name);
 			jsonOptions(settings, name, value);
 		} else {
 			add(settings, name, value);
 		}
 	}
+	return true;
 }
 
 // A few measured revisions saved literal shell commands instead of argv. Support only
@@ -229,6 +237,9 @@ function commandLaunch(command: string) {
 		const { single, double, plain } = token.groups ?? {};
 		// An archive cache mount is one Docker option, never an engine argument.
 		if (double?.includes('$') && (words.at(-1) !== '-v' || !CACHE_VOLUME.test(double))) {
+			return;
+		}
+		if (single === '&&' || double === '&&') {
 			return;
 		}
 		words.push(single ?? double ?? plain);
@@ -430,7 +441,9 @@ export function launchSettings(
 		}
 	}
 	const settings: Settings = {};
-	argumentsToSettings(settings, argv);
+	if (!argumentsToSettings(settings, argv)) {
+		return;
+	}
 	addEnvironment(settings, command?.environment);
 	addEnvironment(settings, launch.environment);
 	const pins = record(launch.settings?.pins);

@@ -162,6 +162,16 @@ describe('measured launch evidence', () => {
 		expect(launchSettings({ argv }, undefined, fingerprint)).toEqual({});
 	});
 
+	test('does not retain superseded values from repeated structured options', () => {
+		const argv = [
+			'--speculative-config',
+			'{"num_speculative_tokens":3}',
+			'--speculative-config',
+			'{"num_speculative_tokens":null}',
+		];
+		expect(launchSettings({ argv }, undefined, fingerprint)).toBeUndefined();
+	});
+
 	test('does not attribute settings from one node to an ambiguous multi-node launch', () => {
 		const commands = ['vllm serve model --tp 2', "sh -c 'vllm serve model --tp 8'"];
 		expect(launchSettings({ commands }, undefined, fingerprint)).toBeUndefined();
@@ -177,6 +187,8 @@ describe('measured launch evidence', () => {
 		});
 		for (const command of [
 			'echo vllm serve model --tp 4',
+			"curl '&&' vllm serve model --tp 4",
+			'curl "&&" vllm serve model --tp 4',
 			'docker run image echo vllm serve model --tp 4',
 			'docker run image echo --entrypoint vllm image serve model --tp 4',
 			"docker run --entrypoint python3 image -I -B -S -c 'text --tp 7' vllm serve model --tp 2",
