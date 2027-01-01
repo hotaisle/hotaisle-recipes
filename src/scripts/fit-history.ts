@@ -664,7 +664,8 @@ function showConfigurations(
 	rememberDisclosure(details, 'configurations', signal);
 }
 
-function trendHeader(doc: Document, timeline: ReturnType<typeof trendInfo>, event: HistoryEvent) {
+function trendHeader(doc: Document, event: HistoryEvent) {
+	const timeline = trendInfo(event);
 	const header = doc.createElement('header');
 	const row = doc.createElement('div');
 	row.className = 'flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1';
@@ -764,11 +765,11 @@ function showTrend(
 	options: TimelineOptions
 ) {
 	const doc = target.ownerDocument;
-	const timeline = trendInfo(group);
 	const article = doc.createElement('article');
 	article.className = 'fit-trend';
-	const reference = group.find((event) => event.status === 'current') ?? group[group.length - 1];
-	const { header, title } = trendHeader(doc, timeline, reference);
+	const reference = group.find((event) => event.status === 'current' && remaining.has(event))
+		?? group.findLast((event) => remaining.has(event))!;
+	const { header, title } = trendHeader(doc, reference);
 	const note = doc.createElement('p');
 	note.className = 'text-muted-foreground mt-1';
 	note.textContent =

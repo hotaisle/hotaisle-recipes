@@ -183,34 +183,26 @@ export function recipeComparison(experiment: HistoryEvent, current: HistoryEvent
 	}
 }
 
-function trendLabel(events: HistoryEvent[]) {
-	const [first] = events;
-	const labels: string[] = [];
-	if (events.some(({ status }) => status === 'current')) {
-		labels.push('Current recipe');
-	} else if (!first.configurationLabel) {
-		labels.push(first.build?.endsWith(' (patched)') ? 'Patched build' : 'Earlier tests');
+function trendLabel({ status, configurationLabel, build }: HistoryEvent) {
+	if (status === 'current') {
+		return configurationLabel ? `Current recipe · ${configurationLabel}` : 'Current recipe';
 	}
-	if (first.configurationLabel) {
-		labels.push(first.configurationLabel);
-	}
-	return labels.join(' · ');
+	return configurationLabel ?? (build?.endsWith(' (patched)') ? 'Patched build' : 'Earlier tests');
 }
 
-export function trendInfo(events: HistoryEvent[]) {
-	const [first] = events;
+export function trendInfo(event: HistoryEvent) {
 	const hardware = [
-		first.engine,
-		first.gpu,
-		first.precision,
-		first.bareMetal ? 'Bare metal' : 'VM',
+		event.engine,
+		event.gpu,
+		event.precision,
+		event.bareMetal ? 'Bare metal' : 'VM',
 	];
-	const workload = [first.workload];
-	if (first.context) {
-		workload.push(`Max context: ${COUNT.format(first.context)} tokens`);
+	const workload = [event.workload];
+	if (event.context) {
+		workload.push(`Max context: ${COUNT.format(event.context)} tokens`);
 	}
 	return {
-		configuration: trendLabel(events),
+		configuration: trendLabel(event),
 		title: hardware.filter(Boolean).join(' · '),
 		workload: workload.join(' · '),
 	};

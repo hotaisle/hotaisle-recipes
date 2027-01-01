@@ -933,11 +933,17 @@ describe('Recipe history view', () => {
 
 		const restored = fixture(link);
 		try {
+			const runs = data.events.map(({ at }, index) =>
+				`<li id="run-historical-${index}" data-configuration="1"><time datetime="${at}"></time></li>`
+			);
+			restored.doc.body.insertAdjacentHTML('beforeend',
+				`<section id="history"><ol class="timeline">${runs.join('')}</ol></section>`);
 			restored.show(recipe);
 			restored.toggle();
 			await restored.reply(0, data);
 			const { panel } = restored;
 			const group = panel.querySelector('#fit-history-trends > article');
+			expect(group?.querySelector('h4 a')?.getAttribute('href')).toBe('#run-historical-8');
 			expect(group?.closest('details, [hidden]')).toBeNull();
 			expect(group?.querySelectorAll('li')).toHaveLength(2);
 			expect(group?.querySelector<HTMLAnchorElement>('li a')?.href).toBe(
