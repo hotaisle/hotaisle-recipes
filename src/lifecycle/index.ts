@@ -154,7 +154,7 @@ function workloadPrompts(recipe: ServingRecipe, cluster: boolean, video: boolean
 	} else {
 		const worker = cluster ? 'head' : 'same';
 		const host = recipe.routerCommand ? 'router' : worker;
-		verify = `From a second verified SSH session on the ${host} host, confirm the API is private. An active service can still be loading weights. Wait for the server’s readiness message in the logs for at most 15 minutes, never past the approved budget or deadline. Stop waiting on failure or timeout and report it. Once ready, run only the reviewed recipe.checkCommand within the remaining time. Check exit status, HTTP status and response content. Match the expected served model ID, which may differ from the checkpoint. A /v1/models listing proves discovery, not inference. Do not invent a chat request, run benchmarks or execute model output.`;
+		verify = `From a second verified SSH session on the ${host} host, confirm the API is private. An active service can still be loading weights. Wait for the server’s readiness message in the logs only until the approved deadline or spend limit, whichever comes first. Stop waiting on failure or timeout and report it. Once ready, run only the reviewed recipe.checkCommand within the remaining time. Check exit status, HTTP status and response content. Match the expected served model ID, which may differ from the checkpoint. A /v1/models listing proves discovery, not inference. Do not invent a chat request, run benchmarks or execute model output.`;
 	}
 	return { review, launch, verify };
 }
