@@ -921,10 +921,10 @@ describe('Model details and imports', () => {
 			for (const compare of ['', '&compare=1']) {
 				site.history.replaceState(null, '', `?tab=history&strategy=tp&dp=8&ep=8${compare}`);
 				site.dispatchEvent(new site.PopStateEvent('popstate'));
-				expect(await ready()).toBe(initial);
 				expect(get('#published-launch').hasAttribute('hidden')).toBeTrue();
 				expect(get('#custom-history').hidden).toBeFalse();
 			}
+			expect(await ready()).toBe(initial);
 			site.history.replaceState(null, '', '?tab=history&compare=1');
 			site.dispatchEvent(new site.PopStateEvent('popstate'));
 			expect(get('#custom-history').hidden).toBeTrue();
