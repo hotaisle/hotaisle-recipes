@@ -147,7 +147,7 @@ function workloadPrompts(recipe: ServingRecipe, cluster: boolean, video: boolean
 			'Have me inspect recipe.checkCommand and copy the rendered MP4 locally with scp only after confirming the allocation’s SSH_HOST, SSH_PORT, pinned known_hosts file PINS and an unused destination. Confirm the file is playable, not an API response.';
 	} else if (recipe.checkpoint === AJAX_ROUTER) {
 		verify =
-			'Check ajax-router.jsonl with the reviewed recipe.checkCommand in /var/lib/hotaisle-fit for cloud-init or the launch directory for SSH. Confirm the weather, email search and reminder routes and that only the arithmetic request needs reasoning. The offline classifiers do not call tools, generate answers or start an HTTP server.';
+			'For cloud-init, wait for `cloud-init status --long` to report done without errors, stopping at the approved deadline or spend limit. On failure or timeout, report it instead of running the check. Check ajax-router.jsonl with the reviewed recipe.checkCommand in /var/lib/hotaisle-fit for cloud-init or the launch directory for SSH. Confirm the weather, email search and reminder routes and that only the arithmetic request needs reasoning. The offline classifiers do not call tools, generate answers or start an HTTP server.';
 	} else if (river) {
 		verify =
 			'Have me run the reviewed recipe.checkCommand in the same SSH shell to verify the runner digest and generate the sample completion offline. Check the actual output; there is no HTTP server.';

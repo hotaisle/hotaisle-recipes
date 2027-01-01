@@ -128,7 +128,10 @@ describe('reviewed MI300X launcher safeguards', () => {
 				mkdir -p "$(dirname "$2")"
 				: > "$2"
 			}
-			sha256sum() { return 0; }
+			sha256sum() {
+				local digest path
+				read -r digest path && [[ -f "$path" ]]
+			}
 			stat() { if [[ $3 == /dev/kfd ]]; then echo 44; else echo 128; fi; }
 			docker() {
 				if ${fallback}; then

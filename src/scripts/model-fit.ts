@@ -371,7 +371,7 @@ function renderCloudInit(
 	if (checkpoint === AJAX_ROUTER) {
 		renderInstruction(
 			start,
-			'The VM runs the four sample requests once at first boot. To check the results over SSH, run `cd /var/lib/hotaisle-fit` before the verification command. No API server starts.'
+			'The VM routes four sample requests once at first boot. No API server starts. Over SSH, run `timeout 15m cloud-init status --wait --long`. If setup fails or times out, check `/var/log/cloud-init-output.log`. Once setup finishes without errors, run `cd /var/lib/hotaisle-fit` before the verification command.'
 		);
 		return;
 	}

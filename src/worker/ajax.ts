@@ -11,7 +11,7 @@ const chat = JSON.stringify({
 	max_tokens: 512,
 	chat_template_kwargs: { enable_thinking: false },
 });
-const decisions = `python3 -IS - <<'PY'
+const decisions = `python3 -I -S - <<'PY'
 import json
 with open("ajax-router.jsonl", encoding="utf-8") as results:
     next(results)  # Run metadata
@@ -36,7 +36,7 @@ set -euC
 umask 077
 launcher=$(mktemp) || exit 1
 trap 'rm -f -- "$launcher"' EXIT
-curl -qfsS --proto '=https' --max-time 30 -o "$launcher" '${origin}${path}' || exit 1
+curl -q -fsS --proto '=https' --max-time 30 -o "$launcher" '${origin}${path}' || exit 1
 printf '%s  %s\\n' ${digest} "$launcher" | sha256sum --check --status || exit 1
 ${execute}
 )`;
@@ -94,7 +94,7 @@ function ajaxRecipe(run: (typeof runs)[number]): ServingRecipe {
 		commands: [runLauncher(launcher, sha256, router)],
 		checkCommand: router
 			? decisions
-			: `curl -qfsS --noproxy '*' --connect-timeout 5 --max-time 180 http://127.0.0.1:${port}/v1/chat/completions${LINE}-H 'Content-Type: application/json' --data-binary ${singleQuote(chat)}`,
+			: `curl -q -fsS --noproxy '*' --connect-timeout 5 --max-time 180 http://127.0.0.1:${port}/v1/chat/completions${LINE}-H 'Content-Type: application/json' --data-binary ${singleQuote(chat)}`,
 	};
 }
 
