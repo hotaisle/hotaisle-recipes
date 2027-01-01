@@ -516,7 +516,13 @@ test.each(RECIPES)(
 							Promise.reject(new Error('Must not bypass the boot file guard')),
 					},
 				},
-				{ waitUntil: (task) => pending.push(task) }
+				{
+					props: {},
+					waitUntil: (task) => pending.push(task),
+					passThroughOnException() {
+						throw new Error('Boot files must fail closed');
+					},
+				}
 			);
 		const file = await get('', 'GET', { 'Sec-Fetch-Dest': 'document' });
 		const source = await file.text();

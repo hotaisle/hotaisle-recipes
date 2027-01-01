@@ -41,6 +41,7 @@ function assetResponse(request: Request, redirect: boolean) {
 
 async function visit(path: string, accept = 'text/markdown', method = 'GET', redirect = false) {
 	const calls: Request[] = [];
+	const pending: Promise<unknown>[] = [];
 	const request = new Request(origin + path, {
 		method,
 		headers: { Accept: accept, Authorization: 'Bearer private', Cookie: 'id=private' },
@@ -57,11 +58,14 @@ async function visit(path: string, accept = 'text/markdown', method = 'GET', red
 			},
 		},
 		{
-			waitUntil() {
-				throw new Error('Unexpected background work');
+			props: {},
+			passThroughOnException() {
+				throw new Error('Unexpected origin fallback');
 			},
+			waitUntil: (task) => pending.push(task),
 		}
 	);
+	await Promise.all(pending);
 	return { calls, response };
 }
 
@@ -175,6 +179,30 @@ test.each([
 	expect(response.status).toBe(404);
 	expect(response.headers.has('Link')).toBe(false);
 });
+
+test.each([
+	['/api/model-fit', 'GET', 405],
+	['/api/model-fit', 'POST', 403],
+	['/api/measurement', 'GET', 404],
+	['/api/metrics', 'POST', 403],
+	['/api/model-fit/cloud-init.yaml', 'POST', 405],
+	['/private-inference/unknown.yaml', 'GET', 404],
+	['/private-inference/nested/qwen3.yaml', 'GET', 404],
+] as const)('protects %s on %s before asset negotiation', async (path, method, status) => {
+	const { response, calls } = await visit(path, 'text/markdown', method);
+	expect(calls).toHaveLength(0);
+	expect(response.status).toBe(status);
+	expect(response.headers.has('Link')).toBe(false);
+});
+
+test.each(['/api/model-fit/', '/api/model%2Dfit', '/private-inference/qwen3xyaml'])(
+	'does not treat %s as an API or boot file',
+	async (path) => {
+		const { response, calls } = await visit(path);
+		expect(response.status).toBe(404);
+		expect(calls[0].url).toBe(origin + path);
+	}
+);
 
 test('does not negotiate API requests or POST requests, or forward an asset redirect', async () => {
 	const api = await visit('/api/metrics');
