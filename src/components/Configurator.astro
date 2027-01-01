@@ -21,7 +21,7 @@ const { name, publisher, hardware = 'AMD MI300X', memory = '192 GB per GPU', hea
       <span>{memory}</span>
     </div>
   </header>
-  <div class="config-options"><slot /></div>
+  <div class="config-options" role="region" aria-label="Recipe settings" tabindex="0"><slot /></div>
 </aside>
 
 <script>
