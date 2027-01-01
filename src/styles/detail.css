@@ -255,7 +255,9 @@
 	min-block-size: calc(100svh - 6rem);
 }
 [data-initial-prompt] .prompt-box,
-[data-initial-settings] .workspace:has(#custom-launch) :is(#details, .rental, .published-setting) {
+[data-initial-settings]
+	.workspace:has(#custom-launch)
+	:is(#details, .rental, .published-setting) {
 	visibility: hidden;
 }
 .prompt > div,

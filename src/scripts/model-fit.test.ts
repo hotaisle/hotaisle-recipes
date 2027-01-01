@@ -945,7 +945,9 @@ describe('Model details and imports', () => {
 			const { textContent } = get('#text-custom');
 			expect(textContent).toContain('role=prefill');
 			expect(textContent).toContain('only one worker');
-			expect(get('#custom-hardware').textContent).toContain('2 machines, each with 8 × MI300X');
+			expect(get('#custom-hardware').textContent).toContain(
+				'2 machines, each with 8 × MI300X'
+			);
 		} finally {
 			await site.happyDOM.close();
 		}
