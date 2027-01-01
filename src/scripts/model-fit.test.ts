@@ -192,6 +192,24 @@ const hub: HubFetch = (url, options) => {
 };
 
 describe('Model fit Worker', () => {
+	test.each([
+		'llama-cpp-ajax-9b-q4-k-m',
+		'llama-cpp-ajax-9b-q8-0',
+		'vllm-ajax-9b',
+		'pytorch-ajax-router',
+	])('only returns %s for its exact source snapshot', async (id) => {
+		const source = configuration(id).choice.value;
+		const lookup = (recipe: string) =>
+			handleModelFit(request({ recipe }), lookupBindings(), hub);
+		const response = await lookup(source);
+		expect(response.status).toBe(200);
+		expect(await response.json()).toMatchObject({
+			recipe: { source, example: id, launcher: `/recipe-launch/${id}.sh` },
+		});
+		expect((await lookup(`${source}?revision=main`)).status).toBe(422);
+		expect((await lookup(`${source}.other`)).status).toBe(422);
+	});
+
 	test('an example flag cannot substitute a default installer for cookbook options', async () => {
 		const recipe = `${SGLANG_ROOT}Meta/Llama3.3-70B#toolcall=disabled`;
 		const reply = await handleModelFit(
@@ -791,6 +809,26 @@ const GLM53 = `${SGLANG_ROOT}GLM/GLM-5.3`;
 const GLM53_BALANCED = `${GLM53}#hw=mi300x&variant=default&quant=fp8&strategy=balanced&nodes=single&pdMode=unified&parsers=auto`;
 
 describe('Model details and imports', () => {
+	test.each(['vllm-ajax-9b', 'llama-cpp-ajax-9b-q4-k-m', 'llama-cpp-ajax-9b-q8-0'])(
+		'imports the exact pinned source for %s without a live lookup',
+		async (id) => {
+			const config = configuration(id);
+			const { site, change, submit, calls, field } = page();
+			try {
+				const source = config.choice.value;
+				change('repo', `${source}.other`);
+				submit();
+				expect(field('repo').getAttribute('aria-invalid')).toBe('true');
+				change('repo', source);
+				submit();
+				expect(site.location.pathname).toBe(config.path);
+				expect(calls).toEqual([]);
+			} finally {
+				await site.happyDOM.close();
+			}
+		}
+	);
+
 	test('a stale HEAD response cannot restore a boot link after the selected variant fails', async () => {
 		const { site, field } = page(undefined, '', 'qwen3-8b');
 		try {

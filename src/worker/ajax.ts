@@ -11,15 +11,26 @@ const chat = JSON.stringify({
 	max_tokens: 512,
 	chat_template_kwargs: { enable_thinking: false },
 });
-const decisions = `jq -es '
-  .[1:] | if map(.choice) == ["get_weather", "search_email", "set_reminder", "answer_directly"]
-    and map(.think) == [false, false, false, true]
-  then map({message, choice, kind, think, median_pair_ms})
-  else error("Unexpected Ajax routing decisions") end
-' ajax-router.jsonl`;
+const decisions = `python3 -IS - <<'PY'
+import json
+with open("ajax-router.jsonl", encoding="utf-8") as results:
+    next(results)  # Run metadata
+    rows = [json.loads(line) for line in results]
+expected = ["get_weather", "search_email", "set_reminder", "answer_directly"]
+if [row["choice"] for row in rows] != expected or any(row["think"] is not (i == 3) for i, row in enumerate(rows)):
+    raise SystemExit("Unexpected Ajax routing decisions")
+print(json.dumps(rows, indent=2))
+PY`;
 
 function runLauncher(path: string, digest: string, router: boolean) {
-	const output = router ? ' > ajax-router.jsonl' : '';
+	const run = `HF_CACHE="\${HF_CACHE:-$PWD}" bash "$launcher"`;
+	// Atomically publish complete results without overwriting a prior run.
+	const execute = router
+		? `output=$(mktemp ./ajax-router.XXXXXXXX) || exit 1
+trap 'rm -f -- "$launcher" "$output"' EXIT
+${run} >| "$output" || exit 1
+ln -T -- "$output" ajax-router.jsonl`
+		: run;
 	return `(
 set -euC
 umask 077
@@ -27,7 +38,7 @@ launcher=$(mktemp) || exit 1
 trap 'rm -f -- "$launcher"' EXIT
 curl -qfsS --proto '=https' --max-time 30 -o "$launcher" '${origin}${path}' || exit 1
 printf '%s  %s\\n' ${digest} "$launcher" | sha256sum --check --status || exit 1
-HF_CACHE="\${HF_CACHE:-$PWD}" bash "$launcher"${output}
+${execute}
 )`;
 }
 
@@ -72,17 +83,18 @@ function ajaxRecipe(run: (typeof runs)[number]): ServingRecipe {
 			workload: 'random-512-in-128-out-v1',
 		},
 		gpus: 1,
-		manualOnly: true,
+		example: id,
 		runtime: 'Docker',
 		trustRemoteCode: false,
 		port: router ? null : port,
 		servedModelName: router ? undefined : 'Ajax',
 		note: note(checkpoint, precision),
 		launcher,
+		launcherTools: router || gguf ? undefined : true,
 		commands: [runLauncher(launcher, sha256, router)],
 		checkCommand: router
 			? decisions
-			: `curl -qfsS --noproxy '*' --connect-timeout 5 --max-time 180 http://127.0.0.1:${port}/v1/chat/completions${LINE}--json ${singleQuote(chat)}`,
+			: `curl -qfsS --noproxy '*' --connect-timeout 5 --max-time 180 http://127.0.0.1:${port}/v1/chat/completions${LINE}-H 'Content-Type: application/json' --data-binary ${singleQuote(chat)}`,
 	};
 }
 

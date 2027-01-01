@@ -1,10 +1,17 @@
 import { describe, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
+import images from '@/data/recipes/images.json';
+import { LLAMA_IMAGE } from '@/worker/llama-cpp.ts';
 import { riverRecipe } from '@/worker/river.ts';
-import { experimentalRecipes } from './recipe_history_site.ts';
+import { calculatorChoices, experimentalRecipes } from './recipe_history_site.ts';
 
 const safe = resolve(import.meta.dirname, '../public/assets/recipes/experiments/safe');
+const ajaxTestScript = (script: string) =>
+	script.replace(
+		'/sys/class/kfd/kfd/topology/nodes/*/properties',
+		`<(printf 'gfx_target_version 120001\\ndrm_render_minor 128\\n') <(printf 'drm_render_minor 136\\ngfx_target_version 90402\\n')`
+	);
 const audit = `
 import json, sys
 from pathlib import Path
@@ -49,6 +56,143 @@ describe('reviewed MI300X launcher safeguards', () => {
 		expect(result.stdout.trim()).toBe('rejected');
 	});
 
+	test('the catalog exposes automatic startup and only advertises tools on Ajax servers with a parser', () => {
+		const choices = calculatorChoices.filter(({ checkpoint }) =>
+			checkpoint.startsWith('pewdsiepie/Ajax')
+		);
+		expect(choices.filter(({ manualOnly }) => manualOnly)).toEqual([]);
+		expect(
+			choices
+				.filter(({ tools }) => tools === 'enabled')
+				.map(({ id }) => id)
+				.sort()
+		).toEqual([
+			'vllm-ajax-9b',
+			'vllm-ajax-9b-gptq-int4',
+			'vllm-ajax-9b-mlx-4bit',
+			'vllm-ajax-9b-mlx-8bit',
+		]);
+	});
+
+	test('forwards a shell-local cache path through the verified Ajax download', () => {
+		const launch = experimentalRecipes.get('vllm-ajax-9b');
+		if (!launch) {
+			throw new Error('Missing Ajax BF16 recipe');
+		}
+		const result = spawnSync(
+			'bash',
+			[
+				'-c',
+				`
+			unset HF_CACHE
+			HF_CACHE='/mnt/local storage'
+			curl() { cat >| "$launcher"; }
+			if [[ "$OSTYPE" == darwin* ]]; then
+				sha256sum() { shasum -a 256 -c >/dev/null; }
+			fi
+			bash() { command bash -c 'echo "$HF_CACHE"'; }
+			${launch.recipe.commands[0]}`,
+			],
+			{ encoding: 'utf8', input: launch.script }
+		);
+		expect(result.status, result.stderr).toBe(0);
+		expect(result.stdout.trim()).toBe('/mnt/local storage');
+	});
+
+	test.each([
+		'vllm-ajax-9b',
+		'vllm-ajax-9b-gptq-int4',
+		'vllm-ajax-9b-mlx-4bit',
+		'vllm-ajax-9b-mlx-8bit',
+		'llama-cpp-ajax-9b-q4-k-m',
+		'llama-cpp-ajax-9b-q8-0',
+		'pytorch-ajax-router',
+	])('uses the pinned image, GPU permissions and intended adapter for %s', (id) => {
+		const launch = experimentalRecipes.get(id);
+		if (!launch) {
+			throw new Error(`Missing launcher: ${id}`);
+		}
+		const image = launch.recipe.engine === 'llama.cpp' ? LLAMA_IMAGE : images.vllm;
+		// Exercise Podman's docker compatibility command as well as native Docker.
+		const rootless = id.endsWith('mlx-8bit');
+		const weights = id.includes('mlx') ? 'converted' : 'model';
+		const result = spawnSync(
+			'bash',
+			[
+				'-c',
+				`
+			timeout() { shift; "$@"; }
+			curl() {
+				while [[ $1 != -o ]]; do shift; done
+				mkdir -p "$(dirname "$2")"
+				: > "$2"
+			}
+			sha256sum() { return 0; }
+			stat() { if [[ $3 == /dev/kfd ]]; then echo 44; else echo 128; fi; }
+			docker() {
+				if [[ "$1" == info ]]; then echo ${rootless}; return; fi
+				if [[ "$*" == *--device=/dev/kfd* ]]; then
+					[[ " $* " == *" --device=/dev/dri/renderD136 "* ]] || return 1
+					if ${rootless}; then
+						[[ " $* " == *" --group-add keep-groups "* ]] || return 1
+					else
+						[[ " $* " == *" --group-add 44 "* && " $* " == *" --group-add 128 "* ]] || return 1
+					fi
+				elif ${rootless}; then
+					[[ " $* " == *" --userns=keep-id "* ]] || return 1
+				fi
+				if [[ "$*" == *--ipc=private* ]]; then
+					[[ " $* " == *"/${weights}:/models:ro "* ]] || return 1
+				fi
+				while [[ $1 != --entrypoint ]]; do shift || return 1; done
+				shift 2
+				if [[ "$1" == -i ]]; then shift; fi
+				printf '%s\\n' "$*"
+			}
+			${ajaxTestScript(launch.script)}`,
+			],
+			{ encoding: 'utf8' }
+		);
+		expect(result.status, result.stderr).toBe(0);
+		const commands = result.stdout.trim().split('\n');
+		expect(commands.map((line) => line.split(' ', 1)[0])).toEqual(
+			id.includes('mlx') ? [image, image] : [image]
+		);
+		const serve = commands.at(-1);
+		if (launch.recipe.engine === 'vLLM') {
+			expect(serve).toContain('--enable-lora ');
+			expect(serve).toContain('--lora-modules Ajax=/models/ajax-adapter ');
+			expect(serve).toContain('--tool-call-parser qwen3_coder ');
+		} else if (launch.recipe.engine === 'llama.cpp') {
+			expect(serve).toContain('--lora /models/ajax-adapter-f32.gguf ');
+			expect(serve).toContain('--alias Ajax ');
+		}
+	});
+
+	test('stops before downloading weights when Docker maps root to the invoking user', () => {
+		const launch = experimentalRecipes.get('vllm-ajax-9b-mlx-4bit');
+		if (!launch) {
+			throw new Error('Missing Ajax MLX recipe');
+		}
+		const result = spawnSync(
+			'bash',
+			[
+				'-c',
+				`
+			timeout() { shift; "$@"; }
+			docker() {
+				if [[ "$*" == *SecurityOptions* ]]; then echo '["name=rootless"]'; fi
+			}
+			curl() { echo download; return 1; }
+			${ajaxTestScript(launch.script)}`,
+			],
+			{ encoding: 'utf8' }
+		);
+		expect(result.status).toBe(1);
+		expect(result.stderr).toContain('Rootless Docker');
+		expect(result.stdout).not.toContain('download');
+	});
+
 	test('Ajax rejects a corrupt adapter before starting a server, even when curl succeeds', () => {
 		const launch = experimentalRecipes.get('llama-cpp-ajax-9b-q4-k-m');
 		if (!launch) {
@@ -66,8 +210,10 @@ describe('reviewed MI300X launcher safeguards', () => {
 				while [[ $1 != -o ]]; do shift; done
 				printf 'corrupt' > "$2"
 			}
-			docker() { echo unverified; }
-			${launch.script}`,
+			stat() { echo 44; }
+			timeout() { shift; "$@"; }
+			docker() { if [[ $1 != info ]]; then echo unverified; fi; }
+			${ajaxTestScript(launch.script)}`,
 			],
 			{ encoding: 'utf8' }
 		);

@@ -182,6 +182,7 @@ export interface ServingRecipe {
 	example?: string;
 	gpus: number | null;
 	launcher?: string;
+	launcherTools?: true;
 	launchVersion?: string;
 	manualOnly?: boolean;
 	memory?: RecipeSnapshot;
@@ -246,7 +247,7 @@ export function isDisaggregated(recipe: ServingRecipe) {
 export function recipeRuntime(recipe: ServingRecipe) {
 	const { checkpoint, commands, engine, launcher, launchVersion, runtime } = recipe;
 	if (checkpoint === AJAX_ROUTER) {
-		return `${MACHINE_SETUP} Use an empty directory over SSH. Install jq if needed. The launcher verifies both adapters and their Jeff v1.3 base, then runs the classifiers offline. Check ajax-router.jsonl in the same directory. No API server starts.`;
+		return `${MACHINE_SETUP} For a manual launch, start in an empty directory over SSH. The launcher verifies both adapters and their Jeff v1.3 base, then runs the classifiers offline. Use Python 3 to check ajax-router.jsonl in that directory, or in /var/lib/hotaisle-fit if you used cloud-init. No API server starts.`;
 	}
 	if (checkpoint === RIVER_MODEL) {
 		return `${MACHINE_SETUP} Use one eight-GPU server in SPX mode. Over SSH, change to a local NVMe volume with at least 5.4 TB free, or export RIVER_DIR as an absolute path on that volume. Run both commands in order in the same shell. Repeat only the second command for new prompts.`;

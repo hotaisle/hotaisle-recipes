@@ -50,7 +50,7 @@ export function recipeTools(recipe: ServingRecipe): ToolCalling | undefined {
 	const { checkpoint, commands, engine, example, gpus } = recipe;
 	const [head] = commands;
 	const parser = head.includes(TOOL_PARSER);
-	if (parser && (engine === 'SGLang' || head.includes(AUTO_TOOLS))) {
+	if (recipe.launcherTools || (parser && (engine === 'SGLang' || head.includes(AUTO_TOOLS)))) {
 		return 'enabled';
 	}
 	// Only a reviewed VM configuration can gain flags through the omp option.

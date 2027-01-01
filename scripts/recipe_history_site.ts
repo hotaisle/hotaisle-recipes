@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { ModelChoice } from '@/lib/fit-directory.ts';
 import { groupDirectory, MODEL_CHOICES, MODEL_DIRECTORY } from '@/lib/fit-directory.ts';
 import type { FitHistory } from '@/lib/fit-history.ts';
+import { recipeTools } from '@/lib/fit-tools.ts';
 import type { ServingRecipe } from '@/lib/serving-recipes.ts';
 import { ajaxRecipes } from '@/worker/ajax.ts';
 import { ajaxLauncher } from './ajax/launcher.ts';
@@ -83,7 +84,8 @@ function publishedChoice(choice: ModelChoice): ModelChoice {
 		experimental: true,
 		id: choice.id,
 		label: choice.label,
-		manualOnly: true,
+		manualOnly: recipe.manualOnly,
+		tools: recipeTools(recipe),
 		testedAt: recipe.testedAt,
 		testedVersion: recipe.testedVersion,
 		value: choice.value,

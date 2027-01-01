@@ -120,6 +120,19 @@ ${steps().all.manual} || echo rejected`;
 		expect(verify.prompt).toContain('head host');
 	});
 
+	test('only the full workflow can request an approved cloud-init launch', () => {
+		const setup = { example: 'vllm-ajax-9b', launcher: '/recipe-launch/vllm-ajax-9b.sh' };
+		const { all, provision, run } = steps(setup);
+		expect(all.prompt).toContain('--user-data-url "$PINNED_URL"');
+		expect(all.prompt).toContain('explicit startup approval');
+		expect(all.prompt).not.toContain('Manual launch only');
+		expect(provision.prompt).not.toContain('--user-data-url');
+		expect(run.prompt).toContain('Do not start the workload a second time');
+		for (const change of [{ trustRemoteCode: true }, { manualOnly: true }, { gpus: 8 }]) {
+			expect(steps({ ...setup, ...change }).all.prompt).not.toContain('--user-data-url');
+		}
+	});
+
 	test('publisher code and manual recipes require human startup', () => {
 		for (const change of [
 			{ trustRemoteCode: true },

@@ -1,11 +1,39 @@
 import { readFileSync } from 'node:fs';
 import images from '@/data/recipes/images.json';
+import { CONTAINER_RUNTIME_SETUP } from '@/lib/container-runtime.ts';
 import { LLAMA_IMAGE } from '@/worker/llama-cpp.ts';
 import weights from './weights.json';
 
 const preamble = `#!/usr/bin/env bash
 set -euo pipefail
 umask 077
+${CONTAINER_RUNTIME_SETUP}
+render=$(awk '
+  FNR == 1 { arch = minor_id = -1 }
+  $1 == "gfx_target_version" { arch = $2 }
+  $1 == "drm_render_minor" { minor_id = $2 }
+  arch == 90402 && minor_id >= 128 { print "/dev/dri/renderD" minor_id; exit }
+' /sys/class/kfd/kfd/topology/nodes/*/properties)
+if [[ -z "$render" ]]; then
+  echo 'No gfx942 GPU found in the KFD topology.' >&2
+  exit 1
+fi
+identity=(--user "$(id -u):$(id -g)")
+# podman-docker can expose rootless Podman under the docker command.
+if [[ $(timeout 15s "$runtime" info --format '{{.Host.Security.Rootless}}' 2>/dev/null) == true ]]; then
+  identity=(--userns=keep-id)
+  groups=(--group-add keep-groups)
+elif [[ "$runtime" == docker && $(timeout 15s docker info --format '{{json .SecurityOptions}}' 2>/dev/null) == *name=rootless* ]]; then
+  echo 'Rootless Docker cannot map the GPU and file permissions this launcher needs. Use rootful Docker or Podman.' >&2
+  exit 1
+else
+  kfd_gid=$(stat -c %g /dev/kfd)
+  render_gid=$(stat -c %g "$render")
+  groups=(--group-add "$kfd_gid")
+  if [[ "$render_gid" != "$kfd_gid" ]]; then
+    groups+=(--group-add "$render_gid")
+  fi
+fi
 CDPATH= cd -P -- "\${HF_CACHE:-$PWD}"
 work=$(mktemp -d "$PWD/ajax.XXXXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
@@ -49,14 +77,14 @@ function download(checkpoint: keyof typeof weights, target: string, gguf?: strin
 	return `fetch ${checkpoint} ${revision} ${target} <<'FILES'\n${rows.join('\n')}\nFILES`;
 }
 
-const docker = 'docker run --rm --cap-drop=ALL --security-opt=no-new-privileges';
-const device = '--device=/dev/kfd --device=/dev/dri/renderD128 --group-add video';
-const user = '--user "$(id -u):$(id -g)"';
+const run = '"$runtime" run --rm --cap-drop=ALL --security-opt=no-new-privileges';
+const device = `--device=/dev/kfd --device="$render" "\${groups[@]}"`;
+const user = `"\${identity[@]}"`;
 
 function convert() {
 	const python = readFileSync('scripts/ajax/convert_mlx.py', 'utf8');
 	return `mkdir converted
-${docker} --network none ${user} --read-only \\
+${run} --network none ${user} --read-only \\
   --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m --cpus=4 --memory=16g --pids-limit=128 \\
   -e HF_HUB_OFFLINE=1 -e HF_TRANSFORMERS_OFFLINE=1 \\
   -e OMP_NUM_THREADS=4 -e MKL_NUM_THREADS=4 -e OPENBLAS_NUM_THREADS=1 \\
@@ -71,8 +99,8 @@ function router() {
 	return `${download('mstrasser/jeff-base', 'base')}
 cat > ajax_router.py <<'PY'
 ${python}PY
-${docker} --network none ${device} ${user} \\
-  --group-add "$(stat -c %g /dev/dri/renderD128)" --shm-size=8g \\
+${run} --network none ${device} ${user} \\
+  --shm-size=8g \\
   -e HOME=/tmp -e HF_HUB_OFFLINE=1 -e HF_TRANSFORMERS_OFFLINE=1 \\
   -v "$work/base:/base:ro" -v "$work/model:/router:ro" \\
   -v "$work/ajax_router.py:/ajax_router.py:ro" --entrypoint python3 \\
@@ -80,7 +108,7 @@ ${docker} --network none ${device} ${user} \\
 }
 
 function server(model: string, port: number) {
-	return `${docker} ${device} --ipc=private --shm-size=16g \\
+	return `${run} ${device} --ipc=private --shm-size=16g \\
   -p 127.0.0.1:${port}:${port} -v "$work/${model}:/models:ro"`;
 }
 

@@ -12,7 +12,7 @@
 			"16": 209.24,
 			"64": 709.44
 		},
-		"sha256": "d2230316dc762c74b2cbe374b387d017215c42753292c455ee98e9e6373e025e"
+		"sha256": "5b571e711dd9e46c4309717fd49e1fdb88139ffaf26db8f680226836e659e533"
 	},
 	{
 		"id": "llama-cpp-ajax-9b-q4-k-m",
@@ -27,7 +27,7 @@
 			"16": 238.21,
 			"64": 167.43
 		},
-		"sha256": "fc606dbe6353679f160273a9f3248ba4133a0e9ff8e90f4c665716b409bfbe9f"
+		"sha256": "cbb9ef20dbeffa96eddb3ca10b836ed5eb5b72c813722c3eaba8d0f341597b7f"
 	},
 	{
 		"id": "llama-cpp-ajax-9b-q8-0",
@@ -42,7 +42,7 @@
 			"16": 237.89,
 			"64": 170.14
 		},
-		"sha256": "320d1d0fda9dce2bf4fd76f7fc474dd8897352fc798425b4d54599f9ce3be95e"
+		"sha256": "1332de4987d9664f8b27b93cb179479544e4b464b6d9d2b00f5293d97cb1e9eb"
 	},
 	{
 		"id": "vllm-ajax-9b-gptq-int4",
@@ -57,7 +57,7 @@
 			"16": 204.63,
 			"64": 662.48
 		},
-		"sha256": "3d4e5d95a7e3c491c06eaf0678ad491cbbfeefee48b68a69a2622b415ba739ed"
+		"sha256": "4c6b7e2a1611f0417589e67e26e40c7dcd25d4fba3340f8977041f90eebc4795"
 	},
 	{
 		"id": "vllm-ajax-9b-mlx-4bit",
@@ -72,7 +72,7 @@
 			"16": 208.01,
 			"64": 715.16
 		},
-		"sha256": "25812d9ab552832b3a4ecaca0c4a6ac8cb820e633f8aa3a0c4952a6bc27bf6d5"
+		"sha256": "a6d9aa0a69c6fb5f05376f5fd60e35eac47c1c1377284ba9032fc5d581301d55"
 	},
 	{
 		"id": "vllm-ajax-9b-mlx-8bit",
@@ -87,7 +87,7 @@
 			"16": 205.55,
 			"64": 718.71
 		},
-		"sha256": "7d71b49a34720d207088132a02fa52ab1283cbe7471e21889e89d22b2dc0a631"
+		"sha256": "b0c9b111d3f7ffda9610d10c3185c58befc693de6a96e5185a433cf6b1b62958"
 	},
 	{
 		"id": "pytorch-ajax-router",
@@ -97,6 +97,6 @@
 		"weightBytes": 1789469560,
 		"version": "2.14.0+rocm10.1.0",
 		"at": "2027-01-01T10:07:01Z",
-		"sha256": "046edf12ec7812ace8915c45bdb5541f74eb218d500f7fdd292740b6cf402a4f"
+		"sha256": "60b05b7e9357eaa2c7bbd8a735c03cf0f29ed7b9ae088024e9e8dca9954b28aa"
 	}
 ]
