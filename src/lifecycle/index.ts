@@ -51,7 +51,7 @@ function inspect({ checkpoint, selection, url, manifestUrl, sha256 }: LifecycleI
 )`;
 }
 
-function blocker({ recipe, blockedReason, checkpoint }: LifecycleInput) {
+function blocker({ recipe, blockedReason, checkpoint }: LifecycleInput): string | undefined {
 	if (blockedReason) {
 		return 'Launch is blocked. Explain the warning in the guide.';
 	}
