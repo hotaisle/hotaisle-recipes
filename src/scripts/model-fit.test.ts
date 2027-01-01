@@ -1,11 +1,11 @@
 /// <reference types="bun-types" />
 import { describe, expect, setSystemTime, test } from 'bun:test';
+import { SHA256 } from 'bun';
 import { Window } from 'happy-dom';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { configurations } from '@/catalog.ts';
 import { LaunchCommands, ModelFit, StrategyControls } from '@/components/ModelFit.tsx';
-import { playgroundBase } from '@/lib/sglang-playground.ts';
 import images from '@/data/recipes/images.json';
 import { CLOUD_INIT_PATH } from '@/lib/fit-cloud-init.ts';
 import { MODEL_CHOICES } from '@/lib/fit-directory.ts';
@@ -14,8 +14,12 @@ import { FIT_MODELS, MODEL_LOOKUP_PATH } from '@/lib/fit-models.ts';
 import { DEFAULT_FIT_SETTINGS, estimateFit } from '@/lib/model-fit.ts';
 import type { ServingRecipe } from '@/lib/serving-recipes.ts';
 import {
-	DEEPSEEK_MODEL, SGLANG_ROOT, VLLM_ORIGIN, WORLDFLOW_MODEL,
+	DEEPSEEK_MODEL,
+	SGLANG_ROOT,
+	VLLM_ORIGIN,
+	WORLDFLOW_MODEL,
 } from '@/lib/serving-recipes.ts';
+import { playgroundBase } from '@/lib/sglang-playground.ts';
 import { initializeCopyCommandScript } from '@/scripts/copy-command.ts';
 import { initializeModelFit } from '@/scripts/model-fit.ts';
 import { handleFitCloudInit } from '@/worker/fit-cloud-init.ts';
@@ -30,6 +34,8 @@ const INKLING = 'thinkingmachines/Inkling-2-Small-MXFP8';
 const RECIPE_URL = `https://recipes.vllm.ai/${INKLING}?hardware=mi300x`;
 const SHA = '1cfa9a7208912126459214e8b04321603b3df60c';
 const PINNED_CONTAINER = /--entrypoint \S+ \S+@sha256:[0-9a-f]{64}\s/u;
+const CUSTOM_LAUNCH_EXCLUSIONS = /private=secret|leak|docker run|bm delete/u;
+const PUBLISHED_APPROVAL = /UNREVIEWED|Manifest:|hotaisle --json|Provision only/u;
 const META = {
 	id: CUSTOM,
 	sha: SHA,
@@ -187,10 +193,14 @@ const hub: HubFetch = (url, options) => {
 
 describe('Model fit Worker', () => {
 	test('an example flag cannot substitute a default installer for cookbook options', async () => {
-		const recipe = SGLANG_ROOT + 'Meta/Llama3.3-70B#toolcall=disabled';
-		const reply = await handleModelFit(request({ recipe, example: true }), lookupBindings(), hub);
+		const recipe = `${SGLANG_ROOT}Meta/Llama3.3-70B#toolcall=disabled`;
+		const reply = await handleModelFit(
+			request({ recipe, example: true }),
+			lookupBindings(),
+			hub
+		);
 		expect(reply.status).toBe(200);
-		const result = await reply.json() as { recipe: ServingRecipe };
+		const result = (await reply.json()) as { recipe: ServingRecipe };
 		expect(result.recipe.example).toBeUndefined();
 		expect(result.recipe.commands[0]).not.toContain('--tool-call-parser');
 	});
@@ -654,9 +664,16 @@ function modelChoice(value: string) {
 	return choice;
 }
 
-function page(hubFetch: HubFetch = hub, suffix = '', id?: string) {
-	const config = id ? configurations.find(entry => entry.id === id) : undefined;
-	if (id && !config) throw new Error(`Missing configuration: ${id}`);
+function configuration(id: string) {
+	const config = configurations.find((entry) => entry.id === id);
+	if (!config) {
+		throw new Error(`Missing configuration: ${id}`);
+	}
+	return config;
+}
+
+function page(hubFetch: HubFetch = hub, suffix = '', configId?: string) {
+	const config = configId ? configuration(configId) : undefined;
 	const site = new Window({ url: `${ORIGIN}${config?.path ?? '/import'}${suffix}` });
 	Object.defineProperty(site.location, 'assign', {
 		value: (path: string) => site.happyDOM.setURL(new URL(path, ORIGIN).href),
@@ -666,9 +683,11 @@ function page(hubFetch: HubFetch = hub, suffix = '', id?: string) {
 	const calls: string[] = [];
 	Object.assign(site, {
 		fetch: (url: string, init: RequestInit) => {
-			if (url.startsWith(CLOUD_INIT_PATH + '?')) {
+			if (url.startsWith(`${CLOUD_INIT_PATH}?`)) {
 				const boot = new URL(url, ORIGIN);
-				return Promise.resolve(handleFitCloudInit(new Request(boot, init), boot.searchParams));
+				return Promise.resolve(
+					handleFitCloudInit(new Request(boot, init), boot.searchParams)
+				);
 			}
 			calls.push(url);
 			const lookup = new Request(url, init);
@@ -678,13 +697,26 @@ function page(hubFetch: HubFetch = hub, suffix = '', id?: string) {
 	});
 	const recipe = config?.recipe;
 	const base = recipe && playgroundBase(recipe);
-	const controls = base ? `<div class="model-controls">${renderToStaticMarkup(createElement(StrategyControls, { base }))}</div>` : '';
-	const commands = recipe ? renderToStaticMarkup(createElement(LaunchCommands, { recipe, updates: config?.choice.benchmarks })) : '';
+	const controls = base
+		? `<div class="model-controls">${renderToStaticMarkup(createElement(StrategyControls, { base }))}</div>`
+		: '';
+	const commands = recipe
+		? renderToStaticMarkup(
+				createElement(LaunchCommands, { recipe, updates: config?.choice.benchmarks })
+			)
+		: '';
 	doc.body.innerHTML = `${controls}<div id="published-launch"></div><div id="published-release"></div>
-		${controls ? `<div id="custom-launch" data-guide="${ORIGIN}${config!.path}" hidden><p id="custom-price"></p><pre id="text-custom"></pre><button data-copy="text-custom"></button></div>` : ''}
+		${controls && config ? `<div id="custom-launch" data-guide="${ORIGIN}${config.path}" hidden><p id="custom-price"></p><pre id="text-custom"></pre><button data-copy="text-custom"></button></div>` : ''}
 		${renderToStaticMarkup(createElement(ModelFit, { config }))}<details id="commands"><div class="model-controls">${commands}</div></details>`;
 	initializeCopyCommandScript(doc);
 	initializeModelFit(doc);
+	const get = (selector: string) => {
+		const node = site.document.querySelector(selector);
+		if (!(node instanceof site.HTMLElement)) {
+			throw new Error(`Missing element: ${selector}`);
+		}
+		return node;
+	};
 	const field = (id: string) => {
 		const node = doc.querySelector<HTMLInputElement>(`[id="fit-${id}"]`);
 		if (!node) {
@@ -703,7 +735,7 @@ function page(hubFetch: HubFetch = hub, suffix = '', id?: string) {
 		);
 	const settled = () => {
 		const node = site.document.querySelector('#fit-output');
-		if (!node || node.getAttribute('aria-busy') !== 'true') {
+		if (node?.getAttribute('aria-busy') !== 'true') {
 			return Promise.resolve();
 		}
 		const { promise, resolve } = Promise.withResolvers<void>();
@@ -716,7 +748,7 @@ function page(hubFetch: HubFetch = hub, suffix = '', id?: string) {
 		observer.observe(node, { attributes: true, attributeFilter: ['aria-busy'] });
 		return promise;
 	};
-	return { field, calls, site, change, submit, settled };
+	return { get, field, calls, site, change, submit, settled };
 }
 
 type FitField = (id: string) => HTMLInputElement;
@@ -736,7 +768,7 @@ async function cloudInitURL(field: FitField) {
 	expect(url.pathname).toBe(CLOUD_INIT_PATH);
 	const reply = handleFitCloudInit(new Request(url), url.searchParams);
 	expect(reply.status).toBe(200);
-	expect(url.searchParams.get('sha256')).toBe(Bun.SHA256.hash(await reply.arrayBuffer(), 'hex'));
+	expect(url.searchParams.get('sha256')).toBe(SHA256.hash(await reply.arrayBuffer(), 'hex'));
 	for (const id of ['cloud-view', 'cloud-download']) {
 		expect(field(id).getAttribute('href')).toBe(url.pathname + url.search);
 	}
@@ -761,7 +793,14 @@ describe('Model details and imports', () => {
 			await cloudInitURL(field);
 			const old = Promise.withResolvers<Response>();
 			let requests = 0;
-			Object.assign(site, { fetch: () => ++requests === 1 ? old.promise : Promise.resolve(new Response(null, { status: 503 })) });
+			Object.assign(site, {
+				fetch: () => {
+					requests += 1;
+					return requests === 1
+						? old.promise
+						: Promise.resolve(new Response(null, { status: 503 }));
+				},
+			});
 			field('cloud-omp').click();
 			expect(field('cloud-copy').disabled).toBe(true);
 			field('cloud-omp').click();
@@ -784,7 +823,9 @@ describe('Model details and imports', () => {
 			expect(field('throughput-64').textContent).toBe('2,455.38');
 			expect(field('benchmark-summary').textContent).toContain('12.98');
 			expect(field('recipe-memory').textContent).toContain('113.6 GB');
-			expect(site.document.querySelector('#fit-lookup, #fit-sglang-options, #fit-model')).toBeNull();
+			expect(
+				site.document.querySelector('#fit-lookup, #fit-sglang-options, #fit-model')
+			).toBeNull();
 			expect(calls).toHaveLength(0);
 			await cloudInitURL(field);
 		} finally {
@@ -794,7 +835,9 @@ describe('Model details and imports', () => {
 
 	test('a second remote selection can finish without waiting for the first request', async () => {
 		const { promise, resolve } = Promise.withResolvers<Response>();
-		const { field, change, site, settled, calls, submit } = page((url, init) => String(url).includes('previous') ? promise : hub(url, init));
+		const { field, change, site, settled, calls, submit } = page((url, init) =>
+			String(url).includes('previous') ? promise : hub(url, init)
+		);
 		try {
 			change('repo', 'previous/model');
 			submit();
@@ -817,52 +860,66 @@ describe('Model details and imports', () => {
 	});
 
 	test('a shared custom launch pins the selected commands, not the published rental or URL noise', async () => {
-		const { site, field, change } = page(undefined, '?strategy=tp&dp=8&ep=8&private=secret&moe=leak', 'sglang-deepseek-r1-0528');
+		const { site, field, change, get } = page(
+			undefined,
+			'?strategy=tp&dp=8&ep=8&private=secret&moe=leak',
+			'sglang-deepseek-r1-0528'
+		);
 		try {
-			const doc = site.document;
-			const prompt = doc.getElementById('text-custom')!;
+			const prompt = get('#text-custom');
+			const serveHash = () => {
+				const command = field('serve-copy').dataset.copyCommandText;
+				if (!command) {
+					throw new Error('Missing serve command');
+				}
+				return SHA256.hash(command, 'hex');
+			};
 			const ready = async () => {
-				if (!prompt.textContent) await new Promise<void>(resolve => {
-					const observer = new site.MutationObserver(() => {
-						if (prompt.textContent) { observer.disconnect(); resolve(); }
+				if (!prompt.textContent) {
+					await new Promise<void>((resolve) => {
+						const observer = new site.MutationObserver(() => {
+							if (prompt.textContent) {
+								observer.disconnect();
+								resolve();
+							}
+						});
+						observer.observe(prompt, { childList: true });
 					});
-					observer.observe(prompt, { childList: true });
-				});
-				return prompt.textContent!;
+				}
+				return prompt.textContent;
 			};
 			const initial = await ready();
 			expect(initial).toContain('8 × MI300X bare metal');
 			expect(initial).toContain('Standard');
 			expect(initial).toContain('dp=8&ep=8');
-			expect(initial).toContain(Bun.SHA256.hash(field('serve-copy').dataset.copyCommandText!, 'hex'));
-			expect(initial).not.toMatch(/private=secret|leak|docker run|bm delete/u);
-			expect(doc.getElementById('published-release')!.hasAttribute('hidden')).toBeTrue();
+			expect(initial).toContain(serveHash());
+			expect(initial).not.toMatch(CUSTOM_LAUNCH_EXCLUSIONS);
+			expect(get('#published-release').hasAttribute('hidden')).toBeTrue();
 			change('dp', 'off', 'change');
 			field('reasoning').click();
 			const latest = await ready();
 			expect(latest).toContain('dp=off');
 			expect(latest).toContain('reasoning=on');
-			expect(latest).toContain(Bun.SHA256.hash(field('serve-copy').dataset.copyCommandText!, 'hex'));
+			expect(latest).toContain(serveHash());
 			expect(latest).not.toContain('dp=8');
 			site.history.replaceState(null, '', '?tab=details');
 			site.dispatchEvent(new site.PopStateEvent('popstate'));
-			expect(doc.getElementById('published-release')!.hasAttribute('hidden')).toBeFalse();
-			expect(doc.getElementById('custom-launch')!.hasAttribute('hidden')).toBeTrue();
+			expect(get('#published-release').hasAttribute('hidden')).toBeFalse();
+			expect(get('#custom-launch').hasAttribute('hidden')).toBeTrue();
 			site.history.replaceState(null, '', '?tab=history&strategy=tp&dp=8&ep=8');
 			site.dispatchEvent(new site.PopStateEvent('popstate'));
 			expect(await ready()).toBe(initial);
-			expect(doc.getElementById('published-launch')!.hasAttribute('hidden')).toBeTrue();
+			expect(get('#published-launch').hasAttribute('hidden')).toBeTrue();
 		} finally {
 			await site.happyDOM.close();
 		}
 	});
 
 	test('an edited strategy cannot claim the published test results or use the rental prompt', async () => {
-		const { site, field, change } = page(undefined, '', modelChoice(GLM52).id);
+		const { site, field, change, get } = page(undefined, '', modelChoice(GLM52).id);
 		try {
-			const doc = site.document as unknown as Document;
-			const published = doc.getElementById('published-launch')!;
-			const custom = doc.getElementById('custom-launch')!;
+			const published = get('#published-launch');
+			const custom = get('#custom-launch');
 			expect(published.hidden).toBeFalse();
 			field('cache-enabled').click();
 			expect(published.hidden).toBeTrue();
@@ -875,28 +932,36 @@ describe('Model details and imports', () => {
 			expect(field('router-setup').hidden).toBeFalse();
 			expect(published.hidden).toBeTrue();
 			await Promise.resolve();
-			expect(doc.getElementById('text-custom')!.textContent).toContain('role=prefill');
-			expect(doc.getElementById('text-custom')!.textContent).toContain('only one worker');
+			const { textContent } = get('#text-custom');
+			expect(textContent).toContain('role=prefill');
+			expect(textContent).toContain('only one worker');
 		} finally {
 			await site.happyDOM.close();
 		}
 	});
 
 	test('live imports never receive the published approval flow even with matching commands', async () => {
+		const { recipe } = configuration('vllm-qwen3-30b-a3b');
+		if (!recipe) {
+			throw new Error('Missing published Qwen recipe');
+		}
 		const { site, change, field, settled, submit } = page();
-		const recipe = configurations.find(({ id }) => id === 'vllm-qwen3-30b-a3b')!.recipe!;
+		const checkImport = async (response: ServingRecipe) => {
+			Object.assign(site, {
+				fetch: () => Promise.resolve(Response.json({ recipe: response })),
+			});
+			change('repo', RECIPE_URL);
+			submit();
+			await settled();
+			expect(field('result').hidden).toBeFalse();
+			const text = field('prompt-copy').dataset.copyCommandText;
+			expect(text).toContain('Inspect public metadata only');
+			expect(text).toContain('Do not access my account, spend money');
+			expect(text).not.toMatch(PUBLISHED_APPROVAL);
+		};
 		try {
-			for (const response of [recipe, { ...recipe, checkCommand: 'UNREVIEWED_COMMAND' }]) {
-				Object.assign(site, { fetch: () => Promise.resolve(Response.json({ recipe: response })) });
-				change('repo', RECIPE_URL);
-				submit();
-				await settled();
-				expect(field('result').hidden).toBeFalse();
-				const text = field('prompt-copy').dataset.copyCommandText;
-				expect(text).toContain('Inspect public metadata only');
-				expect(text).toContain('Do not access my account, spend money');
-				expect(text).not.toMatch(/UNREVIEWED|Manifest:|hotaisle --json|Provision only/u);
-			}
+			await checkImport(recipe);
+			await checkImport({ ...recipe, checkCommand: 'UNREVIEWED_COMMAND' });
 		} finally {
 			await site.happyDOM.close();
 		}
@@ -974,7 +1039,8 @@ describe('Model details and imports', () => {
 	test('drops invalid, ambiguous and out-of-range controls instead of passing them to the command', async () => {
 		const { site, field, calls } = page(
 			undefined,
-			'?engine=sglang&engine=vllm&precision=fp8%3Becho&context=1000&sequences=129&omp=1&omp=1', 'qwen3-8b'
+			'?engine=sglang&engine=vllm&precision=fp8%3Becho&context=1000&sequences=129&omp=1&omp=1',
+			'qwen3-8b'
 		);
 		try {
 			expect(field('vllm').checked).toBe(true);
@@ -990,7 +1056,7 @@ describe('Model details and imports', () => {
 	});
 
 	test('restores the workload and machine on a shared distributed launch', async () => {
-		const id = modelChoice(`${SGLANG_ROOT}Qwen/Qwen3.8`).id;
+		const { id } = modelChoice(`${SGLANG_ROOT}Qwen/Qwen3.8`);
 		const { site, field } = page(undefined, '?sequences=8&node=1', id);
 		try {
 			expect(field('node-picker').hidden).toBe(false);
@@ -1018,13 +1084,19 @@ describe('Model details and imports', () => {
 	});
 
 	test('restores validated Cookbook overrides without promoting imports to reviewed launches', async () => {
-		const query = new URLSearchParams({ model: 'custom', recipe: `${GLM52}#strategy=low-latency`, cache: 'on' });
+		const query = new URLSearchParams({
+			model: 'custom',
+			recipe: `${GLM52}#strategy=low-latency`,
+			cache: 'on',
+		});
 		const { field, site, settled } = page(undefined, `?${query}`);
 		try {
 			await settled();
 			expect(field('serve').textContent).toContain('--enable-hierarchical-cache');
 			expect(field('prompt-copy').dataset.copyCommandText).toContain('cache=on');
-			expect(field('prompt-copy').dataset.copyCommandText).toContain('Inspect public metadata only');
+			expect(field('prompt-copy').dataset.copyCommandText).toContain(
+				'Inspect public metadata only'
+			);
 			field('cache-enabled').click();
 			expect(site.location.search).not.toContain('cache=on');
 			expect(field('serve').textContent).not.toContain('--enable-hierarchical-cache');
@@ -1067,12 +1139,12 @@ describe('Model details and imports', () => {
 			await settled();
 			expect(field('serve').textContent).toContain('--model-path meta-llama/');
 			expect(field('serve').textContent).not.toContain('--tool-call-parser');
-			expect(field('prompt-copy').dataset.copyCommandText).toContain('Inspect public metadata only');
+			expect(field('prompt-copy').dataset.copyCommandText).toContain(
+				'Inspect public metadata only'
+			);
 			expect(field('cloud-init').hidden).toBe(true);
 			change('repo', 'private/replacement');
-			expect(site.location.href).toBe(
-				`${ORIGIN}/import?source=guide&model=custom#models`
-			);
+			expect(site.location.href).toBe(`${ORIGIN}/import?source=guide&model=custom#models`);
 		} finally {
 			await site.happyDOM.close();
 		}
@@ -1088,7 +1160,7 @@ describe('Model details and imports', () => {
 			change('repo', input);
 			submit();
 			await settled();
-			expect(site.location.pathname).toBe(configurations.find(entry => entry.id === id)!.path);
+			expect(site.location.pathname).toBe(configuration(id).path);
 		} finally {
 			await site.happyDOM.close();
 		}
@@ -1146,7 +1218,11 @@ describe('Model details and imports', () => {
 	});
 
 	test('shares cloud-init after a restored bare-metal estimate changes to a VM', async () => {
-		const { site, field, change } = page(undefined, '?context=32768&sequences=64', modelChoice(FIT_MODELS[0].id).id);
+		const { site, field, change } = page(
+			undefined,
+			'?context=32768&sequences=64',
+			modelChoice(FIT_MODELS[0].id).id
+		);
 		try {
 			expect(field('cloud-init').hidden).toBeTrue();
 			change('sequences', '1');
@@ -1274,7 +1350,8 @@ describe('Model details and imports', () => {
 		const { id } = modelChoice(GLM52);
 		const { site, field, settled } = page(
 			undefined,
-			'?strategy=low-latency&tp=4&tp=8&cp=8&moe=deepep&speculative=dflash&dp=4%3Becho&role=bad&storage=file&write=write_back&x=y#share', id
+			'?strategy=low-latency&tp=4&tp=8&cp=8&moe=deepep&speculative=dflash&dp=4%3Becho&role=bad&storage=file&write=write_back&x=y#share',
+			id
 		);
 		try {
 			await settled();
@@ -1293,7 +1370,10 @@ describe('Model details and imports', () => {
 	});
 
 	test('the first unlisted model uses the workload from a legacy import link', async () => {
-		const { site, field, change, submit, settled } = page(undefined, '?context=4096&sequences=7&engine=sglang&precision=fp8');
+		const { site, field, change, submit, settled } = page(
+			undefined,
+			'?context=4096&sequences=7&engine=sglang&precision=fp8'
+		);
 		try {
 			change('repo', CUSTOM);
 			submit();
@@ -1308,11 +1388,11 @@ describe('Model details and imports', () => {
 	});
 
 	test('closing replay keeps the selected concurrency without reopening the benchmark', async () => {
-		const { site, field } = page(undefined, '?replay=8', 'inferencex-dsr1-tp8');
+		const { site, field, get } = page(undefined, '?replay=8', 'inferencex-dsr1-tp8');
 		try {
 			expect(field('replay-point').value).toBe('8');
 			expect(field('replay').hasAttribute('open')).toBeTrue();
-			field('replay').querySelector('summary')!.click();
+			get('#fit-replay summary').click();
 			await site.happyDOM.waitUntilComplete();
 			const params = new URLSearchParams(site.location.search);
 			expect(params.has('closed', 'replay')).toBeTrue();
@@ -1323,7 +1403,11 @@ describe('Model details and imports', () => {
 	});
 
 	test('a worker command anchor keeps the selected node after changing tabs', async () => {
-		const { field, site } = page(undefined, '#start-1', modelChoice(`${SGLANG_ROOT}Qwen/Qwen3.8`).id);
+		const { field, site } = page(
+			undefined,
+			'#start-1',
+			modelChoice(`${SGLANG_ROOT}Qwen/Qwen3.8`).id
+		);
 		try {
 			const link = new URL(site.location.href);
 			expect(link.searchParams.get('node')).toBe('1');
@@ -1338,14 +1422,14 @@ describe('Model details and imports', () => {
 	});
 
 	test('history traversal restores the original estimate, command and disclosures', async () => {
-		const { field, site, change } = page(undefined, '?tab=details', 'qwen3-8b');
+		const { field, site, change, get } = page(undefined, '?tab=details', 'qwen3-8b');
 		try {
 			const original = field('command').textContent;
 			field('sglang').click();
 			field('fp8').click();
 			change('context', '16384');
 			change('sequences', '7');
-			field('cloud-init').querySelector('summary')!.click();
+			get('#fit-cloud-init summary').click();
 			await site.happyDOM.waitUntilComplete();
 			expect(field('command').textContent).toContain('--max-running-requests 7');
 			site.history.replaceState(null, '', '?tab=details');
@@ -1358,7 +1442,11 @@ describe('Model details and imports', () => {
 	});
 
 	test('shows and copies the selected Qwen machine’s launch command', async () => {
-		const { site, field, change } = page(undefined, '', modelChoice(`${SGLANG_ROOT}Qwen/Qwen3.8`).id);
+		const { site, field, change } = page(
+			undefined,
+			'',
+			modelChoice(`${SGLANG_ROOT}Qwen/Qwen3.8`).id
+		);
 		const checkCommand = async (rank: number, label: string) => {
 			const command = field('serve').textContent;
 			expect(field('serve-label').textContent).toContain(label);

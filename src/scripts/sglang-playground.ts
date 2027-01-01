@@ -85,7 +85,9 @@ function controls(doc: Document, input?: URLSearchParams) {
 		if (field.value !== selected) {
 			field.value = selected;
 		}
-		if (choices.length > 1) selectedFields.push(`${id}=${selected}`);
+		if (choices.length > 1) {
+			selectedFields.push(`${id}=${selected}`);
+		}
 		if (selected !== fallback) {
 			edits.set(id, selected);
 		}
@@ -98,7 +100,9 @@ function controls(doc: Document, input?: URLSearchParams) {
 			const value = input?.get(id);
 			field.checked = available && (value === 'on' || (value !== 'off' && initial));
 		}
-		if (available) selectedFields.push(`${id}=${field.checked ? 'on' : 'off'}`);
+		if (available) {
+			selectedFields.push(`${id}=${field.checked ? 'on' : 'off'}`);
+		}
 		if (available && field.checked !== initial) {
 			edits.set(id, field.checked ? 'on' : 'off');
 		}
@@ -285,23 +289,34 @@ export function setupSglangPlayground(
 			.filter(Boolean)
 			.join(' · ');
 	}
-	const custom = doc.getElementById('custom-launch');
-	const prompt = doc.getElementById('text-custom');
+	const custom = doc.querySelector<HTMLElement>('#custom-launch');
+	const prompt = doc.querySelector<HTMLElement>('#text-custom');
 	const copy = doc.querySelector<HTMLButtonElement>('[data-copy="text-custom"]');
 	let revision = 0;
 	async function updatePrompt(recipe: ServingRecipe, edits: URLSearchParams, fields: string[]) {
-		const current = ++revision;
-		const summary = [element(doc, 'base').textContent, fields.join(', ')].filter(Boolean).join('\n');
+		revision += 1;
+		const current = revision;
+		const summary = [element(doc, 'base').textContent, fields.join(', ')]
+			.filter(Boolean)
+			.join('\n');
 		if (custom && prompt && copy) {
 			copy.disabled = true;
 			prompt.textContent = '';
-			if (recipe === base?.original) return;
-			const guide = new URL(custom.dataset.guide!);
+			if (recipe === base?.original || !custom.dataset.guide) {
+				return;
+			}
+			const guide = new URL(custom.dataset.guide);
 			guide.searchParams.set('tab', 'details');
-			if (strategy) guide.searchParams.set('strategy', strategy);
-			for (const [key, value] of edits) guide.searchParams.set(key, value);
+			if (strategy) {
+				guide.searchParams.set('strategy', strategy);
+			}
+			for (const [key, value] of edits) {
+				guide.searchParams.set(key, value);
+			}
 			const text = await customPrompt(recipe, guide, summary);
-			if (current !== revision) return;
+			if (current !== revision) {
+				return;
+			}
 			prompt.textContent = text;
 			prompt.scrollTop = 0;
 			copy.disabled = false;
