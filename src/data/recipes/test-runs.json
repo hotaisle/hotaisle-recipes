@@ -6083,5 +6083,216 @@
 		"testedVersion": "1.0.0",
 		"workload": "infx-check:ea1ed0dcae6e2faae8c238bc303ad8184adbd22d66a710da4e2fae2cc72fcb12",
 		"command": "docker run --rm --device=/dev/kfd --device=/dev/dri --group-add video \\\n  --ipc host --ulimit memlock=-1:-1 -p 127.0.0.1:30000:30000 \\\n  -v \"${HF_CACHE:-hotaisle-models}:/models\" -e HF_HOME=/models \\\n  -e ROCR_VISIBLE_DEVICES=0,1,2,3 \\\n  -e PYTHONNOUSERSITE=1 \\\n  -e SGLANG_TIMEOUT_KEEP_ALIVE=900 \\\n  -e SGLANG_USE_AITER=1 \\\n  -e AITER_ONLINE_TUNE=0 \\\n  -e ROCM_QUICK_REDUCE_QUANTIZATION=NONE \\\n  -e SGLANG_OPT_FUSE_MHC_POST_PRE=0 \\\n  -e SGLANG_OPT_FUSED_KDA_VERIFY=1 \\\n  -e SGLANG_DSA_FUSE_TOPK=0 \\\n  -e SGLANG_OPT_USE_TOPK_V2=0 \\\n  -e SGLANG_GLM_NEXTN_MOE_PTPC=0 \\\n  -e SGLANG_NVFP4_CKPT_FP8_NEXTN_MOE=0 \\\n  --entrypoint python3 lmsysorg/sglang:v1.0.0-rocm10-mi30x@sha256:5269b8c95150ba884e3750b8a334864649de33d44c69140edffa2b8fc1c51a44 \\\n  -c 'import os, sys\nfrom huggingface_hub import snapshot_download\npath = snapshot_download(\"zai-org/GLM-5.3-Flash\", revision=\"46a050bec13002ad29ee795c16e61cf4fa3c4a9c\")\nos.environ.update({\"HF_HUB_OFFLINE\":\"1\", \"TRANSFORMERS_OFFLINE\":\"1\"})\nargs = sys.argv[1:]\nargs[args.index(\"--model-path\") + 1] = path\nos.execvp(args[0], args)' \\\n  python3 -m sglang.launch_server --model-path zai-org/GLM-5.3-Flash \\\n  --revision 46a050bec13002ad29ee795c16e61cf4fa3c4a9c \\\n  --served-model-name zai-org/GLM-5.3-Flash \\\n  --trust-remote-code \\\n  --tensor-parallel-size 4 \\\n  --expert-parallel-size 4 \\\n  --quantization fp8 \\\n  --context-length 1048576 \\\n  --page-size 256 \\\n  --mem-fraction-static 0.82 \\\n  --chunked-prefill-size 8192 \\\n  --max-prefill-tokens 8192 \\\n  --prefill-decode-interval 0 \\\n  --min-free-slots-delay 1 \\\n  --mamba-full-memory-ratio 0.9 \\\n  --mamba-radix-cache-strategy extra_buffer \\\n  --hybrid-cache-checkpoints-level 3 \\\n  --attention-backend dsa \\\n  --dsa-prefill-backend tilelang \\\n  --dsa-decode-backend tilelang \\\n  --dsa-topk-backend torch \\\n  --linear-attn-backend triton \\\n  --linear-attn-verify-backend triton \\\n  --kv-cache-dtype fp8_e4m3 \\\n  --moe-runner-backend aiter \\\n  --cuda-graph-backend-prefill disabled \\\n  --speculative-algorithm EAGLE \\\n  --speculative-num-steps 5 \\\n  --speculative-eagle-topk 1 \\\n  --speculative-num-draft-tokens 6 \\\n  --speculative-attention-mode prefill \\\n  --speculative-moe-a2a-backend none \\\n  --reasoning-parser glm45 \\\n  --tool-call-parser glm47 \\\n  --watchdog-timeout 1800 \\\n  --dist-timeout 600 \\\n  --enable-metrics \\\n  --max-running-requests 80 \\\n  --cuda-graph-max-bs-decode 80 \\\n  --enable-hierarchical-cache \\\n  --host 0.0.0.0 \\\n  --port 30000"
+	},
+	{
+		"source": "https://docs.sglang.io/cookbook/autoregressive/Qwen/Qwen2.5-VL#hardware=mi300x&modelsize=3b&quantization=bf16",
+		"engine": "SGLang",
+		"checkpoint": "Qwen/Qwen2.5-VL-3B-Instruct",
+		"revision": "66285546d2b821cf421d4f5eb2576359d3770cd3",
+		"gpu": "MI300X",
+		"gpus": 1,
+		"testedAt": "2027-01-01T23:13:17Z",
+		"timeSource": "measurement-log",
+		"testedVersion": "1.0.1",
+		"workload": "random-512-in-128-out-v1",
+		"benchmark": {
+			"bareMetal": true,
+			"outputTokensPerSecond": {
+				"1": 244.21,
+				"16": 3084.34,
+				"64": 6928.37
+			}
+		},
+		"command": "docker run --rm --device=/dev/kfd --device=/dev/dri --group-add video \\\n  --shm-size=16g -p 127.0.0.1:30000:30000 \\\n  --entrypoint python3 lmsysorg/sglang-rocm:v1.0.1-rocm10-mi30x@sha256:c956582d69362f6e4ee29949f186a9548763b0d7bfb457685659130d4a3e906a -m sglang.launch_server \\\n  --model-path Qwen/Qwen2.5-VL-3B-Instruct \\\n  --revision 66285546d2b821cf421d4f5eb2576359d3770cd3 \\\n  --tp 1 \\\n  --host 0.0.0.0 --port 30000"
+	},
+	{
+		"source": "https://recipes.vllm.ai/openai/gpt-oss-20b?hardware=mi300x",
+		"engine": "vLLM",
+		"checkpoint": "openai/gpt-oss-20b",
+		"revision": "6cee5e81ee83917806bbde320786a8fb61efebee",
+		"gpu": "MI300X",
+		"gpus": 1,
+		"testedAt": "2027-01-01T23:13:17Z",
+		"timeSource": "measurement-log",
+		"testedVersion": "0.36.0",
+		"workload": "random-512-in-128-out-v1",
+		"benchmark": {
+			"bareMetal": true,
+			"outputTokensPerSecond": {
+				"1": 332.1,
+				"16": 1782.94,
+				"64": 3354.9
+			}
+		},
+		"command": "docker run --rm --device=/dev/kfd --device=/dev/dri --group-add video \\\n  --shm-size=16g -p 127.0.0.1:8000:8000 \\\n  -e VLLM_ROCM_USE_AITER=1 \\\n  -e HSA_NO_SCRATCH_RECLAIM=1 \\\n  -e AMDGCN_USE_BUFFER_OPS=0 \\\n  --entrypoint vllm docker.io/vllm/vllm-openai-rocm@sha256:84d624a56f77ef63dbe36063550838b510e7e7f088a00643669f1b4b56a044f1 serve openai/gpt-oss-20b \\\n  --revision 6cee5e81ee83917806bbde320786a8fb61efebee \\\n  --tensor-parallel-size 1 \\\n  --attention-backend ROCM_AITER_UNIFIED_ATTN \\\n  -cc.pass_config.fuse_rope_kvcache=True \\\n  -cc.use_inductor_graph_partition=True \\\n  --block-size=64 \\\n  --tool-call-parser openai \\\n  --reasoning-parser openai_gptoss \\\n  --enable-auto-tool-choice \\\n  --host 0.0.0.0"
+	},
+	{
+		"source": "https://docs.sglang.io/cookbook/autoregressive/Qwen/Qwen2.5-VL#hardware=mi300x&modelsize=7b&quantization=bf16",
+		"engine": "SGLang",
+		"checkpoint": "Qwen/Qwen2.5-VL-7B-Instruct",
+		"revision": "cc594898137f460bfe9f0759e9844b3ce807cfb5",
+		"gpu": "MI300X",
+		"gpus": 1,
+		"testedAt": "2027-01-01T23:13:19Z",
+		"timeSource": "measurement-log",
+		"testedVersion": "1.0.1",
+		"workload": "random-512-in-128-out-v1",
+		"benchmark": {
+			"bareMetal": true,
+			"outputTokensPerSecond": {
+				"1": 176.5,
+				"16": 2075.29,
+				"64": 4212.56
+			}
+		},
+		"command": "docker run --rm --device=/dev/kfd --device=/dev/dri --group-add video \\\n  --shm-size=16g -p 127.0.0.1:30000:30000 \\\n  --entrypoint python3 lmsysorg/sglang-rocm:v1.0.1-rocm10-mi30x@sha256:c956582d69362f6e4ee29949f186a9548763b0d7bfb457685659130d4a3e906a -m sglang.launch_server \\\n  --model-path Qwen/Qwen2.5-VL-7B-Instruct \\\n  --revision cc594898137f460bfe9f0759e9844b3ce807cfb5 \\\n  --tp 1 \\\n  --host 0.0.0.0 --port 30000"
+	},
+	{
+		"source": "https://recipes.vllm.ai/mistralai/Ministral-3-14B-Instruct-2512?hardware=mi300x",
+		"engine": "vLLM",
+		"checkpoint": "mistralai/Ministral-3-14B-Instruct-2512",
+		"revision": "d5c22c88d8d86ab6a1eb7a0a804720a111810dee",
+		"gpu": "MI300X",
+		"gpus": 1,
+		"testedAt": "2027-01-01T23:15:57Z",
+		"timeSource": "measurement-log",
+		"testedVersion": "0.36.0",
+		"workload": "random-512-in-128-out-v1",
+		"benchmark": {
+			"bareMetal": true,
+			"outputTokensPerSecond": {
+				"1": 157.35,
+				"16": 1594.07,
+				"64": 3513.88
+			}
+		},
+		"command": "docker run --rm --device=/dev/kfd --device=/dev/dri --group-add video \\\n  --shm-size=16g -p 127.0.0.1:8000:8000 \\\n  -e VLLM_ROCM_USE_AITER=1 \\\n  --entrypoint vllm docker.io/vllm/vllm-openai-rocm@sha256:84d624a56f77ef63dbe36063550838b510e7e7f088a00643669f1b4b56a044f1 serve mistralai/Ministral-3-14B-Instruct-2512 \\\n  --revision d5c22c88d8d86ab6a1eb7a0a804720a111810dee \\\n  --tokenizer_mode mistral \\\n  --tensor-parallel-size 1 \\\n  --config_format mistral \\\n  --load_format mistral \\\n  --enable-auto-tool-choice \\\n  --tool-call-parser mistral \\\n  --host 0.0.0.0"
+	},
+	{
+		"source": "https://recipes.vllm.ai/Qwen/Qwen3.6-27B?hardware=mi300x",
+		"engine": "vLLM",
+		"checkpoint": "Qwen/Qwen3.6-27B",
+		"revision": "1cda14dd71a3f47115850eb790f416f165da1cb5",
+		"gpu": "MI300X",
+		"gpus": 1,
+		"testedAt": "2027-01-01T23:19:22Z",
+		"timeSource": "measurement-log",
+		"testedVersion": "0.36.0",
+		"workload": "random-512-in-128-out-v1",
+		"benchmark": {
+			"bareMetal": true,
+			"outputTokensPerSecond": {
+				"1": 63.86,
+				"16": 444.79,
+				"64": 722.66
+			}
+		},
+		"command": "docker run --rm --device=/dev/kfd --device=/dev/dri --group-add video \\\n  --shm-size=16g -p 127.0.0.1:8000:8000 \\\n  -e VLLM_ROCM_USE_AITER=1 \\\n  -e VLLM_USE_RUST_FRONTEND=1 \\\n  --entrypoint vllm docker.io/vllm/vllm-openai-rocm@sha256:84d624a56f77ef63dbe36063550838b510e7e7f088a00643669f1b4b56a044f1 serve Qwen/Qwen3.6-27B \\\n  --revision 1cda14dd71a3f47115850eb790f416f165da1cb5 \\\n  --trust-remote-code \\\n  --tensor-parallel-size 1 \\\n  --attention-backend ROCM_AITER_FA \\\n  --enable-auto-tool-choice \\\n  --tool-call-parser qwen3_coder \\\n  --reasoning-parser qwen3 \\\n  --mm-encoder-tp-mode data \\\n  --host 0.0.0.0"
+	},
+	{
+		"source": "https://recipes.vllm.ai/Qwen/Qwen3.6-35B-A3B?hardware=mi300x&variant=fp8",
+		"engine": "vLLM",
+		"checkpoint": "Qwen/Qwen3.6-35B-A3B-FP8",
+		"revision": "c653bba46dfa06e9658dcc0b0dc87fe4685f14a2",
+		"gpu": "MI300X",
+		"gpus": 1,
+		"testedAt": "2027-01-01T23:21:11Z",
+		"timeSource": "measurement-log",
+		"testedVersion": "0.36.0",
+		"workload": "random-512-in-128-out-v1",
+		"benchmark": {
+			"bareMetal": true,
+			"outputTokensPerSecond": {
+				"1": 191.57,
+				"16": 1685.25,
+				"64": 3418.85
+			}
+		},
+		"command": "docker run --rm --device=/dev/kfd --device=/dev/dri --group-add video \\\n  --shm-size=16g -p 127.0.0.1:8000:8000 \\\n  -e VLLM_ROCM_USE_AITER=1 \\\n  -e VLLM_USE_RUST_FRONTEND=1 \\\n  --entrypoint vllm docker.io/vllm/vllm-openai-rocm@sha256:84d624a56f77ef63dbe36063550838b510e7e7f088a00643669f1b4b56a044f1 serve Qwen/Qwen3.6-35B-A3B-FP8 \\\n  --revision c653bba46dfa06e9658dcc0b0dc87fe4685f14a2 \\\n  --trust-remote-code \\\n  --tensor-parallel-size 1 \\\n  --enable-auto-tool-choice \\\n  --tool-call-parser qwen3_coder \\\n  --reasoning-parser qwen3 \\\n  --mm-encoder-tp-mode data \\\n  --host 0.0.0.0"
+	},
+	{
+		"source": "https://docs.sglang.io/cookbook/autoregressive/Qwen/Qwen3-Coder-Next#hw=mi300x&mambaCache=v1&quantization=fp8&toolcall=enabled",
+		"engine": "SGLang",
+		"checkpoint": "Qwen/Qwen3-Coder-Next-FP8",
+		"revision": "da6e2ed27304dd39abadd9c82ef50e8de67bdd4c",
+		"gpu": "MI300X",
+		"gpus": 1,
+		"testedAt": "2027-01-01T23:25:18Z",
+		"timeSource": "measurement-log",
+		"testedVersion": "1.0.1",
+		"workload": "random-512-in-128-out-v1",
+		"benchmark": {
+			"bareMetal": true,
+			"outputTokensPerSecond": {
+				"1": 145.33,
+				"16": 1262.38,
+				"64": 2471.76
+			}
+		},
+		"command": "docker run --rm --device=/dev/kfd --device=/dev/dri --group-add video \\\n  --shm-size=16g -p 127.0.0.1:30000:30000 \\\n  --entrypoint python3 lmsysorg/sglang-rocm:v1.0.1-rocm10-mi30x@sha256:c956582d69362f6e4ee29949f186a9548763b0d7bfb457685659130d4a3e906a -m sglang.launch_server \\\n  --model-path Qwen/Qwen3-Coder-Next-FP8 \\\n  --revision da6e2ed27304dd39abadd9c82ef50e8de67bdd4c \\\n  --tp 1 \\\n  --tool-call-parser qwen3_coder \\\n  --attention-backend triton \\\n  --host 0.0.0.0 --port 30000"
+	},
+	{
+		"source": "https://recipes.vllm.ai/Qwen/Qwen3.8-27B?hardware=mi300x&variant=fp8",
+		"engine": "vLLM",
+		"checkpoint": "Qwen/Qwen3.8-27B-FP8",
+		"revision": "c3a462cc3d38cf351f3b26cbd763469eeb74ef81",
+		"gpu": "MI300X",
+		"gpus": 1,
+		"testedAt": "2027-01-01T23:25:38Z",
+		"timeSource": "measurement-log",
+		"testedVersion": "0.36.0",
+		"workload": "random-512-in-128-out-v1",
+		"benchmark": {
+			"bareMetal": true,
+			"outputTokensPerSecond": {
+				"1": 83.77,
+				"16": 791.4,
+				"64": 1381.14
+			}
+		},
+		"command": "docker run --rm --device=/dev/kfd --device=/dev/dri --group-add video \\\n  --shm-size=16g -p 127.0.0.1:8000:8000 \\\n  -e VLLM_ROCM_USE_AITER=1 \\\n  -e VLLM_USE_RUST_FRONTEND=1 \\\n  --entrypoint vllm docker.io/vllm/vllm-openai-rocm@sha256:84d624a56f77ef63dbe36063550838b510e7e7f088a00643669f1b4b56a044f1 serve Qwen/Qwen3.8-27B-FP8 \\\n  --revision c3a462cc3d38cf351f3b26cbd763469eeb74ef81 \\\n  --attention-backend ROCM_AITER_FA \\\n  --kv-cache-dtype fp8 \\\n  --tensor-parallel-size 1 \\\n  --enable-auto-tool-choice \\\n  --tool-call-parser qwen3_coder \\\n  --reasoning-parser qwen3 \\\n  --mm-encoder-tp-mode data \\\n  --host 0.0.0.0"
+	},
+	{
+		"source": "https://docs.sglang.io/cookbook/autoregressive/Qwen/Qwen3-Coder#hardware=mi300x&modelSize=30b&quantization=bf16&toolcall=disabled",
+		"engine": "SGLang",
+		"checkpoint": "Qwen/Qwen3-Coder-30B-A3B-Instruct",
+		"revision": "b2cff646eb4bb1d68355c01b18ae02e7cf42d120",
+		"gpu": "MI300X",
+		"gpus": 1,
+		"testedAt": "2027-01-01T23:26:03Z",
+		"timeSource": "measurement-log",
+		"testedVersion": "1.0.1",
+		"workload": "random-512-in-128-out-v1",
+		"benchmark": {
+			"bareMetal": true,
+			"outputTokensPerSecond": {
+				"1": 87.19,
+				"16": 1191.21,
+				"64": 2366.45
+			}
+		},
+		"command": "docker run --rm --device=/dev/kfd --device=/dev/dri --group-add video \\\n  --shm-size=16g -p 127.0.0.1:30000:30000 \\\n  -e SGLANG_USE_AITER=0 \\\n  --entrypoint python3 lmsysorg/sglang-rocm:v1.0.1-rocm10-mi30x@sha256:c956582d69362f6e4ee29949f186a9548763b0d7bfb457685659130d4a3e906a -m sglang.launch_server \\\n  --model-path Qwen/Qwen3-Coder-30B-A3B-Instruct \\\n  --revision b2cff646eb4bb1d68355c01b18ae02e7cf42d120 \\\n  --tp 1 \\\n  --context-length 8192 \\\n  --page-size 32 \\\n  --host 0.0.0.0 --port 30000"
+	},
+	{
+		"source": "https://huggingface.co/soumyarupsarkar/DeepSeek-V4.1-Flash-1214-DERISKED-Penance",
+		"engine": "vLLM",
+		"checkpoint": "soumyarupsarkar/DeepSeek-V4.1-Flash-1214-DERISKED-Penance",
+		"precision": "FP8 + BF16 LoRA",
+		"revision": "0b5b32567a62bcf755906af3f7cfb772323ecfef",
+		"gpu": "MI300X",
+		"gpus": 4,
+		"testedAt": "2027-01-01T23:26:31Z",
+		"timeSource": "measurement-log",
+		"testedVersion": "0.36.0+rocm101",
+		"workload": "random-512-in-128-out-v1",
+		"benchmark": {
+			"bareMetal": true,
+			"outputTokensPerSecond": {
+				"1": 5.73,
+				"16": 92.02,
+				"64": 376.89
+			}
+		},
+		"command": "docker run --rm --device=/dev/kfd --device=/dev/dri --group-add video \\\n  --shm-size=16g -p 127.0.0.1:8000:8000 \\\n  --security-opt=no-new-privileges --ulimit memlock=-1:-1 -v \"${HF_CACHE:-hotaisle-models}:/models\" -e HF_HOME=/models \\\n  -e VLLM_NO_USAGE_STATS=1 \\\n  -e OMP_NUM_THREADS=4 \\\n  -e VLLM_ENGINE_READY_TIMEOUT_S=3600 \\\n  -e VLLM_ROCM_USE_AITER=1 \\\n  -e VLLM_ROCM_USE_AITER_MOE=1 \\\n  -e AITER_TRITON_LOG_LEVEL=ERROR \\\n  -e VLLM_USE_BREAKABLE_CUDAGRAPH=0 \\\n  -e VLLM_LORA_ENABLE_DUAL_STREAM=0 \\\n  --entrypoint python3 vllm/vllm-openai-rocm@sha256:84d624a56f77ef63dbe36063550838b510e7e7f088a00643669f1b4b56a044f1 \\\n  -I -B -S -c 'import hashlib, http.client, os, sys, tempfile\n# Penance adapter 0b5b32567a62bcf755906af3f7cfb772323ecfef\nconn = http.client.HTTPSConnection(\"hotaisle.xyz\", timeout=30)\nconn.request(\"GET\", \"/assets/will-it-fit/penance-0b5b3256-c9a77e2b.py\")\nwith conn.getresponse() as response:\n    data = response.read(65537)\n    if response.status != 200 or hashlib.sha256(data).hexdigest() != \"c9a77e2b952900f6d0fbbb7a6946efa4f29f45f5169719084051a254b1b0b452\":\n        raise ValueError(\"Penance launcher verification failed\")\nconn.close()\nwith tempfile.NamedTemporaryFile(suffix=\".py\", delete=False) as script:\n    script.write(data)\nos.environ[\"HF_HUB_DISABLE_TELEMETRY\"] = \"1\"\nos.execv(sys.executable, [sys.executable, \"-I\", \"-B\", script.name, *sys.argv[1:]])' \\\n  vllm serve Blackfrost-Research/DeepSeek-V4.1-Flash-1214-DERISKED-FP8 \\\n  --revision 492de51351f7e1c579df7a09a947a4c27e98e1e3 \\\n  --tokenizer-mode deepseek_v41 \\\n  --tensor-parallel-size 4 \\\n  --moe-backend aiter \\\n  --engram-config '{\"cpu_offload\":true}' \\\n  --tool-call-parser deepseek_v41 \\\n  --enable-auto-tool-choice \\\n  --reasoning-parser deepseek_v41 \\\n  --mm-encoder-tp-mode data \\\n  --max-model-len 8192 \\\n  --max-num-seqs 64 \\\n  --enforce-eager \\\n  --enable-lora \\\n  --max-lora-rank 32 \\\n  --max-loras 1 \\\n  --lora-split-k-reduction kernel \\\n  --no-swa-bounded-replay \\\n  --lora-modules DeepSeek-V4.1-Flash-1214-DERISKED-Penance=/tmp/penance/adapter \\\n  --port 8000 \\\n  --host 0.0.0.0"
 	}
 ]

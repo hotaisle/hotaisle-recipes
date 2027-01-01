@@ -58,12 +58,16 @@ export interface CatalogOption {
 	text: string;
 }
 
+export function isTestedStatus(status: string) {
+	return status === 'Tested' || status === 'Nightly tested';
+}
+
 export function catalogFilter(query: string, gpu: string, engine: string, testedOnly: boolean) {
 	const terms = query.split(WORD_BREAK).map(modelSearchText).filter(Boolean);
 	return (option: CatalogOption) =>
 		(!gpu || String(option.gpu) === gpu) &&
 		(!engine || option.engine === engine) &&
-		(!testedOnly || option.status === 'Tested') &&
+		(!testedOnly || isTestedStatus(option.status)) &&
 		terms.every((term) => option.text.includes(term));
 }
 

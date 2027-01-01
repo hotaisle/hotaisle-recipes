@@ -26,8 +26,10 @@ import {
 	historyDate,
 	measurementDate,
 	POWER_HEADER,
+	testedNightly,
 } from '@/lib/fit-history.ts';
 import { groupBy, trendGroups, workloadKey } from '@/lib/fit-trends.ts';
+import { patchText, pullRequestUrl } from '@/lib/recipe-patches.ts';
 import { configurationReport } from '@/lib/run-settings.ts';
 import { showComparison } from '@/scripts/fit-comparison.ts';
 import { element } from '@/scripts/fit-element.ts';
@@ -68,12 +70,6 @@ const CLOCK = new Intl.DateTimeFormat(undefined, { timeStyle: 'medium' });
 const RATE_HEADERS = [BATCH_HEADER, 'Output tokens/s'];
 const ENERGY_HEADERS = [...RATE_HEADERS, POWER_HEADER, ENERGY_HEADER];
 const STREAM_HEADERS = ['Metric', 'n', ...PERCENTILES];
-const PR_PROJECTS = new Map([
-	['vLLM', 'vllm-project/vllm'],
-	['SGLang', 'sgl-project/sglang'],
-	['AITER', 'ROCm/aiter'],
-]);
-const CONFIGURATION_PR = /\b(?<name>\w+) PR #(?<pr>\d+)|\bAITER [^()·]+ \(#(?<aiter>\d+)\)/gu;
 
 function measurementTable(doc: Document, columns: string[], name: string) {
 	const scroll = doc.createElement('div');
@@ -534,37 +530,20 @@ function historyRow(
 	return item;
 }
 
-function pullRequestLink(doc: Document, project: string, pr: number, label: string) {
+function pullRequestLink(doc: Document, label: string, href: string) {
 	const link = doc.createElement('a');
 	link.className = 'text-hot-orange-contrast whitespace-nowrap underline';
-	link.href = `https://github.com/${project}/pull/${pr}`;
+	link.dataset.event = 'source';
+	link.href = href;
 	link.target = '_blank';
 	link.rel = 'noopener';
 	link.textContent = label;
 	return link;
 }
 
-function appendConfiguration(target: HTMLElement, label: string) {
-	if (!label.includes('#')) {
-		target.append(label);
-		return;
-	}
-	let offset = 0;
-	for (const match of label.matchAll(CONFIGURATION_PR)) {
-		const { name = 'AITER', pr, aiter } = match.groups ?? {};
-		const project = PR_PROJECTS.get(name);
-		if (!project) {
-			continue;
-		}
-		target.append(
-			label.slice(offset, match.index),
-			pullRequestLink(target.ownerDocument, project, Number(pr ?? aiter), match[0])
-		);
-		offset = match.index + match[0].length;
-	}
-	if (offset < label.length) {
-		target.append(label.slice(offset));
-	}
+function appendConfiguration(target: HTMLElement, text: string, field?: string) {
+	const doc = target.ownerDocument;
+	target.append(...patchText(text, (label, href) => pullRequestLink(doc, label, href), field));
 }
 
 type HistoryChoice = Pick<ModelChoice, 'id' | 'checkpoint' | 'testedVersion'> & {
@@ -579,6 +558,11 @@ function explainRecipe(
 ) {
 	target.replaceChildren();
 	if (!current) {
+		return;
+	}
+	const nightly = testedNightly(current, events);
+	if (nightly) {
+		target.textContent = nightly.description;
 		return;
 	}
 	if (choice?.hasTestedLauncher && choice.testedVersion && current.build) {
@@ -610,7 +594,11 @@ function explainRecipe(
 		change.append(
 			name,
 			` replaced ${experiment.engine}’s ${patch.component} with the patch from `,
-			pullRequestLink(doc, patch.project, patch.pr, `${experiment.engine} PR #${patch.pr}`),
+			pullRequestLink(
+				doc,
+				`${experiment.engine} PR #${patch.pr}`,
+				pullRequestUrl(patch.project, patch.pr)
+			),
 			'. The published command uses the original.'
 		);
 	} else {
@@ -648,7 +636,7 @@ function appendSettings(target: HTMLElement, settings: [string, string][]) {
 		term.className = 'text-muted-foreground';
 		term.textContent = label;
 		const definition = doc.createElement('dd');
-		appendConfiguration(definition, value);
+		appendConfiguration(definition, value, label);
 		facts.append(term, definition);
 	}
 	target.append(facts);

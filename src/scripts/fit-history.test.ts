@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { HistoryMeasurements } from '@/components/RecipeHistory.tsx';
 import type { ModelChoice } from '@/lib/fit-directory.ts';
 import type { FitHistory, HistoryEvent, StreamingPoint } from '@/lib/fit-history.ts';
-import { testAttribution } from '@/lib/fit-history.ts';
+import { testAttribution, testedNightly } from '@/lib/fit-history.ts';
 import { setupHistoryMeasurements } from '@/scripts/fit-history.ts';
 
 const recipe: ModelChoice = {
@@ -361,6 +361,38 @@ describe('Recipe history view', () => {
 		}
 	);
 
+	test('attributes throughput to the matching stock nightly, not a patch or the release', () => {
+		const current: HistoryEvent = {
+			...history(recipe).events[0],
+			engine: 'vLLM',
+			gpu: '1 × MI300X',
+			kind: 'catalog',
+			status: 'current',
+			build: '0.36.0',
+			throughput: undefined,
+		};
+		const run: HistoryEvent = {
+			...current,
+			kind: 'experiment',
+			status: 'passed',
+			build: '0.36.0rc1.dev1268+g05aa931de.rocm101',
+			throughput: [[1, '227.18']],
+		};
+		const others: HistoryEvent[] = [
+			{ ...run, build: `${run.build} (patched)` },
+			{ ...run, build: '0.36.1rc1.dev10+g12345678' },
+			{ ...run, status: 'failed' },
+			{ ...run, revision: 'abcd' },
+			{ ...run, gpu: '8 × MI300X' },
+		];
+		expect(testedNightly(current, others)).toBeUndefined();
+		const evidence = testedNightly(current, [...others, run]);
+		expect(evidence?.run).toBe(run);
+		expect(evidence?.description).toContain('vLLM 0.36 nightly on 1 × MI300X and 8 × MI300X');
+		expect(evidence?.description).toContain('0.36.0 release image');
+		expect(testedNightly({ ...current, measuredAt: current.at }, [run])).toBeUndefined();
+	});
+
 	test('points to the reproducible older command only when that launcher is available', async () => {
 		const { panel, show, toggle, reply, site } = fixture();
 		try {
@@ -714,6 +746,34 @@ describe('Recipe history view', () => {
 			expect(link?.target).toBe('_blank');
 			expect(link?.rel).toBe('noopener');
 			expect(configurationFacts(settings)).toContainEqual(['Sequence limit', '512']);
+		} finally {
+			await site.happyDOM.close();
+		}
+	});
+
+	test('links each patch to its own project, including paired and field-only references', async () => {
+		const { panel, show, toggle, reply, site } = fixture();
+		try {
+			show(recipe);
+			await toggle();
+			const data = history(recipe);
+			data.events[0].configuration = 1;
+			data.events[0].launchSettings = {
+				'SGLang patch': 'PRs #60656 and #60887',
+				'AITER fused MoE': 'PR #9383',
+				'MI300X patches': 'vLLM required and optional patches, including PR #77374',
+				'Unrelated setting': 'PR #123',
+			};
+			await reply(0, data);
+			const links = panel.querySelectorAll<HTMLAnchorElement>(
+				'#fit-history-configurations dd a[data-event="source"]'
+			);
+			expect(Array.from(links, (link) => link.href)).toEqual([
+				'https://github.com/sgl-project/sglang/pull/60656',
+				'https://github.com/sgl-project/sglang/pull/60887',
+				'https://github.com/ROCm/aiter/pull/9383',
+				'https://github.com/vllm-project/vllm/pull/77374',
+			]);
 		} finally {
 			await site.happyDOM.close();
 		}

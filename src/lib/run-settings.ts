@@ -187,15 +187,21 @@ export function runReport(history: FitHistory) {
 		if (event.configuration === undefined || runs.size < 2) {
 			return result;
 		}
-		// Prefer the published run. For that run, compare against the latest alternative.
+		// Without a measured recipe, compare patches on the same hardware
+		// before falling back to the newest alternative.
+		const alternative = (other: HistoryEvent) =>
+			other.configuration !== undefined && other.configuration !== event.configuration;
 		const reference =
-			current && current.configuration !== event.configuration
+			current && alternative(current)
 				? current
-				: history.events.find(
+				: (history.events.find(
 						(other) =>
-							other.configuration !== undefined &&
-							other.configuration !== event.configuration
-					);
+							alternative(other) &&
+							other.gpu === event.gpu &&
+							other.bareMetal === event.bareMetal &&
+							other.revision === event.revision &&
+							other.workloadId === event.workloadId
+					) ?? history.events.find(alternative));
 		if (!reference) {
 			return result;
 		}

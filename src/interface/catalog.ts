@@ -1,6 +1,6 @@
 import { requiredAttribute, requiredElement } from '@/interface/dom.ts';
 import type { CatalogOption } from '@/lib/fit-search.ts';
-import { catalogFilter, orderModels } from '@/lib/fit-search.ts';
+import { catalogFilter, isTestedStatus, orderModels } from '@/lib/fit-search.ts';
 import { MI300X_BARE_METAL_CENTS, MI300X_VM_CENTS } from '@/lib/pricing.ts';
 
 interface Family {
@@ -206,7 +206,7 @@ function showMatch(link: HTMLAnchorElement, options: CatalogOption[]) {
 	}
 	requiredElement(link, '.engine-value').textContent = [...engines].join(', ') || 'N/A';
 	const status = requiredElement(link, '.status');
-	status.dataset.tested = String(first.status === 'Tested');
+	status.dataset.tested = String(isTestedStatus(first.status));
 	requiredElement(status, 'span').textContent = first.status;
 	const rate = first.gpu === 8 ? MI300X_BARE_METAL_CENTS : MI300X_VM_CENTS;
 	requiredElement(link, '.rate').textContent =
