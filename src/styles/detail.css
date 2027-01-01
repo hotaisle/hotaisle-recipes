@@ -143,7 +143,7 @@
 	font-weight: 550;
 	line-height: 1.4;
 }
-.configurator section:has(.fixed-choice) h3 {
+.configurator h3:has(+ .fixed-choice) {
 	color: var(--dim);
 	font-size: 0.79rem;
 	font-weight: 450;
@@ -251,7 +251,9 @@
 	min-block-size: calc(100svh - 6rem);
 }
 [data-initial-prompt] .prompt-box,
-[data-initial-settings] .workspace:has(#custom-launch) :is(#details, .rental) {
+[data-initial-settings]
+	.workspace:has(#custom-launch)
+	:is(#details, .rental, #published-hardware) {
 	visibility: hidden;
 }
 .prompt > div,

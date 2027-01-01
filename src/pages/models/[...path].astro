@@ -102,7 +102,9 @@ const runLabel = steps.length > 1 ? 'Run with an agent' : 'Inspect with an agent
     </noscript>}
     <div class="workspace">
       <Configurator name={model.name} publisher={model.publisher}>
-        <section><h3>GPUs per machine</h3>
+        <section>
+        {adjustable && <div id="custom-hardware" hidden><h3>Custom launch</h3><span class="fixed-choice"></span></div>}
+        <div id="published-hardware"><h3>GPUs per machine</h3>
         {byGpu.size === 1 ? (
           <span class="fixed-choice">{gpus ? `${gpus} × MI300X · ${gpus === 8 ? 'Bare metal' : 'VM'}` : 'Not yet determined'}</span>
         ) : (
@@ -122,6 +124,7 @@ const runLabel = steps.length > 1 ? 'Run with an agent' : 'Inspect with an agent
         )}
         {!gpus && <p>Check requirements before choosing hardware.</p>}
         {nodes > 1 && <p>Requires {nodes} separately billed machines on a private network.</p>}
+        </div>
         </section>
         {gpus && <section><h3>Inference engine</h3>
           {byEngine.size === 1 ? <span class="fixed-choice">{engine}</span> :

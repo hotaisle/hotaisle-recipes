@@ -993,6 +993,23 @@ function renderReplay(doc: Document, { replay }: Pick<ServingRecipe, 'replay'>) 
 	showPoint();
 }
 
+function renderCustomHardware(doc: Document, recipe: ServingRecipe, edited: boolean) {
+	const hardware = doc.querySelector<HTMLElement>('#custom-hardware');
+	const label = hardware?.querySelector('.fixed-choice');
+	if (!(hardware && label)) {
+		return;
+	}
+	hardware.hidden = !edited;
+	if (!edited) {
+		return;
+	}
+	const nodes = recipe.commands.length;
+	const perNode = Number(recipe.gpus) / nodes;
+	const kind = perNode === 8 ? 'Bare metal' : 'VM';
+	const count = nodes > 1 ? `${nodes} machines · ` : '';
+	label.textContent = `${count}${perNode} × MI300X · ${kind}`;
+}
+
 function renderRecipe(
 	doc: Document,
 	recipe: ServingRecipe,
@@ -1007,10 +1024,11 @@ function renderRecipe(
 	if (published) {
 		const edited = recipe !== published;
 		for (const section of doc.querySelectorAll<HTMLElement>(
-			'#published-launch, #published-commands, #published-release, #integrity, .rental, #fit-tested-launch, #fit-benchmark, #fit-validation'
+			'#published-hardware, #published-launch, #published-commands, #published-release, #integrity, .rental, #fit-tested-launch, #fit-benchmark, #fit-validation'
 		)) {
 			section.hidden = edited;
 		}
+		renderCustomHardware(doc, recipe, edited);
 		const custom = doc.querySelector<HTMLElement>('#custom-launch');
 		const price = custom?.querySelector('#custom-price');
 		if (custom && price) {
