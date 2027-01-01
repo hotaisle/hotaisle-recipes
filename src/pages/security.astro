@@ -1,5 +1,5 @@
 ---
-import { CalendarClock, FileCheck2, KeyRound, Power, ScanEye, ShieldCheck } from 'lucide-react';
+import { CalendarClock, FileCheck2, FileCode2, KeyRound, Power, ScanEye, ShieldCheck } from 'lucide-react';
 import Layout from '@/layouts/Layout.astro';
 import { configurations, testedCount } from '@/catalog.ts';
 import { consoleUrl, repository } from '@/site.ts';
@@ -31,6 +31,12 @@ const selected = configurations.find(c => c.tested);
       <p>Our <a href={`${repository}/actions/workflows/ci.yml`} data-event="source">build checks</a> look for known dependency vulnerabilities and verify the published files against their manifests. A passing test doesn’t tell you whether to trust the model publisher’s code.</p>
       <p><a href={`${repository}/security/advisories/new`} data-event="feedback">Report a security issue privately</a> on GitHub. Leave out passwords, API keys and private logs.</p>
     </section>
+    <section id="publisher-code">
+      <h2><FileCode2 aria-hidden="true"/> Code from the model publisher</h2>
+      <p>Some models need custom Python code to load the model or turn text into tokens. The <code>--trust-remote-code</code> option lets the inference engine run that code on the rented machine. It can read files and credentials available to the engine and send data over any network connection the engine can use.</p>
+      <p>Follow the link in the recipe warning to see the exact version of the model repository. The revision is a snapshot of those files, not a security review. Check which Python files the model loads, what they download and where they send data. Keep unrelated files and credentials out of the container.</p>
+      <p>If you can’t tell what the code does, choose a configuration that doesn’t need it. Don’t rely on a successful benchmark to tell you the code is safe.</p>
+    </section>
     <section>
       <h2><CalendarClock aria-hidden="true"/> Before you rent</h2>
       <p>Check the team, hourly rate and minimum charge in the <a href={consoleUrl} data-event="console">Hot Aisle Console</a>. Decide how much you’re willing to spend and when you’ll need to end the rental.</p>
@@ -45,7 +51,8 @@ const selected = configurations.find(c => c.tested);
     </section>
     <section id="end-rental">
       <h2><Power aria-hidden="true"/> End the rental</h2>
-      <p><strong>Billing continues after the job finishes</strong>, even if you close your SSH connection or shut down the machine. Save your results somewhere else first. Ending the rental can erase files on the machine.</p>
+      <p>Billing continues after the job finishes, even if you close your SSH connection or shut down the machine.</p>
+      <p><strong>Ending the rental will permanently erase all files on the machine.</strong> Copy anything you need to your computer or other storage first. Check that you can open the copies before you end the rental.</p>
       <p>Match the team, machine name and deployment ID to the record you saved when you rented it. In the Console, choose <strong>Delete VM</strong> for a virtual machine or <strong>Release server</strong> for bare metal. Check that every machine you rented for the run is gone from the active list. The minimum charge still applies.</p>
     </section>
     <section id="privacy">
@@ -100,7 +107,7 @@ const selected = configurations.find(c => c.tested);
   .security h2,.links{display:flex;align-items:center;gap:.8rem}
   .security h2{font-size:1.4rem;align-items:flex-start;line-height:1.25;text-wrap:pretty}
   .security h2 :global(svg){width:1.4rem;height:1.4rem;margin-top:.125em;color:var(--dim)}
-  .security p{color:var(--dim);max-width:72ch}
+  .security p{color:var(--dim);text-wrap:pretty}
   .security :is(p+p,.security-heading p){margin-top:1rem}
   .security p a{color:var(--warm);text-decoration:underline}
   .security :is(code,strong){color:var(--ink)}

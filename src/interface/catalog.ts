@@ -16,15 +16,94 @@ const input = form.querySelector<HTMLInputElement>('#search')!;
 const sort = form.querySelector<HTMLSelectElement>('#sort')!;
 const engine = form.querySelector<HTMLSelectElement>('#engine')!;
 const tested = form.querySelector<HTMLInputElement>('#tested')!;
-const more = document.querySelector<HTMLButtonElement>('#more')!;
+const pagination = document.getElementById('pagination')!;
+const pageLinks = document.getElementById('page-links')!;
+const range = document.getElementById('page-range')!;
+const rangeTotal = document.createElement('span');
+const picker = document.querySelector<HTMLSelectElement>('#page-select')!;
+const previous = document.querySelector<HTMLAnchorElement>('#previous-page')!;
+const next = document.querySelector<HTMLAnchorElement>('#next-page')!;
 const items = list.querySelectorAll('li');
 const rows = Array.from(items, li => ({
   li, options: JSON.parse(li.dataset.options!) as Option[], link: li.querySelector('a')!,
 }));
 const names = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 const pageSize = 24;
-let visible = pageSize;
 let families: Family[] | undefined;
+let activeSearch = location.search;
+let currentPage = 0;
+let total = 0;
+const starts: HTMLAnchorElement[] = [];
+const pageHash = /^#page-(\d+)$/u;
+const nativeMarkers = CSS.supports('scroll-target-group: auto');
+
+function markPage(page: number) {
+  if (page === currentPage) return;
+  pageLinks.children[currentPage - 1]?.removeAttribute('aria-current');
+  currentPage = page;
+  pageLinks.children[page - 1].setAttribute('aria-current', 'page');
+  picker.value = String(page);
+  range.replaceChildren(`${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, total)}`, rangeTotal);
+  for (const [link, index] of [[previous, page - 2], [next, page]] as const) {
+    if (starts[index]) {
+      link.href = `#${starts[index].id}`;
+      link.removeAttribute('aria-disabled');
+    } else {
+      link.removeAttribute('href');
+      link.setAttribute('aria-disabled', 'true');
+    }
+  }
+}
+
+function syncPage() {
+  if (pagination.hidden) return;
+  const active = nativeMarkers && pageLinks.querySelector('a:target-current');
+  const edge = pagination.offsetHeight + 1;
+  const page = active ? Number(active.textContent) : Math.max(1, starts.findLastIndex(row => row.getBoundingClientRect().top <= edge) + 1);
+  const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1;
+  markPage(atEnd ? starts.length : page);
+  if (currentPage === 1 && !pageHash.test(location.hash)) return;
+  const hash = `#page-${currentPage}`;
+  if (location.hash !== hash) history.replaceState(history.state, '', hash);
+}
+
+// The compact picker and browsers without CSS scroll markers use the same row boundaries.
+const observer = new IntersectionObserver(syncPage, { rootMargin: '-72px 0px 0px' });
+document.addEventListener('scrollend', syncPage);
+picker.addEventListener('change', () => { location.hash = `page-${picker.value}`; });
+
+function paginate(shown: HTMLLIElement[]) {
+  observer.disconnect();
+  for (const row of starts) row.removeAttribute('id');
+  starts.length = 0;
+  pageLinks.children[currentPage - 1]?.removeAttribute('aria-current');
+  currentPage = 0;
+  total = shown.length;
+  pagination.hidden = total <= pageSize;
+  if (pagination.hidden) return;
+  rangeTotal.textContent = ` of ${total}`;
+  const pages = Math.ceil(total / pageSize);
+  const rebuild = pages !== pageLinks.childElementCount;
+  if (rebuild) {
+    pageLinks.replaceChildren();
+    picker.replaceChildren();
+  }
+  for (let page = 1; page <= pages; page++) {
+    const row = shown[(page - 1) * pageSize].querySelector('a')!;
+    row.id = `page-${page}`;
+    starts.push(row);
+    observer.observe(row);
+    if (!rebuild) continue;
+    const link = document.createElement('a');
+    link.href = `#${row.id}`;
+    link.dataset.event = 'pagination';
+    link.setAttribute('aria-label', `Page ${page}`);
+    link.textContent = String(page);
+    pageLinks.append(link);
+    picker.add(new Option(`Page ${page} of ${pages}`, String(page)));
+  }
+  markPage(1);
+}
 
 function createFamilies() {
   const template = document.querySelector<HTMLTemplateElement>('#family-template')!;
@@ -98,12 +177,10 @@ function update() {
     return (a.found[0].gpu ?? Infinity) - (b.found[0].gpu ?? Infinity);
   });
   const shown = [];
-  for (const [index, { row, found }] of matches.entries()) {
-    row.li.hidden = !grouped && index >= visible;
-    if (!row.li.hidden) {
-      if (row.options.length > 1) showMatch(row.link, found);
-      if (!grouped) shown.push(row.li);
-    }
+  for (const { row, found } of matches) {
+    row.li.hidden = false;
+    if (row.options.length > 1) showMatch(row.link, found);
+    if (!grouped) shown.push(row.li);
   }
   if (grouped) {
     showFamilies(matches.length);
@@ -115,7 +192,7 @@ function update() {
   familyList.hidden = !grouped;
   document.getElementById('count')!.textContent = String(matches.length);
   document.getElementById('empty')!.hidden = matches.length !== 0;
-  more.hidden = grouped || matches.length <= visible;
+  paginate(shown);
 }
 
 function restore() {
@@ -128,12 +205,19 @@ function restore() {
   (sizes.find(el => el.value === params.get('gpus')) ?? sizes[0]).checked = true;
   tested.checked = params.get('tested') === '1';
   input.value = (params.get('q') ?? '').slice(0, 100);
-  visible = pageSize;
+  activeSearch = location.search;
   update();
+  const page = pageHash.exec(location.hash);
+  if (!page) return;
+  if (pagination.hidden) {
+    history.replaceState(history.state, '', '#models');
+    return;
+  }
+  markPage(Math.max(1, Math.min(starts.length, Number(page[1]))));
+  starts[currentPage - 1].scrollIntoView();
 }
 
 function changed() {
-  visible = pageSize;
   const url = new URL(location.href);
   const values = new FormData(form);
   // Avoid putting private repository names or pasted URLs in shared links.
@@ -144,19 +228,20 @@ function changed() {
     if (value) url.searchParams.set(key, String(value));
     else url.searchParams.delete(key);
   }
-  if (sort.value === 'family' && !url.hash) url.hash = 'models';
+  if (pageHash.test(url.hash) || (sort.value === 'family' && !url.hash)) url.hash = 'models';
   history.replaceState(null, '', url);
+  activeSearch = url.search;
   update();
 }
 form.addEventListener('submit', event => event.preventDefault());
 form.addEventListener('input', changed);
-form.addEventListener('reset', () => queueMicrotask(changed));
-window.addEventListener('popstate', restore);
-more.addEventListener('click', () => {
-  const count = visible;
-  visible += pageSize;
-  update();
-  list.querySelectorAll<HTMLAnchorElement>('li:not([hidden]) a')[count]?.focus({ preventScroll: true });
+// A native reset applies the default values after the event and its microtasks.
+form.addEventListener('reset', () => requestAnimationFrame(() => {
+  changed();
+  input.focus({ preventScroll: true });
+}));
+window.addEventListener('popstate', () => {
+  if (location.search !== activeSearch) restore();
 });
 document.addEventListener('keydown', event => {
   if (event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey && !form.contains(event.target as Node)) {

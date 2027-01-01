@@ -6,7 +6,7 @@ import { FIT_MODELS } from '@/lib/fit-models.ts';
 import { RECIPES, recipePath } from '@/lib/inference-recipes.ts';
 import { ENGINES } from '@/lib/model-fit.ts';
 import type { Metric } from './protocol.ts';
-import { changesRecipe, pageType, publicId, trainingRoute } from './protocol.ts';
+import { changesRecipe, measuredGpu, pageType, publicId, trainingRoute } from './protocol.ts';
 
 interface Route { model: string; selection: string }
 const routes: Record<string, Route> = routesJson;
@@ -16,7 +16,11 @@ export function knownPage(path: string) {
   return Boolean(pageType(path) && (!path.startsWith('/models/') || Object.hasOwn(routes, path)));
 }
 
-export function knownSelection({ model, selection }: Metric) {
+export function knownSelection({ page, type, estimate, model, selection }: Metric) {
+  if (type === 'fit' || estimate) {
+    const route = routes[page];
+    if (route && ((model && model !== route.model) || (selection && selection !== route.selection))) return false;
+  }
   if (model !== undefined && !(publicId.test(model) && Object.hasOwn(routes, `/models/${model}`))) return false;
   if (selection === undefined) return true;
   return publicId.test(selection) && Object.hasOwn(selections, selection) &&
@@ -25,7 +29,7 @@ export function knownSelection({ model, selection }: Metric) {
 
 export function dimensions(event: Metric) {
   const destination = event.target && changesRecipe(pageType(event.target)) ? event.target : event.page;
-  if (destination === '/training') return { model: '', engine: '', selection: '', gpu: 0 };
+  if (destination === '/training' || event.target === '/import') return { model: '', engine: '', selection: '', gpu: 0 };
   const training = trainingRoute(destination);
   if (training) return training;
   if (pageType(destination) === 'demo') {
@@ -40,7 +44,7 @@ export function dimensions(event: Metric) {
   const parts = path ? path.split('/') : [];
   return {
     model, selection, engine: event.engine ?? (parts[3] === 'inspect' ? '' : parts[4]),
-    gpu: Number(event.gpu ?? (parts[3] === 'inspect' ? 0 : parts[3] ?? 0)),
+    gpu: Number(measuredGpu(event, parts[3] === 'inspect' ? undefined : parts[3]) ?? 0),
   };
 }
 

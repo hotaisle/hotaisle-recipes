@@ -2,7 +2,7 @@ import { CLOUD_INIT_PATH } from '@/lib/fit-cloud-init.ts';
 import { origin } from '@/site.ts';
 import { formRequestError, isRecord, readBoundedJson } from '@/worker/form-request.ts';
 import { dimensions, knownPage, knownSelection, recipeFor, templateFor } from './catalog.ts';
-import { actionFor, controls, copyOptions, demoAction, destinations, endpoint, filterOptions, gpus, pageMarks, pageType, visitId, workbenchSteps } from './protocol.ts';
+import { actionFor, controls, copyOptions, demoAction, destinations, endpoint, filterOptions, fitSteps, gpus, hasFitTools, pageMarks, pageType, visitId } from './protocol.ts';
 import type { Metric } from './protocol.ts';
 
 export interface MetricsEnv {
@@ -47,9 +47,10 @@ function validMetric(value: unknown): value is Metric {
   if (modified && !(type === 'click' || type === 'expand' || type === 'collapse')) return false;
   if (modified && modified !== 'modifier' && modified !== 'middle') return false;
   if (gpu && !(target === 'console' && gpus.some(count => count === gpu))) return false;
-  if (estimate && !(gpu && estimate === '1' && page === '/workbench')) return false;
+  if ((type === 'fit' || estimate) && !hasFitTools(page)) return false;
+  if (estimate && !(gpu && id === 'console' && estimate === '1')) return false;
   if (type === 'fit') {
-    if (page !== '/workbench' || !workbenchSteps.includes(id)) return false;
+    if (!fitSteps.includes(id)) return false;
     const result = id.startsWith('fit_') || id === 'no_fit';
     if (result ? engine !== 'vllm' && engine !== 'sglang' : engine || chosen) return false;
     if (chosen && chosen !== '1') return false;
@@ -71,7 +72,9 @@ function validMetric(value: unknown): value is Metric {
 
 function recipeAction(event: Metric) {
   if (event.type === 'view' && ['configuration', 'model', 'inspect', 'demo'].includes(event.id)) return 'loaded';
-  if (event.type === 'fit' && ['loaded', 'failed', 'search'].includes(event.id)) return event.id;
+  // Model page views already count the embedded recipe's initial load.
+  if (event.type === 'fit' && (event.id === 'failed' || event.id === 'search' ||
+      (event.id === 'loaded' && event.page === '/import'))) return event.id;
   switch (actionFor(event)) {
     case 'recipe': return event.target ? 'search' : undefined;
     case 'rent_recipe': return 'rent_click';

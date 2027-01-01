@@ -1,5 +1,5 @@
 import type { ServingRecipe } from '@/lib/serving-recipes.ts';
-import { BUDGET, CLI, DELETE_APPROVAL, SAFETY, SSH } from './safety.ts';
+import { BUDGET, CLI, DELETE_APPROVAL, PUBLISHER_CODE, SAFETY, SSH } from './safety.ts';
 
 export interface LifecycleInput {
 	checkpoint: string;
@@ -100,7 +100,7 @@ export function lifecycle(input: LifecycleInput): Step[] {
 	const review = [
 		'Review recipe.commands, recipe.checkCommand, notes, license, model access, storage, privileges and network use with me before proceeding. Check the exact weights, revisions, adapters, image digests and any launcher SHA-256 separately. The manifest hash does not verify downloads. Stop on missing pins, unsafe commands or unresolved prerequisites. Never pipe downloads to a shell.',
 		'For gated weights, confirm access first. Let me handle any read-only token privately over verified SSH, never in chat, URLs, commands or cloud-init.',
-		recipe.trustRemoteCode && 'This runs publisher code. Require my review and explicit trust of the pinned code revision before spending or starting.',
+		recipe.trustRemoteCode && `${PUBLISHER_CODE} Show me the Python files at the exact model revision in the verified manifest. Explain what they read, download or send. Do not spend money or start the model unless I review and explicitly approve that code.`,
 		recipe.launcher && 'Review the experimental launcher itself and preserve its checksum check.',
 		recipe.engine === 'llama.cpp' && 'Confirm curl 7.82+ and disk space for all pinned GGUF files and the image.',
 		river && 'Require at least 5.4 TB free on local NVMe. Use the same absolute RIVER_DIR for both commands.',
@@ -184,7 +184,7 @@ ${connection}
 		{
 			id: 'release', title: 'Release',
 			prompt: ['Help me end billing now. This recipe identifies the workload, not the rental. Do not fetch or execute it. Ask me for the allocation record.', identity, SAFETY, CLI, release].join('\n\n'),
-			manual: `# Local. Match team, name and deployment ID to the saved allocation first.\n${get}\n# Destructive. Save needed data. Uncomment only with explicit deletion approval.\n# ${remove}\n# Confirm the rental is gone. If not, billing may continue.\n${list}`,
+			manual: `# Local. Match team, name and deployment ID to the saved allocation first.\n${get}\n# Ending the rental will permanently erase all files on the machine.\n# Copy your results elsewhere first. Uncomment only with explicit deletion approval.\n# ${remove}\n# Confirm the rental is gone. If not, billing may continue.\n${list}`,
 		},
 	];
 }

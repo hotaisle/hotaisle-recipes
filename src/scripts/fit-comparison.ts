@@ -187,7 +187,6 @@ function draw(
 	}
 	list.setAttribute('aria-label', `Runs at ${batch}, newest first`);
 	article.toggleAttribute('data-single', points.length === 1);
-	article.toggleAttribute('data-reference', !!reference);
 	article.toggleAttribute(
 		'data-energy',
 		points.some(({ watts, joules }) => watts || joules)
@@ -213,9 +212,6 @@ function draw(
 		row.output({ text, delta: baseline ? 'Reference' : delta });
 		row.watts(watts);
 		row.joules(joules);
-		if (baseline) {
-			article.style.setProperty('--reference', position);
-		}
 	}
 }
 

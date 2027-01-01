@@ -1,4 +1,3 @@
-import type { ModelPage } from '@/lib/fit-catalog.ts';
 import { batchSummary } from '@/lib/fit-chart-data.ts';
 import {
 	cloudInitStart,
@@ -21,6 +20,7 @@ import {
 import { LAUNCH_BLOCKED, launchBlocked, recipeBlocked } from '@/lib/fit-launch.ts';
 import type { FitModel, LookupModel, WeightSummary } from '@/lib/fit-models.ts';
 import {
+	MODEL_LOOKUP_PATH,
 	MODEL_REFRESH_MESSAGE,
 	MODEL_REVISION,
 	presetModel,
@@ -71,30 +71,19 @@ import {
 	WORLDFLOW_POSTER,
 	WORLDFLOW_START,
 } from '@/lib/serving-recipes.ts';
-import { checkpointLabel, GGUF_UNAVAILABLE, ggufVariant } from '@/lib/step-gguf.ts';
-import {
-	INSPECT_ONLY,
-	recipePrompt,
-	reviewContent,
-	type WorkbenchChoice,
-} from '@/lib/workbench-prompt.ts';
+import { checkpointLabel, ggufVariant } from '@/lib/step-gguf.ts';
+import { commandDigest } from '@/lib/workbench-prompt.ts';
 import type { FitSelection } from '@/metrics/workbench.ts';
 import { initializeFitAnalytics, RENTAL_OPTIONS } from '@/metrics/workbench.ts';
 import { renderParameters, setupHint } from '@/scripts/command-parameters.ts';
 import { renderInstruction } from '@/scripts/copy-command.ts';
-import { setupConfigurations } from '@/scripts/fit-configurations.ts';
 import { element } from '@/scripts/fit-element.ts';
-import { setupRecipeHistory } from '@/scripts/fit-history.ts';
 import { rememberDisclosure, replaceLink, setOption, sharedOption } from '@/scripts/fit-url.ts';
-import { showValidation } from '@/scripts/fit-validation.ts';
-import { setupModelSearch, testedDate } from '@/scripts/model-picker.ts';
 import { clearSglangParams, setupSglangPlayground } from '@/scripts/sglang-playground.ts';
 
 const RATE_LIMIT = 'Too many attempts. Wait a minute and try again.';
-const LOOKUP_FAILURE = 'Hugging Face is unavailable. Try again or select a preset.';
+const LOOKUP_FAILURE = 'Hugging Face is unavailable. Try again later.';
 const RECIPE_FAILURE = 'We couldn’t load this recipe. Try again later.';
-const LOOKUP_ERRORS = new Set([RATE_LIMIT, LOOKUP_FAILURE, RECIPE_FAILURE, MODEL_REFRESH_MESSAGE]);
-const BLOCKED_LAUNCHES = new Set([LAUNCH_BLOCKED, GGUF_UNAVAILABLE]);
 const WEIGHT_LIMITATIONS: Record<string, string> = {
 	'OpenUncensored/GLM-5.4-Uncensored':
 		'In our MI300X test, the Transformers version bundled with vLLM didn’t recognize the glm_loop architecture.',
@@ -130,11 +119,6 @@ const DIMENSIONS = [
 const positiveInteger = (value: unknown) =>
 	typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 
-function catalogRecipe(choice?: ModelChoice) {
-	return choice && choice.id !== CUSTOM_MODEL.id && URL.canParse(choice.value)
-		? choice.id
-		: undefined;
-}
 
 function lookupHelp(input: string) {
 	if (input.replace(DIRECTORY_SUFFIX, '') === SGLANG_BROWSE) {
@@ -238,15 +222,33 @@ function renderCommand(
 	} else {
 		code.textContent = command;
 	}
+	if (button.dataset.copyCommandText !== command) {
+		const digest = element(doc, `${id}-hash`);
+		digest.textContent = '';
+		const details = digest.closest('details')!;
+		const update = async () => {
+			if (!details.open || !command || digest.textContent) return;
+			if (!globalThis.crypto?.subtle) {
+				digest.textContent = 'Open this page over HTTPS to calculate the hash.';
+				return;
+			}
+			const hash = await commandDigest(command);
+			if (button.dataset.copyCommandText === command) digest.textContent = hash;
+		};
+		details.ontoggle = update;
+		void update();
+	}
 	button.dataset.copyCommandText = command;
 	delete button.dataset.copyStatus;
 	button.textContent = 'Copy';
 }
 
 function renderTools(doc: Document, tools?: ToolCalling) {
-	const badge = element(doc, 'tools');
-	badge.hidden = !tools;
-	badge.textContent = tools ? TOOL_LABELS[tools] : '';
+	const badge = doc.getElementById('fit-tools');
+	if (badge) {
+		badge.hidden = !tools;
+		badge.textContent = tools ? TOOL_LABELS[tools] : '';
+	}
 	const help = element(doc, 'cloud-tools');
 	if (tools === 'omp') {
 		help.textContent = 'Selecting omp enables tool calling in cloud-init.';
@@ -418,11 +420,10 @@ function renderResult(doc: Document, model: FitModel, settings: FitSettings) {
 
 function post(
 	site: Window,
-	form: HTMLFormElement,
 	data: Record<string, unknown>,
 	signal: AbortSignal
 ) {
-	return site.fetch(form.action, {
+	return site.fetch(new URL(MODEL_LOOKUP_PATH, site.location.origin).href, {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json' },
 		mode: 'same-origin',
@@ -446,38 +447,9 @@ function validatedRecipe(recipe?: ServingRecipe) {
 		: MODEL_REFRESH_MESSAGE;
 }
 
-// Only a build-time selection can opt into a reviewed launch. A pasted URL or
-// a response from the live recipe service must still pass the stock launch guard.
-async function lookupExperiment(site: Window, choice: ModelChoice, signal: AbortSignal) {
-	const base = `/recipe-launch/${choice.id}`;
-	try {
-		const response = await site.fetch(`${base}.json`, { signal, redirect: 'error' });
-		if (response.ok) {
-			const recipe: ServingRecipe = await response.json();
-			if (
-				recipe.checkpoint === choice.checkpoint &&
-				recipe.source === choice.value &&
-				recipe.launcher === `${base}.sh` &&
-				recipe.manualOnly &&
-				Array.isArray(recipe.commands) &&
-				recipe.commands.length === 1 &&
-				recipe.testedAt === choice.testedAt &&
-				recipe.checkCommand
-			) {
-				return recipe;
-			}
-		}
-	} catch {
-		return RECIPE_FAILURE;
-	}
-	return MODEL_REFRESH_MESSAGE;
-}
-
 async function lookupModel(
 	site: Window,
-	form: HTMLFormElement,
 	id: string,
-	example: boolean,
 	signal: AbortSignal,
 	page?: URL
 ): Promise<Selection | string> {
@@ -488,7 +460,7 @@ async function lookupModel(
 	const failure = page ? RECIPE_FAILURE : LOOKUP_FAILURE;
 	try {
 		const lookup = page
-			? { recipe: page.href, example, supportsWindow: true }
+			? { recipe: page.href, example: false, supportsWindow: true }
 			: {
 					model: id,
 					supportsCheckpoints: true,
@@ -497,7 +469,7 @@ async function lookupModel(
 					supportsWindow: true,
 					supportsWeightsOnly: true,
 				};
-		const response = await post(site, form, lookup, signal);
+		const response = await post(site, lookup, signal);
 		if (response.status === 429) {
 			return RATE_LIMIT;
 		}
@@ -532,14 +504,15 @@ function legacyModel(hash: string) {
 function saveModel(site: Window, choice?: ModelChoice) {
 	const url = new URL(site.location.href);
 	const params = url.searchParams;
+	// A legacy import may carry a workload before the user enters a model ID.
+	const pending = choice === CUSTOM_MODEL && !params.has('model') && !params.has('recipe');
 	setOption(params, 'model', choice?.id ?? false);
 	setOption(params, 'recipe', choice?.id === CUSTOM_MODEL.id && choice.value);
 	clearSglangParams(params);
+	if (!pending) {
+		for (const key of ['engine', 'precision', 'context', 'sequences']) params.delete(key);
+	}
 	for (const key of [
-		'engine',
-		'precision',
-		'context',
-		'sequences',
 		'node',
 		'omp',
 		'open',
@@ -579,7 +552,7 @@ function pastedChoice(choices: ModelChoice[], id: string, recipe?: RecipeLink) {
 	const canonical = recipe?.page.href ?? presetModel(id)?.id;
 	if (!canonical) {
 		const key = id.toLowerCase();
-		return choices.find(({ lookup, value }) => lookup && value.toLowerCase() === key);
+		return choices.find(({ checkpoint }) => checkpoint.toLowerCase() === key);
 	}
 	return (
 		choices.find(({ value, experimental }) => !experimental && value === canonical) ??
@@ -587,336 +560,149 @@ function pastedChoice(choices: ModelChoice[], id: string, recipe?: RecipeLink) {
 	);
 }
 
-function restoreModel(site: Window, choices: ModelChoice[], initial?: string) {
-	const url = new URL(site.location.href);
-	const id = sharedOption(url.searchParams, 'model');
-	const legacy = legacyModel(url.hash);
-	const matches = (choice: ModelChoice) =>
-		id === undefined ? choice.value === legacy : choice.id === id;
-	let shared = matches(CUSTOM_MODEL) ? CUSTOM_MODEL : choices.find(matches);
-	// Published weights links predate the vLLM guide and have no engine prefix.
-	if (!shared && id?.startsWith('openuncensored-')) {
-		shared = choices.find((choice) => choice.id === `vllm-${id}`);
+type ImportTarget = ModelChoice & { path?: string };
+
+function rememberSections(root: HTMLElement, signal: AbortSignal) {
+	for (const section of root.querySelectorAll<HTMLDetailsElement>('details[id^="fit-"]')) {
+		const key = section.id.slice(4);
+		if (key !== 'cloud-init' && (section.hidden || section.firstElementChild?.hasAttribute('hidden'))) continue;
+		rememberDisclosure(section, key, signal, section.open);
 	}
-	if (!shared) {
-		shared = choices.find((choice) => choice.value === initial) ?? CUSTOM_MODEL;
-	}
-	if (legacy !== null) {
-		url.hash = '';
-	}
-	if (legacy !== null || shared.id !== id) {
-		url.searchParams.set('model', shared.id);
-		replaceLink(site, url);
-	}
-	if (id === CUSTOM_MODEL.id) {
-		const value = sharedOption(url.searchParams, 'recipe');
-		const recipe = parseRecipeURL(value);
-		if (recipe && recipe.page.href === value) {
-			return cookbookChoice(choices, recipe) ?? CUSTOM_MODEL;
-		}
-	}
-	return shared;
 }
 
-function setupModelPicker(
+function setupSelection(
 	calculator: HTMLElement,
 	site: Window,
 	analytics: ReturnType<typeof initializeFitAnalytics>,
-	onSelect: (value?: Selection, selection?: FitSelection, blockedId?: string) => void
+	onSelect: (value?: Selection, selection?: FitSelection) => void
 ) {
 	const doc = calculator.ownerDocument;
-	const sections = calculator.querySelectorAll<HTMLDetailsElement>(
-		'details[id^="fit-"]:not(#fit-history details)'
-	);
-	let disclosures: AbortController | undefined;
-	const search = element<HTMLInputElement>(doc, 'model');
-	const choices: ModelChoice[] = JSON.parse(search.dataset.choices ?? '[]');
-	const recipes: ModelPage['recipes'] = search.dataset.recipes
-		? JSON.parse(search.dataset.recipes)
-		: [];
-	let current = restoreModel(site, choices, search.dataset.initial);
-	const display = setupModelSearch(
-		search,
-		choices,
-		(choice) => choose(choice),
-		(choice) => analytics.search(catalogRecipe(choice))
-	);
-	const showConfigurations = setupConfigurations(doc, choices, (choice) => choose(choice));
-	const showHistory = setupRecipeHistory(doc, site);
-	const select = (value?: Selection, selection?: FitSelection, blockedId?: string) => {
-		disclosures?.abort();
-		showConfigurations(current, value);
-		const recipe = value && 'commands' in value ? value : undefined;
-		const updates =
-			recipe?.benchmark && recipe.testedAt === current.testedAt
-				? current.benchmarks
-				: undefined;
-		renderRecipeStatus(doc, recipe, updates);
-		const panel = element(doc, 'validation');
-		panel.replaceChildren();
-		const validation =
-			recipe?.testedAt && recipe.testedAt === current.testedAt
-				? current.validation
-				: undefined;
-		panel.hidden = !validation;
-		if (validation) {
-			renderMeasurementDate(doc, validation.at);
-			showValidation(panel, validation);
-		}
-		onSelect(value, selection, blockedId);
-		// Apply the shared state after the model's automatic expansions, not during them.
-		disclosures = new AbortController();
-		const prompt = renderRecipePrompt(doc, current, recipe, disclosures.signal);
-		for (const section of sections) {
-			const key = section.id.slice(4);
-			// Sizing can switch a bare-metal estimate to a VM without reselecting the model.
-			if (
-				key !== 'cloud-init' &&
-				(section.hidden || section.firstElementChild?.hasAttribute('hidden'))
-			) {
-				continue;
-			}
-			const automatic =
-				key === 'sizing' ||
-				key === 'playground' ||
-				key === 'cloud-init' ||
-				key === 'import';
-			rememberDisclosure(section, key, disclosures.signal, automatic && section.open);
-		}
-		return prompt;
-	};
-	const custom = element<HTMLDetailsElement>(doc, 'import');
-	const form = element<HTMLFormElement>(doc, 'lookup');
-	const repo = element<HTMLInputElement>(doc, 'repo');
-	const configure = setupSglangPlayground(doc, site, repo, select);
+	const form = doc.querySelector<HTMLFormElement>('#fit-lookup');
+	const repo = doc.querySelector<HTMLInputElement>('#fit-repo');
+	const button = form?.querySelector<HTMLButtonElement>('button[type="submit"]');
+	const choices: ImportTarget[] = JSON.parse(form?.dataset.choices ?? '[]');
+	const catalog: ModelChoice | undefined = calculator.dataset.choice && JSON.parse(calculator.dataset.choice);
 	const status = element(doc, 'lookup-status');
-	const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
 	const controls = element(doc, 'options');
 	const output = element(doc, 'output');
-	let pending: AbortController | undefined;
-	const setPending = (request?: AbortController) => {
-		pending = request;
-		const busy = !!request;
-		// Keep the original card height across superseding requests, even after
-		// removing the previous benchmark and build. Only a committed result releases it.
-		if (busy && !output.style.minHeight && calculator.dataset.ready) {
-			output.style.minHeight = `${output.getBoundingClientRect().height}px`;
-			renderRecipeStatus(doc);
-		}
-		if (busy) {
-			disclosures?.abort();
-			void renderRecipePrompt(doc);
-			renderRental(doc, null);
-		}
+	let request: AbortController | undefined;
+	let disclosures = new AbortController();
+	const select = (value?: Selection, source?: FitSelection) => {
+		disclosures.abort();
+		const recipe = value && 'commands' in value ? value : undefined;
+		renderRecipeStatus(doc, recipe);
+		controls.hidden = !value || ('weightBytes' in value) || (!!recipe && element(doc, 'sglang-options').hidden && !recipe.memory?.layout);
+		onSelect(value, source);
+		disclosures = new AbortController();
+		if (value) rememberSections(calculator, disclosures.signal);
+	};
+	const configure = setupSglangPlayground(doc, site, repo, select);
+	const setPending = (busy: boolean) => {
 		controls.toggleAttribute('inert', busy);
 		output.toggleAttribute('inert', busy);
 		output.setAttribute('aria-busy', String(busy));
-		if (button) {
-			button.disabled = busy;
-		}
+		if (button) button.disabled = busy;
 	};
-	const displayChoice = (choice?: ModelChoice) => {
-		disclosures?.abort();
-		current = choice ?? CUSTOM_MODEL;
-		display(choice);
-		if (!custom.contains(doc.activeElement)) {
-			custom.open = current.id === CUSTOM_MODEL.id;
-		}
-		if (current.value || !choice) {
-			repo.value = current.value;
-		}
-		showConfigurations(current);
-		if (current.checkpoint) {
-			showHistory(current);
-		} else {
-			showHistory();
-		}
-		return URL.canParse(current.value);
-	};
-	const resetLookup = () => {
-		analytics.recipe();
-		if (pending) {
-			pending.abort();
-			setPending();
-		}
+	const clear = () => {
+		request?.abort();
+		request = undefined;
+		setPending(false);
 		status.textContent = '';
-		repo.setAttribute('aria-invalid', 'false');
-		repo.removeAttribute('aria-describedby');
+		repo?.setAttribute('aria-invalid', 'false');
+		repo?.removeAttribute('aria-describedby');
+		configure(undefined, false);
+		select();
 	};
-	// A pasted cookbook URL can share its source with a different, reviewed launcher.
-	const localRecipe = () =>
-		current.id === CUSTOM_MODEL.id
-			? undefined
-			: recipes.find(({ selection }) => selection === current.value);
-	const choose = (choice?: ModelChoice, userSelected = true) => {
-		resetLookup();
-		const isRecipe = displayChoice(choice);
-		if (userSelected) {
-			saveModel(site, choice);
-		}
-		if (current.blocked) {
-			configure(undefined, false);
-			select(undefined, undefined, current.checkpoint);
-			status.textContent = current.blockedReason ?? LAUNCH_BLOCKED;
-			return;
-		}
-		const local = localRecipe();
-		if ((isRecipe || current.lookup) && !local) {
-			// Restoring a shared URL needs the recipe, but isn't a user selection.
-			void runLookup(userSelected);
-			return;
-		}
-		const source = local ? 'recipe' : 'preset';
-		const model = configure(local?.recipe, !!current.value) ?? presetModel(current.value);
-		select(model, userSelected && choice ? source : undefined);
-		if (local) {
-			analytics.recipe(catalogRecipe(choice));
-		}
-	};
-	repo.addEventListener('input', () => {
-		const params = new URLSearchParams(site.location.search);
-		if (current.value || !params.has('model') || params.has('recipe')) {
-			choose(CUSTOM_MODEL);
-		} else {
-			resetLookup();
-			configure(undefined, false);
-			select();
-		}
-	});
 	const invalid = (message: string) => {
-		custom.open = true;
-		repo.setAttribute('aria-invalid', 'true');
-		repo.setAttribute('aria-describedby', status.id);
 		status.textContent = message;
+		repo?.setAttribute('aria-invalid', 'true');
+		repo?.setAttribute('aria-describedby', status.id);
 	};
-	const showError = (message: string, recipe?: RecipeLink) => {
-		const blocked = BLOCKED_LAUNCHES.has(message);
-		if (blocked || LOOKUP_ERRORS.has(message)) {
-			status.textContent = message;
-		} else {
-			invalid(message);
+	const load = async (input: string, submitted: boolean) => {
+		const recipe = parseRecipeURL(input);
+		const id = recipe?.id ?? ggufVariant(input)?.checkpoint ?? repositoryId(input);
+		if (!id) {
+			analytics.lookup('unknown', 'invalid');
+			invalid(lookupHelp(input));
+			repo?.focus();
+			return;
 		}
-		if (recipe?.engine === 'vLLM' && !blocked && !current.blocked) {
-			const link = doc.createElement('a');
-			link.href = recipe.page.href;
-			link.className = 'underline';
-			link.textContent = 'Open the original vLLM recipe';
-			status.append(' ', link);
-		}
-	};
-	const startLookup = (userSelected: boolean, recipe?: RecipeLink) => {
-		if (!userSelected) {
+		const match: ImportTarget | undefined = submitted ? pastedChoice(choices, id, recipe) : undefined;
+		if (match?.path) {
+			analytics.search(match.id);
+			site.location.assign(match.path);
 			return;
 		}
 		const source = recipe ? 'recipe' : 'hugging_face';
-		analytics.lookup(source, 'started');
-		return source;
+		if (submitted) analytics.lookup(source, 'started');
+		const controller = new AbortController();
+		request = controller;
+		element(doc, 'loading-name').textContent = checkpointLabel(catalog?.checkpoint ?? id);
+		setPending(true);
+		const result = await lookupModel(site, id, controller.signal, recipe?.page);
+		if (controller.signal.aborted) return;
+		setPending(false);
+		if (typeof result === 'string') {
+			if (submitted) analytics.lookup(source, result === RATE_LIMIT ? 'rate_limited' : 'error');
+			if (catalog) analytics.recipe(catalog.id, true);
+			invalid(result);
+			if (recipe?.engine === 'vLLM' && result !== LAUNCH_BLOCKED) {
+				const link = doc.createElement('a');
+				link.href = recipe.page.href;
+				link.className = 'underline';
+				link.textContent = 'Open the original vLLM recipe';
+				status.append(' ', link);
+			}
+			return;
+		}
+		// Only canonical, allowlisted Cookbook variants can be restored from the URL.
+		if (match?.id === CUSTOM_MODEL.id) saveModel(site, match);
+		if (submitted) analytics.lookup(source, 'success');
+		// Restored URLs have already passed the catalog or Cookbook allowlist.
+		select('commands' in result ? configure(result, !submitted || !!match) : result, submitted ? source : undefined);
+		if (catalog?.live) analytics.recipe(catalog.id);
 	};
+	if (catalog) {
+		const preset = !catalog.live && !catalog.lookup && presetModel(catalog.value);
+		if (preset) select(preset);
+		else void load(catalog.value, false);
+		return;
+	}
+	if (!form || !repo) return;
 	repo.addEventListener('invalid', () => {
 		analytics.lookup('unknown', 'invalid');
 		invalid(INVALID_ID);
 	});
-	const rejectLookup = (
-		message: string,
-		checkpoint: string,
-		source: ReturnType<typeof startLookup>,
-		recipe?: RecipeLink
-	) => {
-		configure(undefined, false);
-		const failedId =
-			current.checkpoint || (BLOCKED_LAUNCHES.has(message) ? checkpoint : undefined);
-		select(undefined, undefined, failedId);
-		analytics.recipe(catalogRecipe(current), true);
-		if (source) {
-			analytics.lookup(source, message === RATE_LIMIT ? 'rate_limited' : 'error');
-		}
-		showError(message, recipe);
-	};
-	const acceptLookup = (result: Selection, source: ReturnType<typeof startLookup>) => {
-		if (source) {
-			analytics.lookup(source, 'success');
-		}
-		const prompt = select('commands' in result ? configure(result, !!current.value) : result, source);
-		if ('commands' in result) {
-			analytics.recipe(catalogRecipe(current));
-		}
-		return prompt;
-	};
-	const lookupChoice = (id: string, userSelected: boolean, recipe?: RecipeLink) => {
-		if (current.value) {
-			return current;
-		}
-		const choice = pastedChoice(choices, id, recipe);
-		if (choice && choice.id !== CUSTOM_MODEL.id) {
-			displayChoice(choice);
-			saveModel(site, choice);
-			if (userSelected) {
-				analytics.search(catalogRecipe(choice));
-			}
-		}
-		return choice;
-	};
-	const runLookup = async (userSelected: boolean) => {
-		if (!button || button.disabled) {
-			return;
-		}
-		const input = current.value || repo.value.trim();
-		const recipe = parseRecipeURL(input);
-		const id = recipe?.id ?? ggufVariant(input)?.checkpoint ?? repositoryId(input);
-		if (!id) {
-			if (userSelected) {
-				analytics.lookup('unknown', 'invalid');
-			}
-			invalid(lookupHelp(input));
-			repo.focus();
-			return;
-		}
-		if (current.blocked || localRecipe()) {
-			choose(current, false);
-			return;
-		}
-		await requestLookup(id, userSelected, recipe);
-	};
-	const requestLookup = async (id: string, userSelected: boolean, recipe?: RecipeLink) => {
-		resetLookup();
-		const choice = lookupChoice(id, userSelected, recipe);
-		if (choice?.blocked) {
-			choose(choice, false);
-			return;
-		}
-		const request = new AbortController();
-		setPending(request);
-		const source = startLookup(userSelected, recipe);
-		const checkpoint = choice?.checkpoint || id;
-		element(doc, 'loading-name').textContent = checkpointLabel(checkpoint);
-		// A pinned boot file is keyed by recipe ID, not by variant.
-		const example = !!choice && !recipe?.page.hash && !choice.live;
-		const result = choice?.experimental
-			? await lookupExperiment(site, choice, request.signal)
-			: await lookupModel(site, form, id, example, request.signal, recipe?.page);
-		if (request.signal.aborted) {
-			return;
-		}
-		if (typeof result === 'string') {
-			setPending();
-			rejectLookup(result, checkpoint, source, recipe);
-			return;
-		}
-		// Never put arbitrary cookbook parameters into browser history before validation.
-		if (choice?.id === CUSTOM_MODEL.id && !current.value) {
-			displayChoice(choice);
-			saveModel(site, choice);
-		}
-		await acceptLookup(result, source);
-		if (!request.signal.aborted) {
-			setPending();
-		}
-	};
-	form.addEventListener('submit', (event) => {
-		event.preventDefault();
-		void runLookup(true);
+	repo.addEventListener('input', () => {
+		const params = new URLSearchParams(site.location.search);
+		if (params.get('model') !== 'custom' || params.has('recipe')) saveModel(site, CUSTOM_MODEL);
+		clear();
 	});
-	choose(current, false);
+	form.addEventListener('submit', event => {
+		event.preventDefault();
+		if (button?.disabled) return;
+		clear();
+		void load(repo.value.trim(), true);
+	});
+	const url = new URL(site.location.href);
+	const legacy = legacyModel(url.hash);
+	if (legacy !== null) {
+		const match = choices.find(choice => choice.value === legacy);
+		if (match?.path) {
+			url.pathname = match.path;
+			url.searchParams.delete('model');
+			url.hash = '';
+			site.location.replace(url.href);
+			return;
+		}
+		saveModel(site, CUSTOM_MODEL);
+	}
+	const value = sharedOption(url.searchParams, 'recipe');
+	const recipe = value && parseRecipeURL(value);
+	if (sharedOption(url.searchParams, 'model') === 'custom' && recipe && recipe.page.href === value && cookbookChoice(choices, recipe)) {
+		repo.value = recipe.page.href;
+		void load(repo.value, false);
+	}
 }
 
 function setChoice(doc: Document, name: string, value?: string) {
@@ -1022,21 +808,6 @@ function renderMeasurementDate(doc: Document, at?: string) {
 }
 
 function renderRecipeStatus(doc: Document, recipe?: ServingRecipe, updates?: BenchmarkUpdates) {
-	const alternative = updates?.testedLauncher;
-	const launch = element(doc, 'tested-launch');
-	if (alternative || !launch.hidden) {
-		launch.hidden = !alternative;
-		const script = element<HTMLAnchorElement>(doc, 'tested-script');
-		if (alternative) {
-			script.href = alternative.path;
-		} else {
-			script.removeAttribute('href');
-		}
-		element(doc, 'tested-serve-label').textContent = alternative
-			? `Start ${testedBuild(recipe)} · Tested`
-			: '';
-		renderCommand(doc, 'tested-serve', alternative?.command ?? '');
-	}
 	const tested = element(doc, 'tested');
 	tested.textContent = testStatus(recipe);
 	tested.hidden = !recipe?.testedVersion;
@@ -1135,55 +906,32 @@ function renderReplay(doc: Document, { replay }: Pick<ServingRecipe, 'replay'>) 
 	showPoint();
 }
 
-async function renderRecipePrompt(
-	doc: Document,
-	choice?: WorkbenchChoice,
-	recipe?: ServingRecipe,
-	signal?: AbortSignal
-) {
-	const panel = element<HTMLDetailsElement>(doc, 'ai-prompt');
-	const label = element(doc, 'prompt-label');
-	panel.hidden = !recipe;
-	panel.open = false;
-	if (!recipe) {
-		label.textContent = '';
-		renderCommand(doc, 'prompt', '');
-		delete element(doc, 'prompt-copy').dataset.copyCommandText;
-		return;
-	}
-
-	// Invalidate the previous grant synchronously, including while hashing a
-	// new selection or when Web Crypto is unavailable outside a secure context.
-	label.textContent = INSPECT_ONLY.title;
-	renderCommand(doc, 'prompt', INSPECT_ONLY.prompt);
-	if (!choice?.review || isDisaggregated(recipe) || !globalThis.crypto?.subtle) return;
-	const bytes = new TextEncoder().encode(reviewContent(choice, recipe));
-	const digest = await crypto.subtle.digest('SHA-256', bytes).catch(() => undefined);
-	if (!digest || signal?.aborted) return;
-	const hex = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
-	const step = recipePrompt(choice, recipe, hex);
-	if (step !== INSPECT_ONLY) {
-		label.textContent = step.title;
-		renderCommand(doc, 'prompt', step.prompt);
-	}
-}
-
-function renderRecipe(doc: Document, recipe: ServingRecipe, sharedNode?: string) {
+function renderRecipe(doc: Document, recipe: ServingRecipe, sharedNode?: string, published?: ServingRecipe) {
 	const { commands, engine, gpus } = recipe;
 	const cluster = commands.length > 1;
 	const { title, rate, terms, checkLabel, startLabel } = recipeSummary(recipe);
-	renderTitle(doc, title);
-	const name = recipeName(recipe);
-	element(doc, 'recipe-heading').textContent = `View ${name} launch commands`;
+	const disaggregated = isDisaggregated(recipe);
+	const billing = disaggregated ? `Per worker · Two machines required · ${terms}` : terms;
+	if (published) {
+		const edited = recipe !== published;
+		for (const section of doc.querySelectorAll<HTMLElement>('#published-launch, #published-commands, #published-release, #integrity, .rental, #fit-tested-launch, #fit-benchmark, #fit-validation')) {
+			section.hidden = edited;
+		}
+		const custom = doc.getElementById('custom-launch');
+		if (custom) {
+			custom.hidden = !edited;
+			doc.getElementById('custom-price')!.textContent = [`${gpus} × MI300X`, rate, billing].filter(Boolean).join(' · ');
+		}
+	} else {
+		renderTitle(doc, title);
+		element(doc, 'recipe-heading').textContent = `View ${recipeName(recipe)} launch commands`;
+		element(doc, 'rate').textContent = rate;
+		renderRental(doc, rate && !cluster && !disaggregated ? gpus : null, 'recipe');
+		element(doc, 'terms').textContent = billing;
+	}
 	const note = element(doc, 'recipe-note');
 	renderInstruction(note, recipe.note ?? '');
 	note.hidden = !recipe.note;
-	element(doc, 'rate').textContent = rate;
-	const disaggregated = isDisaggregated(recipe);
-	renderRental(doc, rate && !cluster && !disaggregated ? gpus : null, 'recipe');
-	element(doc, 'terms').textContent = disaggregated
-		? `Per worker · Two machines required · ${terms}`
-		: terms;
 	element<HTMLAnchorElement>(doc, 'source').href = recipe.source;
 	const launcher = element<HTMLAnchorElement>(doc, 'launcher');
 	launcher.hidden = !recipe.launcher;
@@ -1192,7 +940,12 @@ function renderRecipe(doc: Document, recipe: ServingRecipe, sharedNode?: string)
 	} else {
 		launcher.removeAttribute('href');
 	}
-	element(doc, 'trust').hidden = !recipe.trustRemoteCode;
+	element(doc, 'trust').hidden = !recipe.trustRemoteCode || recipe === published;
+	const files = element<HTMLAnchorElement>(doc, 'publisher-files');
+	const url = weightFiles(recipe);
+	files.hidden = !url;
+	if (url) files.href = url;
+	else files.removeAttribute('href');
 	element(doc, 'recipe-gated').hidden = !presetModel(recipe.checkpoint)?.gated;
 	element(doc, 'cluster').hidden = !cluster;
 	element(doc, 'runtime').textContent = recipeRuntime(recipe);
@@ -1211,6 +964,7 @@ function renderRecipe(doc: Document, recipe: ServingRecipe, sharedNode?: string)
 	);
 	const showMachine = () => {
 		const index = node.selectedIndex;
+		if (published) element(doc, 'serve').parentElement!.id = `start-${index}`;
 		element(doc, 'serve-label').textContent = cluster
 			? `${node.options[index].textContent} · ${startLabel}`
 			: startLabel;
@@ -1253,8 +1007,6 @@ function showSample(doc: Document, sample: HTMLElement, worldflow: boolean) {
 		element<HTMLDetailsElement>(doc, 'cloud-init').open = false;
 	}
 	sample.hidden = !worldflow;
-	element(doc, 'intro').hidden = worldflow;
-	element(doc, 'video-intro').hidden = !worldflow;
 }
 
 function checkpointSource(checkpoint: string, model?: Selection) {
@@ -1276,37 +1028,16 @@ function showCheckpoint(doc: Document, model?: Selection, blockedId?: string) {
 	for (const notice of doc.querySelectorAll<HTMLElement>('[data-fit-license]')) {
 		notice.hidden = notice.dataset.fitLicense !== id;
 	}
-	const heading = doc.querySelector('#fit-heading');
 	const display = checkpoint && checkpointLabel(checkpoint);
-	const title = display?.split('/')[1] ?? 'Inference';
-	const sample = element(doc, 'sample');
-	// Both the guide title and the video license notice can shift a focused picker.
-	const site = doc.defaultView;
-	const search = element(doc, 'model');
-	const top =
-		site?.scrollY &&
-		doc.activeElement === search &&
-		((heading && heading.textContent !== title) || sample.hidden === worldflow)
-			? search.getBoundingClientRect().top
-			: undefined;
-	showSample(doc, sample, worldflow);
+	showSample(doc, element(doc, 'sample'), worldflow);
 	const hideOmp =
 		worldflow || !!blockedId || !!(model && 'commands' in model && model.manualOnly);
 	element(doc, 'cloud-omp-option').hidden = hideOmp;
 	if (hideOmp) {
 		element<HTMLInputElement>(doc, 'cloud-omp').checked = false;
 	}
-	if (heading && heading.textContent !== title) {
-		heading.textContent = title;
-	}
-	if (top !== undefined) {
-		const delta = search.getBoundingClientRect().top - top;
-		if (delta) {
-			site?.scrollBy({ top: delta, behavior: 'instant' });
-		}
-	}
-	if (checkpoint && display) {
-		const name = element<HTMLAnchorElement>(doc, 'name');
+	const name = doc.querySelector<HTMLAnchorElement>('#fit-name');
+	if (checkpoint && display && name) {
 		name.textContent = display;
 		name.href = checkpointSource(checkpoint, model);
 	}
@@ -1342,10 +1073,96 @@ function setupSizing(doc: Document, workload: HTMLElement, settings: HTMLElement
 	};
 }
 
+function setupPublished(calculator: HTMLElement, site: Window, published: ServingRecipe) {
+	const doc = calculator.ownerDocument;
+	const node = element<HTMLSelectElement>(doc, 'node');
+	const replay = element<HTMLSelectElement>(doc, 'replay-point');
+	const cloud = element<HTMLDetailsElement>(doc, 'cloud-init');
+	const omp = element<HTMLInputElement>(doc, 'cloud-omp');
+	initializeFitAnalytics(calculator, site).recipe(calculator.dataset.selection);
+	const updateLink = (key: string, value: string | number | false) => {
+		const url = new URL(site.location.href);
+		setOption(url.searchParams, key, value);
+		if (key === 'node' && url.hash.startsWith('#start-')) url.hash = `start-${node.selectedIndex}`;
+		replaceLink(site, url);
+	};
+	const render = (recipe: ServingRecipe) => {
+		const query = new URLSearchParams(site.location.search);
+		const anchor = site.location.hash.match(/^#start-(\d+)$/u)?.[1];
+		const rank = anchor ?? sharedOption(query, 'node');
+		element(doc, 'node-picker').hidden = recipe.commands.length <= 1;
+		const hideOmp = !!recipe.manualOnly || recipe.checkpoint === WORLDFLOW_MODEL;
+		element(doc, 'cloud-omp-option').hidden = hideOmp;
+		omp.checked = !hideOmp && sharedOption(query, 'omp') === '1';
+		renderRecipe(doc, recipe, rank, published);
+		// A tab change drops the command anchor, not the selected machine.
+		if (anchor !== undefined) updateLink('node', node.selectedIndex > 0 && node.selectedIndex);
+		renderTools(doc, recipeTools(recipe));
+		if (cloud.hidden) {
+			omp.checked = false;
+			updateLink('omp', false);
+		}
+	};
+	const configure = doc.getElementById('fit-sglang-options') && setupSglangPlayground(doc, site, null, render);
+	const restoreLaunch = () => render(configure ? configure(published, true)! : published);
+	restoreLaunch();
+	site.addEventListener('popstate', restoreLaunch);
+	cloud.removeAttribute('inert');
+	if (published.checkpoint === WORLDFLOW_MODEL) cloud.open = true;
+	omp.addEventListener('change', () => updateLink('omp', omp.checked && 1));
+	node.addEventListener('change', () => updateLink('node', node.selectedIndex > 0 && node.selectedIndex));
+	replay.addEventListener('change', () => updateLink('replay', replay.selectedIndex > 0 && replay.value));
+	const layout = published.memory?.layout;
+	if (layout) {
+		const context = element<HTMLSelectElement>(doc, 'context');
+		const sequences = element<HTMLInputElement>(doc, 'sequences');
+		const calculate = () => {
+			const fit = recipeMemory(published, Number(context.value), Number(sequences.value))!;
+			element(doc, 'count').textContent = sequences.value;
+			element(doc, 'memory-summary').textContent = memorySummary(published, fit);
+			renderMemory(doc, fit);
+		};
+		const restoreWorkload = () => {
+			const params = new URLSearchParams(site.location.search);
+			const size = sharedOption(params, 'context');
+			context.value = size && Array.from(context.options).some(option => option.value === size)
+				? size : String(Math.min(DEFAULT_CONTEXT, layout.maxContext));
+			const count = sharedOption(params, 'sequences');
+			sequences.value = count && String(Number(count)) === count && positiveInteger(Number(count)) && Number(count) <= MAX_SEQUENCES
+				? count : String(DEFAULT_SEQUENCES);
+			calculate();
+		};
+		restoreWorkload();
+		site.addEventListener('popstate', restoreWorkload);
+		context.addEventListener('input', () => {
+			calculate();
+			updateLink('context', Number(context.value) !== Math.min(DEFAULT_CONTEXT, layout.maxContext) && context.value);
+		});
+		sequences.addEventListener('input', () => {
+			calculate();
+			updateLink('sequences', Number(sequences.value) !== DEFAULT_SEQUENCES && sequences.value);
+		});
+	}
+	const disclosures = new AbortController();
+	rememberSections(calculator, disclosures.signal);
+	for (const section of doc.querySelectorAll<HTMLDetailsElement>('.model-controls details[id^="fit-"]')) {
+		rememberDisclosure(section, section.id.slice(4), disclosures.signal, section.open);
+	}
+}
+
 export function initializeModelFit(doc: Document) {
 	const calculator = doc.querySelector<HTMLElement>('[data-fit-calculator]');
 	const site = doc.defaultView;
 	if (!(calculator && site) || calculator.dataset.ready) {
+		return;
+	}
+	for (const trigger of doc.querySelectorAll<HTMLButtonElement>(':is([data-fit-calculator], .model-controls) button[popovertarget]')) {
+		const hint = doc.getElementById(trigger.getAttribute('popovertarget')!);
+		if (hint) setupHint(trigger, hint);
+	}
+	if (calculator.dataset.recipe) {
+		setupPublished(calculator, site, JSON.parse(calculator.dataset.recipe));
+		calculator.dataset.ready = 'true';
 		return;
 	}
 	const context = element<HTMLSelectElement>(doc, 'context');
@@ -1353,7 +1170,6 @@ export function initializeModelFit(doc: Document) {
 	const fp8 = element<HTMLInputElement>(doc, 'fp8');
 	const sglang = element<HTMLInputElement>(doc, 'sglang');
 	const omp = element<HTMLInputElement>(doc, 'cloud-omp');
-	const tested = element<HTMLInputElement>(doc, 'tested-first');
 	const node = element<HTMLSelectElement>(doc, 'node');
 	const replayPoint = element<HTMLSelectElement>(doc, 'replay-point');
 	const settingsPanel = element(doc, 'settings');
@@ -1363,28 +1179,11 @@ export function initializeModelFit(doc: Document) {
 	const result = element(doc, 'result');
 	const cloudInit = element(doc, 'cloud-init');
 	const params = new URLSearchParams(site.location.search);
-	tested.checked = sharedOption(params, 'tested') === '1';
 	omp.checked = sharedOption(params, 'omp') === '1';
-	tested.addEventListener('change', () => {
-		const url = new URL(site.location.href);
-		setOption(url.searchParams, 'tested', tested.checked && 1);
-		replaceLink(site, url);
-	});
 	context.value = String(DEFAULT_CONTEXT);
 	const updateOptions = setupModelOptions(doc);
-	for (const badge of doc.querySelectorAll<HTMLElement>('.fit-tested[data-tested-at]')) {
-		if (badge.dataset.testedAt) {
-			badge.title = testedDate(badge.dataset.testedAt);
-		}
-	}
-	const triggers = calculator.querySelectorAll<HTMLButtonElement>('button[popovertarget]');
-	for (const trigger of triggers) {
-		const hint = doc.querySelector<HTMLElement>(`#${trigger.getAttribute('popovertarget')}`);
-		if (hint) {
-			setupHint(trigger, hint);
-		}
-	}
 	const analytics = initializeFitAnalytics(calculator, site);
+	const wait = doc.getElementById('fit-wait');
 	let selected: FitModel | undefined;
 	let recipe: ServingRecipe | undefined;
 	let latest: { fit: FitEstimate; engine: FitSettings['engine'] } | undefined;
@@ -1433,7 +1232,7 @@ export function initializeModelFit(doc: Document) {
 		latest = undefined;
 		element(doc, 'count').textContent = sequences.value;
 		result.hidden = !(selected || recipe);
-		element(doc, 'wait').hidden = !result.hidden;
+		if (wait) wait.hidden = !result.hidden;
 		if (recipe) {
 			const fit = recipeMemory(recipe, Number(context.value), Number(sequences.value));
 			element(doc, 'memory-summary').textContent = memorySummary(recipe, fit);
@@ -1519,18 +1318,16 @@ export function initializeModelFit(doc: Document) {
 		showSizing(adjustable, changed, query && (query.has('context') || query.has('sequences')));
 		recipePanel.hidden = !recipe;
 		element(doc, 'recipe-instructions').hidden = !recipe;
-		element(doc, 'rental').hidden = !recipe;
 		element(doc, 'node-picker').hidden = !recipe || recipe.commands.length <= 1;
 		element(doc, 'recipe-memory').hidden = !recipe || (recipe.port === null && !recipe.memory);
 		element(doc, 'model-notes').hidden = !!recipe;
 	};
-	setupModelPicker(calculator, site, analytics, (model, selection, blockedId) => {
+	setupSelection(calculator, site, analytics, (model, selection) => {
 		if (model && selection) {
 			analytics.select(selection);
 		}
-		element(doc, 'output').style.removeProperty('min-height');
 		const isRecipe = !!model && 'commands' in model;
-		showCheckpoint(doc, model, blockedId);
+		showCheckpoint(doc, model);
 		const weightsOnly = !!model && 'weightBytes' in model;
 		const fixed = isRecipe || weightsOnly;
 		setRecipe(isRecipe ? model : undefined);
@@ -1540,7 +1337,9 @@ export function initializeModelFit(doc: Document) {
 		settingsPanel.hidden = fixed;
 		element(doc, 'estimate').hidden = fixed;
 		selected = fixed ? undefined : model;
-		element<HTMLAnchorElement>(doc, 'demo').href = demoPath(selected?.id);
+		const demo = element<HTMLAnchorElement>(doc, 'demo');
+		demo.href = demoPath(selected?.id);
+		demo.hidden = !selected;
 		if (fixed) {
 			element(doc, 'actions').hidden = true;
 			if (isRecipe) {
@@ -1548,7 +1347,7 @@ export function initializeModelFit(doc: Document) {
 			} else {
 				latest = undefined;
 				result.hidden = false;
-				element(doc, 'wait').hidden = true;
+				if (wait) wait.hidden = true;
 				renderWeightsOnly(doc, model);
 			}
 			saveSettings();
@@ -1565,6 +1364,24 @@ export function initializeModelFit(doc: Document) {
 			recordResult();
 		}
 	});
+	if (calculator.dataset.fitPlacement === 'model') {
+		site.addEventListener('popstate', () => {
+			if (!selected && !recipe) return;
+			const query = new URLSearchParams(site.location.search);
+			omp.checked = sharedOption(query, 'omp') === '1';
+			const layout = selected ?? recipe?.memory?.layout;
+			context.value = String(Math.min(DEFAULT_CONTEXT, layout?.maxContext ?? DEFAULT_CONTEXT));
+			sequences.value = String(DEFAULT_SEQUENCES);
+			if (recipe) {
+				showRecipe(recipe);
+			} else {
+				element<HTMLInputElement>(doc, 'vllm').checked = true;
+				element<HTMLInputElement>(doc, 'bf16').checked = true;
+				restoreEstimate(selected);
+				render();
+			}
+		});
+	}
 	const fields = [sglang, element(doc, 'vllm'), fp8, element(doc, 'bf16'), context, sequences];
 	const update = () => {
 		render();

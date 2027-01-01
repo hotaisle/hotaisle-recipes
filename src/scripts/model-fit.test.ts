@@ -4,10 +4,9 @@ import { Window } from 'happy-dom';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { configurations } from '@/catalog.ts';
-import { ModelFit } from '@/components/ModelFit.tsx';
+import { LaunchCommands, ModelFit, StrategyControls } from '@/components/ModelFit.tsx';
+import { playgroundBase } from '@/lib/sglang-playground.ts';
 import images from '@/data/recipes/images.json';
-import type { ModelPage } from '@/lib/fit-catalog.ts';
-import { MODEL_PAGES } from '@/lib/fit-catalog.ts';
 import { CLOUD_INIT_PATH } from '@/lib/fit-cloud-init.ts';
 import { MODEL_CHOICES } from '@/lib/fit-directory.ts';
 import type { FitModel } from '@/lib/fit-models.ts';
@@ -15,11 +14,8 @@ import { FIT_MODELS, MODEL_LOOKUP_PATH } from '@/lib/fit-models.ts';
 import { DEFAULT_FIT_SETTINGS, estimateFit } from '@/lib/model-fit.ts';
 import type { ServingRecipe } from '@/lib/serving-recipes.ts';
 import {
-	DEEPSEEK_MODEL, DEEPSEEK_TEMPLATE, QWEN3_MODEL, QWEN3_TEMPLATE,
-	SGLANG_ROOT, VLLM_ORIGIN, WORLDFLOW_MODEL, WORLDFLOW_TEMPLATE,
+	DEEPSEEK_MODEL, SGLANG_ROOT, VLLM_ORIGIN, WORLDFLOW_MODEL,
 } from '@/lib/serving-recipes.ts';
-import { lifecycle } from '@/lifecycle/index.ts';
-import { manifest } from '@/manifest.ts';
 import { initializeCopyCommandScript } from '@/scripts/copy-command.ts';
 import { initializeModelFit } from '@/scripts/model-fit.ts';
 import { handleFitCloudInit } from '@/worker/fit-cloud-init.ts';
@@ -27,12 +23,9 @@ import type { HubFetch } from '@/worker/hugging-face.ts';
 import type { ModelFitBindings } from '@/worker/model-fit.ts';
 import { handleModelFit } from '@/worker/model-fit.ts';
 import { ModelFitLimiter } from '@/worker/model-fit-limiter.ts';
-import { experimentalRecipes, histories } from '../../scripts/recipe_history_site.ts';
 
 const ORIGIN = 'https://recipes.hotaisle.app';
 const CUSTOM = 'Qwen/Qwen3-4B';
-const LIVE_MODEL = 'mindlab-research/Macaron-V1-Coding-Venti';
-const LIVE_URL = `${VLLM_ORIGIN}/${LIVE_MODEL}?hardware=mi300x&variant=default`;
 const INKLING = 'thinkingmachines/Inkling-2-Small-MXFP8';
 const RECIPE_URL = `https://recipes.vllm.ai/${INKLING}?hardware=mi300x`;
 const SHA = '1cfa9a7208912126459214e8b04321603b3df60c';
@@ -661,8 +654,13 @@ function modelChoice(value: string) {
 	return choice;
 }
 
-function page(hubFetch: HubFetch = hub, suffix = '', guide?: ModelPage) {
-	const site = new Window({ url: `${ORIGIN}/workbench${suffix}` });
+function page(hubFetch: HubFetch = hub, suffix = '', id?: string) {
+	const config = id ? configurations.find(entry => entry.id === id) : undefined;
+	if (id && !config) throw new Error(`Missing configuration: ${id}`);
+	const site = new Window({ url: `${ORIGIN}${config?.path ?? '/import'}${suffix}` });
+	Object.defineProperty(site.location, 'assign', {
+		value: (path: string) => site.happyDOM.setURL(new URL(path, ORIGIN).href),
+	});
 	const doc = site.document as unknown as Document;
 	const env = lookupBindings();
 	const calls: string[] = [];
@@ -672,26 +670,19 @@ function page(hubFetch: HubFetch = hub, suffix = '', guide?: ModelPage) {
 				const boot = new URL(url, ORIGIN);
 				return Promise.resolve(handleFitCloudInit(new Request(boot, init), boot.searchParams));
 			}
-			if (url.startsWith('/recipe-history/')) {
-				const id = url.slice('/recipe-history/'.length, -'.json'.length);
-				const history = histories.find(({ selection }) => selection === id);
-				return Promise.resolve(history ? Response.json(history) : new Response(null, { status: 404 }));
-			}
 			calls.push(url);
-			if (url.startsWith('/recipe-launch/') && url.endsWith('.json')) {
-				const launch = experimentalRecipes.get(
-					url.slice('/recipe-launch/'.length, -'.json'.length)
-				);
-				return Promise.resolve(
-					launch ? Response.json(launch.recipe) : new Response(null, { status: 404 })
-				);
-			}
 			const lookup = new Request(url, init);
 			lookup.headers.set('Origin', ORIGIN);
 			return handleModelFit(lookup, env, hubFetch);
 		},
 	});
-	doc.body.innerHTML = renderToStaticMarkup(createElement(ModelFit, { guide }));
+	const recipe = config?.recipe;
+	const base = recipe && playgroundBase(recipe);
+	const controls = base ? `<div class="model-controls">${renderToStaticMarkup(createElement(StrategyControls, { base }))}</div>` : '';
+	const commands = recipe ? renderToStaticMarkup(createElement(LaunchCommands, { recipe, updates: config?.choice.benchmarks })) : '';
+	doc.body.innerHTML = `${controls}<div id="published-launch"></div><div id="published-release"></div>
+		${controls ? `<div id="custom-launch" data-guide="${ORIGIN}${config!.path}" hidden><p id="custom-price"></p><pre id="text-custom"></pre><button data-copy="text-custom"></button></div>` : ''}
+		${renderToStaticMarkup(createElement(ModelFit, { config }))}<details id="commands"><div class="model-controls">${commands}</div></details>`;
 	initializeCopyCommandScript(doc);
 	initializeModelFit(doc);
 	const field = (id: string) => {
@@ -702,19 +693,9 @@ function page(hubFetch: HubFetch = hub, suffix = '', guide?: ModelPage) {
 		return node;
 	};
 	const change = (id: string, value: string, event = 'input') => {
-		const choice = id === 'model' && event === 'change' ? modelChoice(value) : undefined;
 		const input = field(id);
-		input.value = choice?.label ?? value;
-		input.dispatchEvent(
-			new site.Event(choice ? 'input' : event, { bubbles: true }) as unknown as Event
-		);
-		if (choice) {
-			const option = doc.querySelector<HTMLElement>(`[id="fit-option-${choice.id}"]`);
-			if (!option || option.hidden) {
-				throw new Error(`No search result for ${value}`);
-			}
-			option.click();
-		}
+		input.value = value;
+		input.dispatchEvent(new site.Event(event, { bubbles: true }) as unknown as Event);
 	};
 	const submit = () =>
 		field('lookup').dispatchEvent(
@@ -722,10 +703,7 @@ function page(hubFetch: HubFetch = hub, suffix = '', guide?: ModelPage) {
 		);
 	const settled = () => {
 		const node = site.document.querySelector('#fit-output');
-		if (!node) {
-			throw new Error('Missing model fit output');
-		}
-		if (node.getAttribute('aria-busy') !== 'true') {
+		if (!node || node.getAttribute('aria-busy') !== 'true') {
 			return Promise.resolve();
 		}
 		const { promise, resolve } = Promise.withResolvers<void>();
@@ -776,9 +754,9 @@ const GLM52 = `${SGLANG_ROOT}GLM/GLM-5.2`;
 const GLM53 = `${SGLANG_ROOT}GLM/GLM-5.3`;
 const GLM53_BALANCED = `${GLM53}#hw=mi300x&variant=default&quant=fp8&strategy=balanced&nodes=single&pdMode=unified&parsers=auto`;
 
-describe('Recipes workbench', () => {
+describe('Model details and imports', () => {
 	test('a stale HEAD response cannot restore a boot link after the selected variant fails', async () => {
-		const { site, field } = page(undefined, '?model=qwen3-8b');
+		const { site, field } = page(undefined, '', 'qwen3-8b');
 		try {
 			await cloudInitURL(field);
 			const old = Promise.withResolvers<Response>();
@@ -798,19 +776,17 @@ describe('Recipes workbench', () => {
 		}
 	});
 
-	test('restores history independently of the reviewed launch', async () => {
-		const id = 'vllm-zai-org-glm-5.3-default';
-		const { site, field, settled } = page(undefined, `?model=${id}&tab=history`);
+	test('shows the reviewed Qwen recipe and measurements without fetching or configuring another model', async () => {
+		const { site, field, calls } = page(undefined, '', 'vllm-qwen4-35b-a3b');
 		try {
-			await settled();
-			await site.happyDOM.waitUntilComplete();
-			expect(field('history').hidden).toBe(false);
-			expect(field('history-model').textContent).toContain('zai-org/GLM-5.3');
-			expect(field('history-status').textContent).toBe('');
-			expect(field('history').querySelector('time')).not.toBeNull();
-			field('overview-tab').click();
-			expect(field('serve-copy').dataset.copyCommandText).toContain(`${ORIGIN}/recipe-launch/${id}.sh`);
-			expect(site.location.search).toBe(`?model=${id}`);
+			expect(field('serve').textContent).toContain('Qwen/Qwen4-35B-A3B');
+			expect(field('benchmark').hidden).toBeFalse();
+			expect(field('throughput-64').textContent).toBe('2,455.38');
+			expect(field('benchmark-summary').textContent).toContain('12.98');
+			expect(field('recipe-memory').textContent).toContain('113.6 GB');
+			expect(site.document.querySelector('#fit-lookup, #fit-sglang-options, #fit-model')).toBeNull();
+			expect(calls).toHaveLength(0);
+			await cloudInitURL(field);
 		} finally {
 			await site.happyDOM.close();
 		}
@@ -818,18 +794,20 @@ describe('Recipes workbench', () => {
 
 	test('a second remote selection can finish without waiting for the first request', async () => {
 		const { promise, resolve } = Promise.withResolvers<Response>();
-		const { field, change, site, settled, calls } = page(() => promise);
+		const { field, change, site, settled, calls, submit } = page((url, init) => String(url).includes('previous') ? promise : hub(url, init));
 		try {
-			change('model', LIVE_URL, 'change');
-			change('model', QWEN3_TEMPLATE, 'change');
+			change('repo', 'previous/model');
+			submit();
+			change('repo', CUSTOM);
+			submit();
 			await settled();
 			expect(calls).toHaveLength(2);
-			expect(field('name').textContent).toBe(QWEN3_MODEL);
+			expect(field('name').textContent).toBe(CUSTOM);
 			resolve(new Response(null, { status: 503 }));
 			await site.happyDOM.waitUntilComplete();
 			expect(field('lookup-status').textContent).toBe('');
 			expect(field('result').hidden).toBe(false);
-			expect(field('serve').textContent).toContain(QWEN3_MODEL);
+			expect(field('command').textContent).toContain(CUSTOM);
 			expect(
 				field('lookup').querySelector('button[type="submit"]')?.hasAttribute('disabled')
 			).toBe(false);
@@ -838,185 +816,87 @@ describe('Recipes workbench', () => {
 		}
 	});
 
-	test.each(['vllm-qwen3-30b-a3b', 'vllm-zai-org-glm-5.3-default', 'pytorch-worldflow'])(
-		'copies only the canonical provision step for %s',
-		async (id) => {
-			const config = configurations.find((entry) => entry.id === id)!;
-			const info = await manifest(config);
-			const expected = lifecycle({
-				checkpoint: config.choice.checkpoint,
-				selection: id,
-				url: info.url,
-				manifestUrl: ORIGIN + info.path,
-				sha256: info.sha256,
-				recipe: config.recipe,
-				blockedReason: config.blockedReason,
-			}).find((step) => step.id === 'provision')!;
-			const { site, field, settled } = page(undefined, `?model=${id}`);
-			try {
-				await settled();
-				expect(field('prompt').textContent).toBe(expected.prompt);
-				field('prompt-copy').click();
-				expect(await site.navigator.clipboard.readText()).toBe(expected.prompt);
-				expect(expected.prompt).toContain(`SHA-256: ${info.sha256}`);
-				expect(expected.prompt).toContain(`Selection: ${id}`);
-				expect(expected.prompt).toContain(`Checkpoint: ${config.choice.checkpoint}`);
-				expect(expected.prompt).toContain('total USD cap');
-				expect(expected.prompt).toContain('StrictHostKeyChecking=yes');
-			} finally {
-				await site.happyDOM.close();
-			}
-		}
-	);
-
-	test('clears the provision prompt immediately for edited and disaggregated workers', async () => {
-		const { site, field, change, settled } = page(undefined, `?model=${modelChoice(GLM52).id}`);
+	test('a shared custom launch pins the selected commands, not the published rental or URL noise', async () => {
+		const { site, field, change } = page(undefined, '?strategy=tp&dp=8&ep=8&private=secret&moe=leak', 'sglang-deepseek-r1-0528');
 		try {
-			await settled();
-			expect(field('prompt').textContent).toContain('Provision only');
-			field('cache-enabled').click();
-			expect(field('prompt-copy').dataset.copyCommandText).toContain('Do not access my account');
-			change('role', 'prefill', 'change');
-			expect(field('router-setup').hidden).toBe(false);
-			field('prompt-copy').click();
-			const text = await site.navigator.clipboard.readText();
-			expect(text).toContain('Inspect public metadata only');
-			expect(text).not.toMatch(/Manifest:|hotaisle --json|Provision only/u);
+			const doc = site.document;
+			const prompt = doc.getElementById('text-custom')!;
+			const ready = async () => {
+				if (!prompt.textContent) await new Promise<void>(resolve => {
+					const observer = new site.MutationObserver(() => {
+						if (prompt.textContent) { observer.disconnect(); resolve(); }
+					});
+					observer.observe(prompt, { childList: true });
+				});
+				return prompt.textContent!;
+			};
+			const initial = await ready();
+			expect(initial).toContain('8 × MI300X bare metal');
+			expect(initial).toContain('Standard');
+			expect(initial).toContain('dp=8&ep=8');
+			expect(initial).toContain(Bun.SHA256.hash(field('serve-copy').dataset.copyCommandText!, 'hex'));
+			expect(initial).not.toMatch(/private=secret|leak|docker run|bm delete/u);
+			expect(doc.getElementById('published-release')!.hasAttribute('hidden')).toBeTrue();
+			change('dp', 'off', 'change');
+			field('reasoning').click();
+			const latest = await ready();
+			expect(latest).toContain('dp=off');
+			expect(latest).toContain('reasoning=on');
+			expect(latest).toContain(Bun.SHA256.hash(field('serve-copy').dataset.copyCommandText!, 'hex'));
+			expect(latest).not.toContain('dp=8');
+			site.history.replaceState(null, '', '?tab=details');
+			site.dispatchEvent(new site.PopStateEvent('popstate'));
+			expect(doc.getElementById('published-release')!.hasAttribute('hidden')).toBeFalse();
+			expect(doc.getElementById('custom-launch')!.hasAttribute('hidden')).toBeTrue();
+			site.history.replaceState(null, '', '?tab=history&strategy=tp&dp=8&ep=8');
+			site.dispatchEvent(new site.PopStateEvent('popstate'));
+			expect(await ready()).toBe(initial);
+			expect(doc.getElementById('published-launch')!.hasAttribute('hidden')).toBeTrue();
 		} finally {
 			await site.happyDOM.close();
 		}
 	});
 
-	test('a live import or changed response cannot inherit a matching guide’s approval flow', async () => {
-		const { site, change, field, settled } = page();
-		const config = configurations.find(({ id }) => id === 'vllm-qwen3-30b-a3b')!;
-		const recipe = config.recipe!;
-		const fetch = site.fetch;
+	test('an edited strategy cannot claim the published test results or use the rental prompt', async () => {
+		const { site, field, change } = page(undefined, '', modelChoice(GLM52).id);
 		try {
-			change('model', QWEN3_TEMPLATE, 'change');
-			await settled();
-			expect(field('prompt').textContent).toContain('Provision only');
-			for (const [source, response] of [
-				[LIVE_URL, recipe],
-				[QWEN3_TEMPLATE, { ...recipe, checkCommand: 'UNREVIEWED_COMMAND' }],
-				[QWEN3_TEMPLATE, { ...recipe, checkpoint: 'other/UNREVIEWED_CHECKPOINT' }],
-			] as const) {
-				Object.assign(site, {
-					fetch: (...args: Parameters<typeof fetch>) => args[0] === `${ORIGIN}${MODEL_LOOKUP_PATH}`
-						? Promise.resolve(Response.json({ recipe: response }))
-						: fetch(...args),
-				});
-				change('model', source, 'change');
-				expect(field('prompt-copy').dataset.copyCommandText).toBeUndefined();
+			const doc = site.document as unknown as Document;
+			const published = doc.getElementById('published-launch')!;
+			const custom = doc.getElementById('custom-launch')!;
+			expect(published.hidden).toBeFalse();
+			field('cache-enabled').click();
+			expect(published.hidden).toBeTrue();
+			expect(custom.hidden).toBeFalse();
+			expect(field('cloud-init').hidden).toBeTrue();
+			field('cache-enabled').click();
+			expect(published.hidden).toBeFalse();
+			expect(custom.hidden).toBeTrue();
+			change('role', 'prefill', 'change');
+			expect(field('router-setup').hidden).toBeFalse();
+			expect(published.hidden).toBeTrue();
+			await Promise.resolve();
+			expect(doc.getElementById('text-custom')!.textContent).toContain('role=prefill');
+			expect(doc.getElementById('text-custom')!.textContent).toContain('only one worker');
+		} finally {
+			await site.happyDOM.close();
+		}
+	});
+
+	test('live imports never receive the published approval flow even with matching commands', async () => {
+		const { site, change, field, settled, submit } = page();
+		const recipe = configurations.find(({ id }) => id === 'vllm-qwen3-30b-a3b')!.recipe!;
+		try {
+			for (const response of [recipe, { ...recipe, checkCommand: 'UNREVIEWED_COMMAND' }]) {
+				Object.assign(site, { fetch: () => Promise.resolve(Response.json({ recipe: response })) });
+				change('repo', RECIPE_URL);
+				submit();
 				await settled();
+				expect(field('result').hidden).toBeFalse();
 				const text = field('prompt-copy').dataset.copyCommandText;
 				expect(text).toContain('Inspect public metadata only');
 				expect(text).toContain('Do not access my account, spend money');
 				expect(text).not.toMatch(/UNREVIEWED|Manifest:|hotaisle --json|Provision only/u);
 			}
-		} finally {
-			await site.happyDOM.close();
-		}
-	});
-
-	test('switches away from a guide and back without mixing checkpoints or settings', async () => {
-		const guide = MODEL_PAGES.find(({ slug }) => slug === 'qwen3-coder-30b-a3b-instruct');
-		if (!guide) {
-			throw new Error('Missing Qwen3 Coder guide');
-		}
-		const { field, site, change } = page(undefined, '', guide);
-		try {
-			change('sequences', '8');
-			change('model', guide.recipes[0].selection, 'change');
-			expect(field('settings').hidden).toBe(true);
-			expect(field('ai-prompt').hidden).toBe(false);
-			change('model', 'Qwen/Qwen3-8B', 'change');
-			expect(field('heading').textContent).toBe('Qwen3-8B');
-			expect(field('ai-prompt').hidden).toBe(true);
-			expect(field('prompt').textContent).toBe('');
-			expect(field('prompt-copy').dataset.copyCommandText).toBeUndefined();
-			expect(field('configuration').hidden).toBe(true);
-			expect(field('command').textContent).toContain('Qwen/Qwen3-8B');
-			change('model', guide.checkpoint, 'change');
-			expect(field('configuration').hidden).toBe(false);
-			expect(field('estimate-option').checked).toBe(true);
-			expect(field('command').textContent).toContain(guide.checkpoint);
-			expect(field('command').textContent).toContain('--max-num-seqs 8');
-		} finally {
-			await site.happyDOM.close();
-		}
-	});
-
-	test.each([
-		['Qwen/Qwen3-8B', 'Qwen/Qwen3-8B', 0, 'qwen3-8b'],
-		[QWEN3_TEMPLATE, QWEN3_MODEL, 1, 'vllm-qwen3-30b-a3b'],
-		[DEEPSEEK_TEMPLATE, DEEPSEEK_MODEL, 1, 'sglang-deepseek-r1-0528-aiter'],
-		[WORLDFLOW_TEMPLATE, WORLDFLOW_MODEL, 1, 'pytorch-worldflow'],
-		[
-			`${VLLM_ORIGIN}/openai/gpt-oss-120b?hardware=mi300x`,
-			'openai/gpt-oss-120b',
-			1,
-			'vllm-gpt-oss-120b',
-		],
-		[
-			`${SGLANG_ROOT}DeepSeek/DeepSeek-R1`,
-			'deepseek-ai/DeepSeek-R1-0528',
-			1,
-			'sglang-deepseek-r1-0528',
-		],
-		[
-			`${SGLANG_ROOT}Qwen/Qwen3.8`,
-			'Qwen/Qwen3.8-2.4T-A95B-FP8',
-			1,
-			'sglang-qwen3-8-2-4t-a95b-fp8',
-		],
-		[
-			`${SGLANG_ROOT}Qwen/Qwen3-Coder-Next#quantization=fp8`,
-			'Qwen/Qwen3-Coder-Next-FP8',
-			1,
-			'sglang-qwen3-coder-next-fp8',
-		],
-	] as const)('reloads %s from the search picker', async (model, expected, requests, id) => {
-		const original = page(undefined, '?source=guide');
-		const { location, history } = original.site;
-		const entries = history.length;
-		const query = `?source=guide&model=${id}`;
-		try {
-			original.change('model', model, 'change');
-			if (requests) {
-				await original.settled();
-			}
-			expect(history.length).toBe(entries);
-			expect(location.search).toBe(query);
-			expect(location.hash).toBe('');
-		} finally {
-			await original.site.happyDOM.close();
-		}
-		const { field, calls, site, settled } = page(undefined, query);
-		try {
-			if (requests) {
-				await settled();
-			}
-			expect(field('model').value).toBe(modelChoice(model).label);
-			expect(field('name').textContent).toBe(expected);
-			expect(calls).toHaveLength(requests);
-			if (model.includes('#quantization=fp8')) {
-				expect(field('cloud-init').hidden).toBe(true);
-				expect(field('serve').textContent).toContain(expected);
-			}
-		} finally {
-			await site.happyDOM.close();
-		}
-	});
-
-	test.each([
-		['#model=Qwen%2FQwen3-8B', 'Qwen3-8B', 'qwen3-8b'],
-		['#serving-recipes', '', 'custom'],
-	])('upgrades shared links using %s', async (hash, selection, id) => {
-		const { field, site } = page(undefined, hash);
-		try {
-			expect(field('model').value).toBe(selection);
-			expect(site.location.href).toBe(`${ORIGIN}/workbench?model=${id}`);
 		} finally {
 			await site.happyDOM.close();
 		}
@@ -1029,7 +909,7 @@ describe('Recipes workbench', () => {
 			const suffix = `${prefix}${new URLSearchParams({ model })}`;
 			const { field, calls, site } = page(undefined, suffix);
 			try {
-				expect(field('name').textContent).toBe(FIT_MODELS[0].id);
+				expect(field('result').hidden).toBeTrue();
 				expect(calls).toHaveLength(0);
 			} finally {
 				await site.happyDOM.close();
@@ -1037,53 +917,37 @@ describe('Recipes workbench', () => {
 		}
 	);
 
-	test('replaces the model without losing the page anchor or other query parameters', async () => {
-		const { site, change, field } = page(undefined, '?model=custom&source=guide#models');
-		try {
-			expect(field('import').hasAttribute('open')).toBe(true);
-			change('model', 'Qwen/Qwen3-8B', 'change');
-			expect(field('import').hasAttribute('open')).toBe(false);
-			expect(site.location.search).toBe('?model=qwen3-8b&source=guide');
-			expect(site.location.hash).toBe('#models');
-		} finally {
-			await site.happyDOM.close();
-		}
-	});
-
-	test('restores sizing, engine, cloud-init and picker order from a shared estimate', async () => {
-		const original = page(undefined, '?source=guide#models');
+	test('restores sizing, engine and cloud-init from a shared estimate', async () => {
+		const original = page(undefined, '?source=guide&tab=details', 'qwen3-8b');
 		let link: URL;
 		let command: string;
 		let boot: string;
 		try {
 			const { field, change, site } = original;
 			const entries = site.history.length;
-			change('model', 'Qwen/Qwen3-8B', 'change');
 			field('sglang').click();
 			field('fp8').click();
 			change('context', '16384');
 			change('sequences', '7');
 			field('cloud-omp').click();
-			field('tested-first').click();
 			link = new URL(site.location.href);
 			expect(site.history.length).toBe(entries);
-			expect(link.hash).toBe('#models');
+			expect(link.hash).toBe('');
 			expect(Object.fromEntries(link.searchParams)).toEqual({
 				source: 'guide',
-				model: 'qwen3-8b',
+				tab: 'details',
 				engine: 'sglang',
 				precision: 'fp8',
 				context: '16384',
 				sequences: '7',
 				omp: '1',
-				tested: '1',
 			});
 			command = field('command').textContent;
 			boot = (await cloudInitURL(field)).href;
 		} finally {
 			await original.site.happyDOM.close();
 		}
-		const { site, field, calls, change } = page(undefined, link.search + link.hash);
+		const { site, field, calls, change } = page(undefined, link.search + link.hash, 'qwen3-8b');
 		try {
 			expect(field('command').textContent).toBe(command);
 			expect(field('command').textContent).toContain('--max-running-requests 7');
@@ -1094,19 +958,13 @@ describe('Recipes workbench', () => {
 			expect((await cloudInitURL(field)).href).toBe(boot);
 			field('cloud-init').querySelector('summary')?.click();
 			await site.happyDOM.waitUntilComplete();
-			field('model').focus();
-			expect(
-				field('model-options').firstElementChild?.querySelector('.fit-tested')
-			).not.toBeNull();
-			field('model').blur();
-			field('tested-first').click();
 			field('cloud-omp').click();
 			field('vllm').click();
 			field('bf16').click();
 			change('context', String(DEFAULT_FIT_SETTINGS.context));
 			change('sequences', String(DEFAULT_FIT_SETTINGS.sequences));
-			expect(site.location.search).toBe('?source=guide&model=qwen3-8b');
-			expect(site.location.hash).toBe('#models');
+			expect(site.location.search).toBe('?source=guide&tab=details');
+			expect(site.location.hash).toBe('');
 			expect(calls).toHaveLength(0);
 		} finally {
 			await site.happyDOM.close();
@@ -1116,7 +974,7 @@ describe('Recipes workbench', () => {
 	test('drops invalid, ambiguous and out-of-range controls instead of passing them to the command', async () => {
 		const { site, field, calls } = page(
 			undefined,
-			'?model=qwen3-8b&engine=sglang&engine=vllm&precision=fp8%3Becho&context=1000&sequences=129&omp=1&omp=1'
+			'?engine=sglang&engine=vllm&precision=fp8%3Becho&context=1000&sequences=129&omp=1&omp=1', 'qwen3-8b'
 		);
 		try {
 			expect(field('vllm').checked).toBe(true);
@@ -1131,43 +989,15 @@ describe('Recipes workbench', () => {
 		}
 	});
 
-	test('shares the workload but keeps precision and worker selection specific to each launch', async () => {
-		const original = page();
-		let query: string;
+	test('restores the workload and machine on a shared distributed launch', async () => {
+		const id = modelChoice(`${SGLANG_ROOT}Qwen/Qwen3.8`).id;
+		const { site, field } = page(undefined, '?sequences=8&node=1', id);
 		try {
-			const { change, settled, site, field } = original;
-			field('fp8').click();
-			change('sequences', '8');
-			change('model', `${SGLANG_ROOT}Qwen/Qwen3.8`, 'change');
-			await settled();
-			change('node', '1', 'change');
-			query = site.location.search;
-			const settings = new URLSearchParams(query);
-			expect(settings.has('precision')).toBe(false);
-			expect(settings.get('sequences')).toBe('8');
-		} finally {
-			await original.site.happyDOM.close();
-		}
-		const { site, field, change, settled } = page(undefined, query);
-		try {
-			await settled();
 			expect(field('node-picker').hidden).toBe(false);
-			for (const action of ['recipe', 'cloud-init']) {
-				expect(field('node-picker').compareDocumentPosition(field(action))).toBe(
-					site.Node.DOCUMENT_POSITION_FOLLOWING
-				);
-			}
 			expect(field('node').value).toBe('1');
 			expect(field('serve-copy').dataset.copyCommandText).toContain('--node-rank 1');
 			expect(field('serve-label').textContent).toContain('Worker 1');
 			expect(field('sequences').value).toBe('8');
-			change('model', 'Qwen/Qwen3-8B', 'change');
-			expect(field('node-picker').hidden).toBe(true);
-			const settings = new URLSearchParams(site.location.search);
-			expect(settings.get('model')).toBe('qwen3-8b');
-			expect(settings.has('node')).toBe(false);
-			expect(settings.get('sequences')).toBe('8');
-			expect(field('command').textContent).toContain('--max-num-seqs 8');
 		} finally {
 			await site.happyDOM.close();
 		}
@@ -1187,16 +1017,26 @@ describe('Recipes workbench', () => {
 		}
 	});
 
+	test('restores validated Cookbook overrides without promoting imports to reviewed launches', async () => {
+		const query = new URLSearchParams({ model: 'custom', recipe: `${GLM52}#strategy=low-latency`, cache: 'on' });
+		const { field, site, settled } = page(undefined, `?${query}`);
+		try {
+			await settled();
+			expect(field('serve').textContent).toContain('--enable-hierarchical-cache');
+			expect(field('prompt-copy').dataset.copyCommandText).toContain('cache=on');
+			expect(field('prompt-copy').dataset.copyCommandText).toContain('Inspect public metadata only');
+			field('cache-enabled').click();
+			expect(site.location.search).not.toContain('cache=on');
+			expect(field('serve').textContent).not.toContain('--enable-hierarchical-cache');
+		} finally {
+			await site.happyDOM.close();
+		}
+	});
+
 	test('keeps a pasted MiniMax cookbook distinct from the experimental guide on reload', async () => {
 		const recipe = `${SGLANG_ROOT}MiniMax/MiniMax-M3`;
-		const guide = MODEL_PAGES.find(({ recipes }) =>
-			recipes.some(({ selection }) => selection === recipe)
-		);
-		if (!guide) {
-			throw new Error('Missing MiniMax guide');
-		}
 		const query = new URLSearchParams({ model: 'custom', recipe });
-		const { site, field, settled } = page(undefined, `?${query}`, guide);
+		const { site, field, settled } = page(undefined, `?${query}`);
 		try {
 			await settled();
 			expect(field('serve').textContent).toContain('--quantization mxfp8');
@@ -1231,7 +1071,7 @@ describe('Recipes workbench', () => {
 			expect(field('cloud-init').hidden).toBe(true);
 			change('repo', 'private/replacement');
 			expect(site.location.href).toBe(
-				`${ORIGIN}/workbench?source=guide&model=custom#models`
+				`${ORIGIN}/import?source=guide&model=custom#models`
 			);
 		} finally {
 			await site.happyDOM.close();
@@ -1248,7 +1088,7 @@ describe('Recipes workbench', () => {
 			change('repo', input);
 			submit();
 			await settled();
-			expect(site.location.search).toBe(`?model=${id}`);
+			expect(site.location.pathname).toBe(configurations.find(entry => entry.id === id)!.path);
 		} finally {
 			await site.happyDOM.close();
 		}
@@ -1306,7 +1146,7 @@ describe('Recipes workbench', () => {
 	});
 
 	test('shares cloud-init after a restored bare-metal estimate changes to a VM', async () => {
-		const { site, field, change } = page(undefined, '?context=32768&sequences=64');
+		const { site, field, change } = page(undefined, '?context=32768&sequences=64', modelChoice(FIT_MODELS[0].id).id);
 		try {
 			expect(field('cloud-init').hidden).toBeTrue();
 			change('sequences', '1');
@@ -1320,7 +1160,7 @@ describe('Recipes workbench', () => {
 	});
 
 	test('hides cloud-init for bare metal and restores boot instructions for a VM', async () => {
-		const { site, field, change } = page();
+		const { site, field, change } = page(undefined, '', modelChoice(FIT_MODELS[0].id).id);
 		try {
 			change('context', '32768');
 			change('sequences', '64');
@@ -1359,7 +1199,8 @@ describe('Recipes workbench', () => {
 	test('clears previous copy controls after a pasted cookbook refusal', async () => {
 		const { site, field, change, submit, settled } = page();
 		try {
-			change('model', GLM52, 'change');
+			change('repo', `${GLM52}#strategy=low-latency`);
+			submit();
 			await settled();
 			expect(field('serve-copy').dataset.copyCommandText).toContain('zai-org/GLM-5.2-FP8');
 			change('repo', GLM53_BALANCED);
@@ -1378,18 +1219,15 @@ describe('Recipes workbench', () => {
 	test.each([`${SGLANG_ROOT}GLM/GLM-5.1`, GLM53])(
 		'does not restore tool or boot controls through share settings for %s',
 		async (url) => {
-			const query = `?model=${modelChoice(url).id}&tp=8&strategy=balanced&tool-call=on&reasoning=off&omp=1`;
-			const { site, calls, field, settled } = page(undefined, query);
+			const query = '?tp=8&strategy=balanced&tool-call=on&reasoning=off&omp=1';
+			const { id } = modelChoice(url);
+			const { site, calls, field } = page(undefined, query, id);
 			try {
-				await settled();
-				const { id } = modelChoice(url);
-				expect(calls).toEqual([`/recipe-launch/${id}.json`]);
+				expect(calls).toHaveLength(0);
 				expect(field('serve-copy').dataset.copyCommandText).toContain(
 					`/recipe-launch/${id}.sh`
 				);
-				expect(field('sglang-options').hidden).toBe(true);
-				expect(field('tested').hidden).toBe(false);
-				expect(field('tools').hidden).toBe(true);
+				expect(site.document.querySelector('#fit-sglang-options')).toBeNull();
 				expect(field('cloud-download').hasAttribute('href')).toBe(false);
 			} finally {
 				await site.happyDOM.close();
@@ -1403,10 +1241,8 @@ describe('Recipes workbench', () => {
 	])(
 		'shares a reviewed strategy and discards overrides on base changes for %s',
 		async (model, flag) => {
-			const { site, field, change, settled, calls } = page();
+			const { site, field, calls } = page(undefined, '', modelChoice(model).id);
 			try {
-				change('model', model, 'change');
-				await settled();
 				const balanced = field('serve').textContent;
 				expect(field('balanced').checked).toBe(true);
 				field('cache-enabled').click();
@@ -1415,7 +1251,6 @@ describe('Recipes workbench', () => {
 				const low = await loadCookbookRecipe(`${model}#strategy=low-latency`);
 				expect(field('serve').textContent).toBe(low.commands[0]);
 				expect(field('cache-enabled').checked).toBe(false);
-				expect(field('repo').value).toBe(low.source);
 				expect(field('source').getAttribute('href')).toBe(low.source);
 				field('high-throughput').click();
 				expect(field('serve').textContent).toContain(flag);
@@ -1423,17 +1258,11 @@ describe('Recipes workbench', () => {
 					field('serve').textContent
 				);
 				expect(field('base').textContent).toContain('High-Throughput');
-				expect(calls).toHaveLength(1);
+				expect(calls).toHaveLength(0);
 				expect(site.location.search).toContain('strategy=high-throughput');
 				field('balanced').click();
 				expect(field('base').textContent).toContain('Balanced');
 				expect(field('serve').textContent).toBe(balanced);
-				field('cache-enabled').click();
-				change('model', `${SGLANG_ROOT}GLM/GLM-5.3-Flash`, 'change');
-				await settled();
-				expect(field('strategy').hidden).toBe(true);
-				expect(field('base').textContent).toBe('MI300X · FP8');
-				expect(site.location.search).not.toContain('strategy=');
 				expect(site.location.search).not.toContain('cache=');
 			} finally {
 				await site.happyDOM.close();
@@ -1445,7 +1274,7 @@ describe('Recipes workbench', () => {
 		const { id } = modelChoice(GLM52);
 		const { site, field, settled } = page(
 			undefined,
-			`?model=${id}&strategy=low-latency&tp=4&tp=8&cp=8&moe=deepep&speculative=dflash&dp=4%3Becho&role=bad&storage=file&write=write_back&x=y#share`
+			'?strategy=low-latency&tp=4&tp=8&cp=8&moe=deepep&speculative=dflash&dp=4%3Becho&role=bad&storage=file&write=write_back&x=y#share', id
 		);
 		try {
 			await settled();
@@ -1453,7 +1282,6 @@ describe('Recipes workbench', () => {
 				(await loadCookbookRecipe(`${GLM52}#strategy=low-latency`)).commands[0]
 			);
 			expect(Object.fromEntries(new URLSearchParams(site.location.search))).toEqual({
-				model: id,
 				x: 'y',
 				strategy: 'low-latency',
 			});
@@ -1464,8 +1292,73 @@ describe('Recipes workbench', () => {
 		}
 	});
 
+	test('the first unlisted model uses the workload from a legacy import link', async () => {
+		const { site, field, change, submit, settled } = page(undefined, '?context=4096&sequences=7&engine=sglang&precision=fp8');
+		try {
+			change('repo', CUSTOM);
+			submit();
+			await settled();
+			expect(field('count').textContent).toBe('7');
+			expect(field('context').value).toBe('4096');
+			expect(field('sglang').checked).toBeTrue();
+			expect(field('fp8').checked).toBeTrue();
+		} finally {
+			await site.happyDOM.close();
+		}
+	});
+
+	test('closing replay keeps the selected concurrency without reopening the benchmark', async () => {
+		const { site, field } = page(undefined, '?replay=8', 'inferencex-dsr1-tp8');
+		try {
+			expect(field('replay-point').value).toBe('8');
+			expect(field('replay').hasAttribute('open')).toBeTrue();
+			field('replay').querySelector('summary')!.click();
+			await site.happyDOM.waitUntilComplete();
+			const params = new URLSearchParams(site.location.search);
+			expect(params.has('closed', 'replay')).toBeTrue();
+			expect(params.get('replay')).toBe('8');
+		} finally {
+			await site.happyDOM.close();
+		}
+	});
+
+	test('a worker command anchor keeps the selected node after changing tabs', async () => {
+		const { field, site } = page(undefined, '#start-1', modelChoice(`${SGLANG_ROOT}Qwen/Qwen3.8`).id);
+		try {
+			const link = new URL(site.location.href);
+			expect(link.searchParams.get('node')).toBe('1');
+			link.hash = '';
+			link.searchParams.set('tab', 'history');
+			site.history.replaceState(null, '', link.href);
+			site.dispatchEvent(new site.PopStateEvent('popstate'));
+			expect(field('serve-copy').dataset.copyCommandText).toContain('--node-rank 1');
+		} finally {
+			await site.happyDOM.close();
+		}
+	});
+
+	test('history traversal restores the original estimate, command and disclosures', async () => {
+		const { field, site, change } = page(undefined, '?tab=details', 'qwen3-8b');
+		try {
+			const original = field('command').textContent;
+			field('sglang').click();
+			field('fp8').click();
+			change('context', '16384');
+			change('sequences', '7');
+			field('cloud-init').querySelector('summary')!.click();
+			await site.happyDOM.waitUntilComplete();
+			expect(field('command').textContent).toContain('--max-running-requests 7');
+			site.history.replaceState(null, '', '?tab=details');
+			site.dispatchEvent(new site.PopStateEvent('popstate'));
+			expect(field('command').textContent).toBe(original);
+			expect(field('cloud-init').hasAttribute('open')).toBeFalse();
+		} finally {
+			await site.happyDOM.close();
+		}
+	});
+
 	test('shows and copies the selected Qwen machine’s launch command', async () => {
-		const { site, field, change, settled } = page();
+		const { site, field, change } = page(undefined, '', modelChoice(`${SGLANG_ROOT}Qwen/Qwen3.8`).id);
 		const checkCommand = async (rank: number, label: string) => {
 			const command = field('serve').textContent;
 			expect(field('serve-label').textContent).toContain(label);
@@ -1479,8 +1372,6 @@ describe('Recipes workbench', () => {
 			expect(await site.navigator.clipboard.readText()).toBe(command);
 		};
 		try {
-			change('model', `${SGLANG_ROOT}Qwen/Qwen3.8`, 'change');
-			await settled();
 			await checkCommand(0, 'Head node');
 			change('node', '1', 'change');
 			await checkCommand(1, 'Worker 1');
@@ -1519,7 +1410,6 @@ describe('Recipes workbench', () => {
 			await settled();
 			expect(field('lookup-status').textContent).toContain('complete set of safetensors');
 			expect(field('repo').getAttribute('aria-describedby')).toContain('fit-lookup-status');
-			expect(field('import').hasAttribute('open')).toBe(true);
 			expect(field('repo').getAttribute('aria-invalid')).toBe('true');
 			expect(field('result').hidden).toBe(true);
 			change('repo', CUSTOM);
@@ -1532,7 +1422,7 @@ describe('Recipes workbench', () => {
 	});
 
 	test('updates layout, command and price, and suppresses impossible setups', async () => {
-		const { site, field, change } = page();
+		const { site, field, change } = page(undefined, '', modelChoice(FIT_MODELS[0].id).id);
 		try {
 			expect(field('rate').textContent).toBe('$2.99/hr');
 			expect(field('demo').getAttribute('href')).toBe('/private-inference/deepseek-r1');
@@ -1551,17 +1441,15 @@ describe('Recipes workbench', () => {
 			expect(field('command').textContent).toBe('');
 			expect(field('bar-remaining').hidden).toBe(true);
 			expect(field('detail-cache').textContent).toBe('1374.4 GB · 89.5% of 1536 GB');
-			change('model', 'Qwen/Qwen3-8B', 'change');
-			expect(field('title').textContent).toBe('Memory estimate: 4 × MI300X');
+			change('sequences', '1');
 			expect(field('bar-remaining').hidden).toBe(false);
-			expect(field('demo').getAttribute('href')).toBe('/private-inference/qwen3');
 			expect(field('launch').hidden).toBe(false);
-			expect(field('command').textContent).toContain('vllm serve Qwen/Qwen3-8B');
+			expect(field('command').textContent).toContain(FIT_MODELS[0].id);
 		} finally {
 			await site.happyDOM.close();
 		}
 	});
-	test('validates custom URLs and restores the preset without a second lookup', async () => {
+	test('validates custom URLs and clears the result when editing the ID', async () => {
 		const { site, field, calls, submit, change, settled } = page();
 		try {
 			change('repo', 'https://example.com/other/model');
@@ -1577,12 +1465,7 @@ describe('Recipes workbench', () => {
 			expect(field('name').textContent).toBe(CUSTOM);
 			expect(field('command').textContent).toContain(`--revision ${SHA}`);
 			expect(field('cloud-init').hidden).toBe(true);
-			change('model', FIT_MODELS[0].id, 'change');
-			expect(field('cloud-init').hidden).toBe(false);
-			expect(field('command').textContent).toContain(`--revision ${FIT_MODELS[0].revision}`);
 			expect(calls).toEqual([`${ORIGIN}${MODEL_LOOKUP_PATH}`]);
-			expect(field('lookup').hidden).toBe(false);
-			expect(field('repo').value).toBe(FIT_MODELS[0].id);
 			change('repo', 'another/model');
 			expect(field('result').hidden).toBe(true);
 		} finally {

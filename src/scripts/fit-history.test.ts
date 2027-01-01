@@ -3,10 +3,11 @@ import { describe, expect, test } from 'bun:test';
 import { Window as TestWindow } from 'happy-dom';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { RecipeHistory, RecipeTabs } from '@/components/RecipeHistory.tsx';
+import { HistoryMeasurements } from '@/components/RecipeHistory.tsx';
 import type { ModelChoice } from '@/lib/fit-directory.ts';
 import type { FitHistory, HistoryEvent, StreamingPoint } from '@/lib/fit-history.ts';
-import { setupRecipeHistory } from '@/scripts/fit-history.ts';
+import { setupHistoryMeasurements } from '@/scripts/fit-history.ts';
+import { testAttribution } from '@/lib/fit-history.ts';
 
 const recipe: ModelChoice = {
 	id: 'llama-cpp-step-3-5-flash-int4',
@@ -50,13 +51,9 @@ const localTime = (iso: string) =>
 	new Date(iso).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'medium' });
 
 function fixture(suffix = '') {
-	const site = new TestWindow({ url: `https://recipes.hotaisle.app/workbench${suffix}` });
+	const site = new TestWindow({ url: `https://recipes.hotaisle.app/models/step-3-5-flash-int4${suffix}` });
 	const doc = site.document as unknown as Document;
-	doc.body.innerHTML = `<div id="fit-workspace">
-		${renderToStaticMarkup(createElement(RecipeTabs))}
-		<div id="fit-output"><input aria-label="Context" value="16384"></div>
-		${renderToStaticMarkup(createElement(RecipeHistory))}
-	</div>`;
+	doc.body.innerHTML = `<a href="?tab=history">All runs</a><div id="fit-history">${renderToStaticMarkup(createElement(HistoryMeasurements))}</div>`;
 	const pending: { url: string; signal: AbortSignal; resolve: (response: Response) => void }[] =
 		[];
 	Object.assign(site, {
@@ -66,20 +63,13 @@ function fixture(suffix = '') {
 			return promise;
 		},
 	});
-	const show = setupRecipeHistory(doc, site as unknown as Window);
-	const panel = doc.querySelector<HTMLElement>('#fit-history');
-	const overview = doc.querySelector<HTMLElement>('#fit-output');
-	const historyTab = doc.querySelector<HTMLButtonElement>('#fit-history-tab');
-	const overviewTab = doc.querySelector<HTMLButtonElement>('#fit-overview-tab');
-	const retry = doc.querySelector<HTMLButtonElement>('#fit-history-retry');
-	if (!(panel && overview && historyTab && overviewTab && retry)) {
-		throw new Error('Missing history view');
-	}
-	const toggle = async () => {
-		const tab = panel.hidden ? historyTab : overviewTab;
-		tab.click();
-		await site.happyDOM.waitUntilComplete();
+	const panel = doc.getElementById('fit-history')!;
+	const retry = doc.querySelector<HTMLButtonElement>('#fit-history-retry')!;
+	const measurements = setupHistoryMeasurements(doc, site as unknown as Window, doc.querySelector('a')!);
+	const show = (choice?: ModelChoice) => {
+		measurements.select(choice && { ...choice, hasTestedLauncher: !!choice.benchmarks?.testedLauncher });
 	};
+	const toggle = () => { void measurements.load(); };
 	const reply = async (index: number, data: FitHistory | Response) => {
 		pending[index].resolve(data instanceof Response ? data : Response.json(data));
 		await site.happyDOM.waitUntilComplete();
@@ -87,9 +77,6 @@ function fixture(suffix = '') {
 	return {
 		doc,
 		panel,
-		overview,
-		historyTab,
-		overviewTab,
 		pending,
 		retry,
 		show,
@@ -100,19 +87,8 @@ function fixture(suffix = '') {
 }
 
 describe('Recipe history view', () => {
-	test('navigates tabs without fetching until activation or resetting the calculator', async () => {
-		const {
-			doc,
-			show,
-			toggle,
-			reply,
-			site,
-			pending,
-			panel,
-			overview,
-			historyTab,
-			overviewTab,
-		} = fixture(`?model=${recipe.id}&sequences=8#share`);
+	test('loads the selected experiment only on demand and reuses its measurements', async () => {
+		const { show, toggle, reply, site, pending, panel } = fixture('?sequences=8&tab=history');
 		try {
 			const initial = site.location.href;
 			const entries = site.history.length;
@@ -120,37 +96,18 @@ describe('Recipe history view', () => {
 			const data = history(recipe);
 			data.events[0].kind = 'experiment';
 			data.events[0].latestExperiment = true;
-			overviewTab.focus();
-			site.document.activeElement?.dispatchEvent(
-				new site.KeyboardEvent('keydown', { key: 'ArrowRight' })
-			);
-			expect(doc.activeElement).toBe(historyTab);
-			expect(overviewTab.getAttribute('aria-selected')).toBe('true');
-			expect(overview.hidden).toBe(false);
-			expect(panel.hidden).toBe(true);
 			expect(pending).toHaveLength(0);
-			expect(site.location.href).toBe(initial);
 			await toggle();
-			expect(site.location.search).toBe(`?model=${recipe.id}&sequences=8&tab=history`);
-			expect(site.location.hash).toBe('#share');
 			await reply(0, data);
-			expect(panel.hidden).toBe(false);
-			expect(overview.hidden).toBe(true);
-			expect(historyTab.getAttribute('aria-selected')).toBe('true');
 			expect(panel.querySelector('li h4')?.textContent).toBe('Passed');
 			expect(panel.querySelector('li')?.textContent).toContain('Experiment');
 			expect(panel.querySelector('li')?.textContent).toContain('1,024.98');
-			expect(doc.querySelector<HTMLElement>('#fit-workspace')?.hidden).toBe(false);
 			expect(panel.querySelector('#fit-history-comparisons details')).toBeNull();
 			expect(panel.querySelector('#fit-history-comparisons p')?.textContent).toBe(
 				'No controlled results.'
 			);
 			await toggle();
-			expect(panel.hidden).toBe(true);
-			expect(overview.hidden).toBe(false);
 			expect(site.location.href).toBe(initial);
-			await toggle();
-			expect(doc.querySelector('input')?.value).toBe('16384');
 			expect(site.history.length).toBe(entries);
 			expect(pending).toHaveLength(1);
 		} finally {
@@ -413,9 +370,12 @@ describe('Recipe history view', () => {
 			const note = panel.querySelector('#fit-history-recipe');
 			expect(note?.textContent).toContain('llama.cpp b1234 command from Details');
 			expect(note?.textContent).toContain('current recipe uses b1235 and hasn’t been tested');
+			expect(testAttribution(data.events)).toContain('Hot Aisle’s MI300X GPUs');
 			show(blocked);
+			await toggle();
 			await reply(1, history(blocked));
 			expect(note?.textContent).toBe('');
+			expect(testAttribution(history(blocked).events)).toBeFalsy();
 		} finally {
 			await site.happyDOM.close();
 		}
@@ -551,6 +511,7 @@ describe('Recipe history view', () => {
 
 			show(blocked);
 			expect(note?.textContent).toBe('');
+			await toggle();
 			await reply(1, new Response(null, { status: 503 }));
 			expect(panel.textContent).not.toContain('2 × MI300X');
 		} finally {
@@ -940,10 +901,11 @@ describe('Recipe history view', () => {
 			configuration: 1,
 		}));
 		data.events[9].energy = { 1: { watts: '300', joulesPerToken: '2.97' } };
-		const original = fixture('?tab=history&source=guide#models');
+		const original = fixture('?tab=history&compare=1&source=guide');
 		let link: string;
 		try {
 			original.show(recipe);
+			original.toggle();
 			await original.reply(0, data);
 			const { panel, site } = original;
 			const heading = panel.querySelector('#fit-history-performance:not([hidden]) > h3');
@@ -954,7 +916,8 @@ describe('Recipe history view', () => {
 			link = site.location.search + site.location.hash;
 			expect(link).not.toContain('open=performance');
 			expect(link).toContain('source=guide');
-			expect(link).toEndWith('#models');
+			expect(link).toContain('tab=history');
+			expect(link).not.toContain('#');
 		} finally {
 			await original.site.happyDOM.close();
 		}
@@ -962,6 +925,7 @@ describe('Recipe history view', () => {
 		const restored = fixture(link);
 		try {
 			restored.show(recipe);
+			restored.toggle();
 			await restored.reply(0, data);
 			const { panel } = restored;
 			const group = panel.querySelector('#fit-history-trends > article');
@@ -986,47 +950,22 @@ describe('Recipe history view', () => {
 		}
 	});
 
-	test.each([
-		{ query: '?tab=history', selected: true },
-		{ query: '?tab=history&tab=history', selected: false },
-		{ query: '?tab=unknown', selected: false },
-	])('restores the selected recipe tab from $query', async ({ query, selected }) => {
-		const { panel, overview, show, pending, reply, site } = fixture(query);
-		try {
-			show(recipe);
-			expect(panel.hidden).toBe(!selected);
-			expect(overview.hidden).toBe(selected);
-			expect(pending).toHaveLength(selected ? 1 : 0);
-			expect(site.location.search).toBe(selected ? '?tab=history' : '');
-			if (selected) {
-				await reply(0, history(recipe));
-				expect(panel.textContent).toContain('1,024.98');
-			}
-		} finally {
-			await site.happyDOM.close();
-		}
-	});
-
 	test('ignores late results even if the fetch implementation ignores cancellation', async () => {
-		const { doc, panel, overview, pending, show, toggle, reply, site } = fixture();
+		const { panel, pending, show, toggle, reply, site } = fixture();
 		try {
 			show(recipe);
 			expect(pending).toHaveLength(0);
 			await toggle();
 			show(blocked);
 			expect(pending[0].signal.aborted).toBe(true);
+			await toggle();
 			expect(pending[1].url).toBe('/recipe-history/vllm-stepfun-ai-step-3.5-flash-int4.json');
 			await reply(1, history(blocked));
 			await reply(0, history(recipe));
 			expect(panel.textContent).toContain('Unavailable');
 			expect(panel.textContent).toContain('No launch.');
 			expect(panel.textContent).not.toContain('tokens/s');
-			show({ ...recipe, id: 'estimate', value: recipe.checkpoint });
-			expect(site.location.search).toBe('');
-			expect(panel.hidden).toBe(true);
-			expect(overview.hidden).toBe(false);
-			expect(overview.hasAttribute('role')).toBe(false);
-			expect(doc.querySelector<HTMLElement>('#fit-tabs')?.hidden).toBe(true);
+			show();
 			expect(panel.querySelector('li')).toBeNull();
 			expect(pending).toHaveLength(2);
 		} finally {
@@ -1071,7 +1010,6 @@ describe('Recipe history view', () => {
 				'2026-12-27T21:28:12Z'
 			);
 			show();
-			expect(panel.hidden).toBe(true);
 			expect(panel.querySelector('table')).toBeNull();
 		} finally {
 			await site.happyDOM.close();

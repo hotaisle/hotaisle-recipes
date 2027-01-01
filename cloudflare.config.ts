@@ -14,7 +14,8 @@ export default defineConfig(({ mode }) => ({
       notFoundHandling: '404-page',
       runWorkerFirst: [
         '/', '/models/*', '/training', '/training/*', '/tinygrad', '/tinygrad/*',
-        '/security', '/workbench', '/private-inference', '/private-inference/*', '/api/*',
+        '/security', '/import', '/import/', '/workbench', '/workbench/', '/workbench.md',
+        '/private-inference', '/private-inference/*', '/api/*',
       ],
     },
     env: {

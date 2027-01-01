@@ -8,7 +8,7 @@ const discovery = '</llms.txt>; rel="index"; type="text/plain", </catalog.json>;
 function markdownPath(path: string) {
   if (path === '/') return '/llms.txt';
   const kind = pageType(path);
-  if (kind === 'security' || kind === 'workbench' || kind === 'demo' || kind === 'training-directory') return `${path}.md`;
+  if (kind === 'security' || kind === 'import' || kind === 'demo' || kind === 'training-directory') return `${path}.md`;
   if (kind === 'training') return '/recipes/tinygrad.md';
   if (Object.hasOwn(routes, path)) return `/recipes/${routes[path].selection}.md`;
 }
@@ -39,7 +39,7 @@ export async function servePage(request: Request, path: string, assets: FetcherL
   if (!file) return assets.fetch(request);
 
   const markdown = wantsMarkdown(request.headers.get('Accept'));
-  // Never forward a Workbench query, user credentials, or an arbitrary destination.
+  // Never forward import settings, user credentials, or an arbitrary destination.
   const asset = markdown ? new Request(origin + file, { method, redirect: 'manual' }) : request;
   const response = await assets.fetch(asset);
   if (!response.ok && response.status !== 304) {

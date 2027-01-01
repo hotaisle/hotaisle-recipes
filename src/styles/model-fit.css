@@ -1,14 +1,12 @@
 @media (scripting: none) {
 	[data-fit-calculator][inert],
 	[data-fit-calculator] [data-copy-command-button],
-	#fit-model-label,
-	#fit-model-search,
 	#fit-settings,
 	#fit-workload,
-	#fit-import,
+	#fit-lookup,
 	#fit-cloud-init,
 	#fit-node-picker,
-	#fit-configuration {
+	#fit-sglang-options {
 		display: none;
 	}
 }
@@ -24,12 +22,8 @@
 	display: none;
 }
 
-#fit-tabs {
-	margin-block: 1.25rem 1.75rem;
-}
-
 :is(#fit-result, #fit-history)
-	summary:not(:where(.benchmark-values > summary)) {
+	summary:not(:where(.benchmark-values > summary, .tool-row > summary)) {
 	min-block-size: 3rem;
 	padding-block: 0.75rem;
 	font-size: 1rem;
@@ -128,10 +122,6 @@ li:is(:last-child, :has(+ li > h3)) > .fit-run::before {
 	.fit-run-metrics > span:not(:first-child) {
 		justify-content: space-between;
 	}
-}
-
-:where(#fit-model-options:not([hidden])) + p {
-	display: none;
 }
 
 .fit-comparison {
@@ -334,14 +324,6 @@ li:is(:last-child, :has(+ li > h3)) > .fit-run::before {
 		border-inline-end: 1px solid var(--border);
 	}
 
-	&[data-reference] .fit-dot-track::before {
-		position: absolute;
-		inset-block: 0;
-		inset-inline-start: var(--reference);
-		content: "";
-		border-inline-start: 1px dashed var(--hot-orange-contrast);
-	}
-
 	.fit-dot-track::after {
 		position: absolute;
 		inset-block-start: 50%;
@@ -455,61 +437,7 @@ li:is(:last-child, :has(+ li > h3)) > .fit-run::before {
 	}
 }
 
-#fit-model-options [role="option"]:not([hidden]) {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) fit-content(40%);
-	column-gap: 0.5rem;
-	align-items: center;
-	min-block-size: 44px;
-	padding: 0.25rem 0.75rem;
-	font-weight: 500;
-	line-height: 1.25;
-	overflow-wrap: anywhere;
-	cursor: pointer;
-}
-
-#fit-model-options [data-family-start] {
-	border-block-start: 1px solid var(--border);
-}
-
-#fit-model-options [role="option"] > span {
-	display: flex;
-	grid-column: 1;
-	gap: 0.625rem;
-	align-items: center;
-}
-
-#fit-model-options small {
-	grid-column: 1;
-	font-size: 0.875rem;
-	font-weight: 400;
-	color: var(--muted-foreground);
-}
-
-#fit-model-options [role="option"]:hover {
-	background: var(--muted);
-}
-
-#fit-model-options [role="option"]:is([aria-selected="true"], [data-active]) {
-	background: color-mix(in srgb, var(--hot-orange-contrast) 10%, var(--card));
-}
-
-#fit-model-options [data-active] {
-	box-shadow: inset 3px 0 var(--hot-orange-contrast);
-}
-
-#fit-model-options [aria-selected="true"] > span::after {
-	flex: none;
-	inline-size: 0.5rem;
-	block-size: 0.875rem;
-	content: "";
-	border: solid var(--hot-orange-contrast);
-	border-width: 0 2px 2px 0;
-	transform: translateY(-0.125rem) rotate(45deg);
-}
-
 .fit-tested:not([hidden]),
-.fit-untested,
 .fit-tools:not([hidden]) {
 	display: inline-block;
 	max-width: 100%;
@@ -521,23 +449,9 @@ li:is(:last-child, :has(+ li > h3)) > .fit-run::before {
 	background: var(--accent);
 }
 
-.fit-untested,
 .fit-tools:not([hidden]) {
 	color: var(--foreground);
 	background: var(--muted);
-}
-
-#fit-model-options strong {
-	justify-self: end;
-	padding-block: 0.0625rem;
-}
-
-#fit-model-options .fit-tested {
-	grid-area: 1 / 2;
-}
-
-#fit-model-options .fit-tools {
-	grid-area: 2 / 2;
 }
 
 #fit-hardware strong {
@@ -625,34 +539,6 @@ li:is(:last-child, :has(+ li > h3)) > .fit-run::before {
 }
 
 @supports (position-area: block-start) {
-	#fit-model {
-		anchor-name: --model-search;
-	}
-
-	#fit-model-label {
-		anchor-name: --model-label;
-	}
-
-	/* Leave room for the sticky header and keep Tested first reachable. */
-	@position-try --above-model-label {
-		max-height: min(32rem, 55dvh, 100% - 5.5rem);
-		position-anchor: --model-label;
-		position-area: block-start;
-	}
-
-	#fit-model-popup {
-		position: fixed;
-		inset: auto;
-		width: anchor-size(width);
-		max-height: min(32rem, 55dvh, 100% - 0.5rem);
-		margin-block: 0.25rem;
-		position-area: block-end;
-		position-anchor: --model-search;
-		position-try-order: most-block-size;
-		position-try-fallbacks: --above-model-label;
-		position-visibility: anchors-visible;
-	}
-
 	:is(.fit-memory-bar, .fit-setting-heading) [popover] {
 		inset: auto;
 		margin: 0 0.5rem;

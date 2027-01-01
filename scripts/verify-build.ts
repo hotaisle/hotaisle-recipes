@@ -17,7 +17,8 @@ const aliases = new Map(models.map(model => [model.path, defaultConfig(model).pa
 const demos = ['/private-inference', ...RECIPES.map(recipePath)];
 const tinygrad = '/training/tinygrad';
 const trainingPaths = ['', '/1', '/2', '/4', '/4-of-8'].map(suffix => tinygrad + suffix);
-const urls = new Set(['/', '/security', '/workbench', '/training', ...trainingPaths, ...demos, ...configurations.map(c => c.path)].map(path => origin + path));
+const guides = ['security', 'import'] as const;
+const urls = new Set(['/', ...guides.map(guide => `/${guide}`), '/training', ...trainingPaths, ...demos, ...configurations.map(c => c.path)].map(path => origin + path));
 const pending = new Set(urls);
 const mapUrls = Array.from(read('sitemap-0.xml').matchAll(/<loc>([^<]+)<\/loc>/gu), match => match[1]);
 assert.equal(mapUrls.length, urls.size, 'Incorrect sitemap size or duplicate URL');
@@ -25,9 +26,11 @@ assert.deepEqual(new Set(mapUrls), urls, 'Sitemap differs from public configurat
 const allRecipes = read('llms-full.txt');
 const summary = read('llms.txt');
 for (const asset of ['/catalog.json', '/llms-full.txt', '/security']) assert(summary.includes(origin + asset), asset);
-const guides = ['security', 'workbench'] as const;
+for (const doc of [summary, allRecipes]) assert(doc.includes(origin + '/import.md'), 'Missing model import guide');
 for (const guide of guides) {
-  const markdown = guideMarkdown(guide, read(`${guide}/index.html`));
+  const page = read(`${guide}/index.html`);
+  assert(page.includes(`href="${origin}/${guide}.md"`), `Missing Markdown alternate: ${guide}`);
+  const markdown = guideMarkdown(guide, page);
   writeFileSync(`${root}${guide}.md`, markdown);
 }
 const files = readdirSync(root, { recursive: true, withFileTypes: true });

@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { configurations, type Configuration } from '@/catalog.ts';
 import { launchWarning, recipeSummary } from '@/lib/serving-recipes.ts';
+import { PUBLISHER_CODE } from '@/lifecycle/safety.ts';
 import { trainingSteps } from '@/lifecycle/training.ts';
 import { sha256, type Artifact } from '@/manifest.ts';
 import { hardware, inline, link, selection, trainingHardware, trainingIndex } from '@/recipe-index.ts';
@@ -57,6 +58,9 @@ async function inferenceMarkdown(config: Configuration) {
   }
   sections.push(verification(files, !recipe));
   if (files.revision && files.revisionHref) sections.push(`- Model revision: [${files.revision}](${files.revisionHref})`);
+  if (config.recipe?.trustRemoteCode) {
+    sections.push(`**Before you rent or start the model:** ${PUBLISHER_CODE} Review the files at the model revision above. [What to check](${origin}/security#publisher-code)`);
+  }
   if (!recipe) {
     sections.push(`## ${workflow.title}`, literal(workflow.prompt));
     return sections.join('\n\n');

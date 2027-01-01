@@ -1,32 +1,9 @@
-import { History, ListChecks } from 'lucide-react';
-
 const PAGE_BUTTON =
 	'border-border hover:bg-muted min-h-11 cursor-pointer rounded-lg border px-3 text-sm font-medium disabled:cursor-default disabled:opacity-40';
 
-export function RecipeTabs() {
+export function HistoryMeasurements() {
 	return (
-		<div aria-label="Recipe details" className="tabs" hidden id="fit-tabs" role="tablist">
-			<button aria-controls="fit-output" aria-selected="true" id="fit-overview-tab" role="tab" type="button">
-				<ListChecks aria-hidden="true" size={18} /> Details
-			</button>
-			<button aria-controls="fit-history" aria-selected="false" id="fit-history-tab" role="tab" tabIndex={-1} type="button">
-				<History aria-hidden="true" size={18} /> History
-			</button>
-		</div>
-	);
-}
-
-export function RecipeHistory() {
-	return (
-		<div
-			aria-labelledby="fit-history-tab"
-			className="bg-card border-border @container border p-5 text-sm wrap-anywhere sm:p-7"
-			hidden
-			id="fit-history"
-			role="tabpanel"
-		>
-			<h2 className="font-display text-2xl font-semibold">Performance and recipe history</h2>
-			<p className="mt-2 font-medium" id="fit-history-model" />
+		<>
 			<small
 				className="text-muted-foreground mt-1 block text-sm empty:hidden"
 				id="fit-history-revision"
@@ -85,6 +62,6 @@ export function RecipeHistory() {
 				<summary>How to read the measurements</summary>
 				<p className="text-muted-foreground pb-3 leading-relaxed" id="fit-history-method" />
 			</details>
-		</div>
+		</>
 	);
 }

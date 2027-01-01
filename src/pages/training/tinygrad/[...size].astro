@@ -32,7 +32,7 @@ const billing = row.bareMetal ? `Billing covers all ${row.allocated} GPUs on the
   <article class="wrap detail">
     <div class="heading-row crumbs">
       <a class="quiet" href={trainingPage.path} data-event="training"><ArrowLeft size={16} aria-hidden="true"/> Training</a>
-      <a class="quiet jump" href="#details" data-event="details">AI prompt</a>
+      <a class="quiet jump" href="?tab=details" data-event="details">AI prompt</a>
       <button class="quiet" type="button" data-copy="permalink" data-event="copy-link"><Link2 size={17} aria-hidden="true"/><span>Copy link</span><span data-copy-feedback role="status"></span></button>
     </div>
     <div class="model-heading"><div>
@@ -58,7 +58,7 @@ const billing = row.bareMetal ? `Billing covers all ${row.allocated} GPUs on the
           <button type="button" role="tab" id="tab-history" aria-selected="false" aria-controls="history" data-event="history"><History aria-hidden="true" size={18}/> History <span>{attempts.length}</span></button>
         </div>
         <section id="details" class="pane" role="tabpanel" aria-labelledby="tab-details" tabindex="0">
-          <div class="heading-row"><h2>Train with an agent</h2><a class="text-link" href="#performance" data-event="history">Compare runs</a></div>
+          <div class="heading-row"><h2>Train with an agent</h2><a class="text-link" href="?tab=history" data-event="history">Compare runs</a></div>
           <div class="specs">
             <div><small>Training</small>{row.training.toFixed(2)} s</div><div><small>Python command</small>{row.command.toFixed(2)} s</div>
             <div><small>Training tokens/s</small>{row.throughput}</div><div><small>Canonical loss</small>{row.canonical.toFixed(4)}</div>

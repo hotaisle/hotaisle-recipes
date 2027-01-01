@@ -166,7 +166,7 @@ function buildDirectory() {
 			live: true,
 			name: choice.label,
 			released: RELEASES[choice.checkpoint] ?? '',
-			url: `/workbench?model=${choice.id}`,
+			url: `/?model=${choice.id}`,
 		});
 	}
 	entries.sort(

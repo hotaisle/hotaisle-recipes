@@ -132,6 +132,74 @@ test('clears recipe dimensions on directory visits, then attributes selections t
   ]);
 });
 
+test('import navigation, lookup and estimates do not inherit catalog recipe demand', async () => {
+  const { env, events, points } = capture();
+  const page = '/import';
+  for (const event of [
+    { type: 'click', id: 'import', page: configuration, target: page, selection: 'sglang-deepseek-r1-0528' },
+    { ...view, page, id: 'import' },
+    { page, type: 'fit', id: 'model_started', visit, start: '1' },
+    { page, type: 'fit', id: 'model_success' },
+    { page, type: 'fit', id: 'fit_2', engine: 'vllm', chosen: '1', visit },
+    { ...cta, page, gpu: '2', estimate: '1' },
+  ]) expect((await handleMetrics(request(event), env)).status).toBe(204);
+  expect(points[0]).toMatchObject({ doubles: [1, 0], blobs: ['import', 'configuration', 'import', '', '', '', '', ''] });
+  expect(points[4]).toMatchObject({ doubles: [1, 2], blobs: ['fit_2', 'import', '', '', '', 'vllm', '', ''] });
+  expect(events).toContainEqual(expect.objectContaining({ kind: 'landing_view', creative: 'import' }));
+  expect(events).toContainEqual(expect.objectContaining({ kind: 'model_fit', action: 'lookup' }));
+  expect(events).toContainEqual(expect.objectContaining({ kind: 'fit_count', metrics: ['vllm', 'choose_vllm', 'calculated'] }));
+  expect(events).toContainEqual(expect.objectContaining({ kind: 'model_fit', action: 'rent_estimate' }));
+  expect(JSON.stringify(events)).not.toContain('recipe_count');
+});
+
+test.each([configuration, '/models/deepseek-r1-0528', '/models/qwen3-8b/inspect/qwen3-8b'])(
+  'attributes embedded calculations and estimate handoffs on %s to the result, not the default GPU count', async page => {
+    const { env, events, points } = capture();
+    for (const event of [
+      { page, type: 'fit', id: 'fit_2', engine: 'vllm', visit, start: '1' },
+      { page, type: 'fit', id: 'no_fit', engine: 'sglang', visit, counted: 'calculated' },
+      { page, type: 'impression', target: 'console', id: 'console', gpu: '2', estimate: '1' },
+      { ...cta, page, gpu: '2', estimate: '1', counted: 'rent_view' },
+    ]) expect((await handleMetrics(request(event), env)).status).toBe(204);
+    expect(points[0]).toMatchObject({ doubles: [1, 2] });
+    expect(points[1]).toMatchObject({ doubles: [1, 0] });
+    expect(events).toContainEqual(expect.objectContaining({ kind: 'model_fit', action: 'fit_2' }));
+    expect(events).toContainEqual(expect.objectContaining({ kind: 'fit_count', metrics: ['sglang', 'no_fit'] }));
+    expect(events).toContainEqual(expect.objectContaining({ kind: 'model_fit', action: 'rent_estimate' }));
+    expect(JSON.stringify(events)).not.toMatch(/rent_recipe|recipe_count/u);
+  },
+);
+
+test('initializing embedded launch tools does not double-count a model view as a second recipe load', async () => {
+  const { env, events } = capture();
+  const selection = 'sglang-deepseek-r1-0528';
+  for (const event of [
+    { type: 'view', page: configuration, id: 'configuration' },
+    { type: 'fit', page: configuration, id: 'loaded', selection },
+    { type: 'copy', page: configuration, id: 'copy-command', selection, visit },
+  ]) expect((await handleMetrics(request(event), env)).status).toBe(204);
+  expect(events).toEqual([
+    expect.objectContaining({ kind: 'fit_count', metrics: ['view'] }),
+    expect.objectContaining({ kind: 'recipe_count', recipe: selection, action: 'loaded' }),
+    expect.objectContaining({ kind: 'model_fit', action: 'launch_copy', visit }),
+    expect.objectContaining({ kind: 'fit_count', metrics: ['launch_copy'] }),
+    expect.objectContaining({ kind: 'recipe_count', recipe: selection, action: 'launch_copy' }),
+  ]);
+});
+
+test('rejects fit results and estimate handoffs on pages without a calculator', async () => {
+  const { env, events, points } = capture();
+  for (const page of ['/', '/workbench', '/security', '/training', '/training/tinygrad', '/private-inference/qwen3', '/models/secret']) {
+    for (const event of [
+      { page, type: 'fit', id: 'model_started', visit },
+      { page, type: 'fit', id: 'fit_4', engine: 'sglang', visit },
+      { ...cta, page, estimate: '1' },
+    ]) expect((await handleMetrics(request(event), env)).status).toBe(400);
+  }
+  expect(events).toEqual([]);
+  expect(points).toEqual([]);
+});
+
 test('rejects injected dimensions, off-catalog IDs, bogus paths, and attempts to spoof server evidence', async () => {
   const { events, points, env } = capture();
   for (const payload of [
@@ -139,7 +207,9 @@ test('rejects injected dimensions, off-catalog IDs, bogus paths, and attempts to
     { ...cta, id: 'sign_in_success' }, { ...cta, target: 'https://console.hotaisle.app/?gpus=4' },
     { ...cta, id: 'constructor' }, { ...cta, visit: 'not-a-reference' }, { ...cta, gpu: '3' },
     { ...cta, counted: 'rental_created' }, { ...cta, type: 'impression' },
-    { page: '/workbench', type: 'copy', id: 'copy-command', option: 'release', visit },
+    { page: '/import', type: 'copy', id: 'copy-command', option: 'release', visit },
+    { page: '/workbench', type: 'view', id: 'workbench' },
+    { page: '/', type: 'click', id: 'workbench', target: '/import' },
     { ...cta, sha256: 'a'.repeat(64) }, { ...cta, selection: 'unknown-model' }, { ...cta, model: 'constructor' },
     { ...cta, page: `${configuration}?auth=private` }, { ...cta, page: '/models/secret' },
     { ...view, page: '/tinygrad', id: 'training' }, { ...view, page: '/training', id: 'training' },
@@ -149,8 +219,12 @@ test('rejects injected dimensions, off-catalog IDs, bogus paths, and attempts to
     { page: '/', type: 'change', id: 'search', option: 'private' },
     { page: '/', type: 'change', id: 'gpu', option: ['1'] },
     { page: '/', type: 'click', id: 'link', visit },
-    { page: '/workbench', type: 'fit', id: 'rental_created', visit },
-    { page: '/workbench', type: 'fit', id: 'fit_4', engine: 'private', visit },
+    { page: '/import', type: 'fit', id: 'rental_created', visit },
+    { page: '/import', type: 'fit', id: 'fit_4', engine: 'private', visit },
+    { page: '/import', type: 'fit', id: 'model_started', engine: 'vllm', visit },
+    { page: configuration, type: 'fit', id: 'fit_4', visit },
+    { page: configuration, type: 'fit', id: 'fit_4', engine: 'sglang', selection: 'qwen3-8b' },
+    { ...cta, estimate: '1', id: 'history' }, { ...cta, estimate: 'private' },
   ]) {
     expect((await handleMetrics(request(payload), env)).status).toBe(400);
   }
