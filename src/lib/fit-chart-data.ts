@@ -186,9 +186,6 @@ export function recipeComparison(experiment: HistoryEvent, current: HistoryEvent
 function trendLabel(events: HistoryEvent[]) {
 	const [first] = events;
 	const labels: string[] = [];
-	if (first.configuration !== undefined) {
-		labels.push(`Configuration ${first.configuration}`);
-	}
 	if (events.some(({ status }) => status === 'current')) {
 		labels.push('Current recipe');
 	} else if (!first.configurationLabel) {

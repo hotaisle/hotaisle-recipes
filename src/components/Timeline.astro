@@ -31,10 +31,10 @@ const { choice } = config;
     const source = revisionUrl(event);
     const id = `run-${kind}-${sha256(JSON.stringify([event.at, engine, build, revision, event.configuration, event.workloadId, gpu])).slice(0,16)}`;
     const success = status === 'passed' || !!measuredAt;
-    return <li id={id} class:list={{ success, failed: status === 'failed' }}>
+    return <li id={id} data-configuration={event.configuration} class:list={{ success, failed: status === 'failed' }}>
       <div class="line-meta"><strong>{kind === 'catalog' ? 'Recipe' : kind === 'experiment' ? 'Experiment' : 'Earlier build'}: {status}</strong><a href={`#${id}`} data-event="history"><time datetime={when}>{runDate(when)}</time><Link2 size={14} aria-hidden="true"/></a></div>
       <h3>{engine} {build}</h3>
-      <p>{[gpu, event.bareMetal == null ? '' : event.bareMetal ? 'bare metal' : 'VM', event.precision, event.configurationLabel].filter(Boolean).join(', ')}</p>
+      <p>{[gpu, event.bareMetal == null ? '' : event.bareMetal ? 'bare metal' : 'VM', event.precision, event.configuration !== undefined && `Config ${event.configuration}`, event.configurationLabel].filter(Boolean).join(', ')}</p>
       {event.status === 'current' && !measuredAt && <p>Published configuration. No measurement recorded for this build.</p>}
       {detail && <p>{detail}</p>}
       {workload && <p>{workload}</p>}

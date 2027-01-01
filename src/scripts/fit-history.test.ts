@@ -415,7 +415,7 @@ describe('Recipe history view', () => {
 	});
 
 	test('compares a batch across configurations and includes older runs on the same reference', async () => {
-		const { panel, show, toggle, reply, site } = fixture();
+		const { doc, panel, show, toggle, reply, site } = fixture();
 		try {
 			show(recipe);
 			await toggle();
@@ -468,6 +468,11 @@ describe('Recipe history view', () => {
 					throughput: undefined,
 				});
 			}
+			doc.body.insertAdjacentHTML('beforeend', `<section id="history"><ol class="timeline">
+				<li id="run-catalog-current" data-configuration="1"><time datetime="${measuredAt}"></time></li>
+				<li id="run-historical-portable" data-configuration="2"><time datetime="${data.events[1].at}"></time></li>
+				<li id="run-historical-original" data-configuration="1"><time datetime="${earlier.at}"></time></li>
+			</ol></section>`);
 			await reply(0, data);
 			const note = panel.querySelector('#fit-history-failures');
 			expect(note?.textContent).toContain('3 failed attempts on 2 × MI300X');
@@ -480,8 +485,12 @@ describe('Recipe history view', () => {
 			expect(base.textContent).toContain('Sequence limit: 256');
 			expect(portable.textContent).toContain('Portable launcher · Sequence limit: 512');
 			expect(shared.textContent).toBe('1 × MI300X');
+			expect(Array.from(settings!.querySelectorAll('dt a'), link => link.getAttribute('href')))
+				.toEqual(['#run-catalog-current', '#run-historical-portable']);
 			const [alternate, current, original] =
 				panel.querySelectorAll<HTMLLIElement>('article li');
+			expect([alternate, current, original].map(row => row.querySelector('a')?.getAttribute('href')))
+				.toEqual(['#run-historical-portable', '#run-catalog-current', '#run-historical-original']);
 			const includeEarlier = panel.querySelector<HTMLInputElement>(
 				'article input[type="checkbox"]'
 			);

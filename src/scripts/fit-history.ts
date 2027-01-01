@@ -136,7 +136,7 @@ function replaySample(doc: Document, sample: ReplaySample, signal: AbortSignal) 
 	}
 	const card = doc.createElement('div');
 	const note = doc.createElement('p');
-	note.className = 'text-muted-foreground mt-2 text-sm';
+	note.className = 'text-muted-foreground my-3';
 	note.textContent = singleTurn
 		? 'One burst per request count after the chat checks. Each request replays one coding turn, not a full AgentX session. Timings can include first-use compilation. Total includes input and output tokens.'
 		: 'One burst per concurrency level after warm-up. Total includes input and output tokens. These are local samples, not the published InferenceX results.';
@@ -217,9 +217,11 @@ function percentileRow(body: HTMLTableSectionElement, label: string, values: His
 	}
 }
 
+const STREAM_NOTE_CLASS = 'text-muted-foreground text-pretty';
+
 function streamingTable(doc: Document, point: StreamingPoint, measured: string) {
 	const panel = doc.createElement('div');
-	panel.className = 'min-w-0 space-y-2';
+	panel.className = 'min-w-0 space-y-3';
 	const batch = batchLabel(point.concurrency);
 	const { scroll, table, body } = measurementTable(
 		doc,
@@ -234,7 +236,7 @@ function streamingTable(doc: Document, point: StreamingPoint, measured: string) 
 		percentileRow(body, label, values);
 	}
 	const note = doc.createElement('p');
-	note.className = 'text-muted-foreground text-pretty';
+	note.className = STREAM_NOTE_CLASS;
 	note.textContent = samplingNote(point);
 	panel.append(scroll, note);
 	return panel;
@@ -242,7 +244,7 @@ function streamingTable(doc: Document, point: StreamingPoint, measured: string) 
 
 function streamingKey(doc: Document, { points, schedulerPollMs }: StreamingMeasurement) {
 	const key = doc.createElement('p');
-	key.className = 'text-muted-foreground text-pretty';
+	key.className = STREAM_NOTE_CLASS;
 	if (points.some(({ ttftMs }) => ttftMs)) {
 		key.append(
 			'TTFT is time to the first token. TPOT averages time per output token after it. '
@@ -290,7 +292,7 @@ function streamingDetails(doc: Document, pass: StreamingMeasurement, signal: Abo
 			date.className = 'text-muted-foreground';
 			date.append('Measured ', timestamp(doc, testedAt));
 			const method = doc.createElement('p');
-			method.className = 'text-pretty';
+			method.className = STREAM_NOTE_CLASS;
 			method.textContent =
 				'Separate streaming pass with different prompts of the same length. Nearest-rank percentiles: p95 is the maximum below 20 samples and p99 below 100. The count (n) covers requests, gaps or scheduler samples with running or queued work.';
 			const tables = doc.createElement('div');
@@ -334,20 +336,26 @@ function statusStyle(status: HistoryEvent['status'], tested: boolean) {
 	return 'bg-muted';
 }
 
-function runOrigin(event: HistoryEvent, grouped: boolean) {
-	const labels: string[] = [];
-	if (event.supplemental) {
-		labels.push('Supplemental test');
-	} else if (event.kind !== 'catalog') {
-		labels.push(event.kind === 'experiment' ? 'Experiment' : 'Historical record');
-	}
-	if (!grouped && event.configuration !== undefined) {
-		labels.push(`Configuration ${event.configuration}`);
-	}
-	if (!grouped && event.configurationLabel) {
-		labels.push(event.configurationLabel);
-	}
-	return labels.join(' · ');
+function runOrigin(event: HistoryEvent) {
+	if (event.supplemental) return 'Supplemental test';
+	if (event.kind === 'catalog') return '';
+	return event.kind === 'experiment' ? 'Experiment' : 'Historical record';
+}
+
+// Match the server-rendered permalinks before filtering and sorting the measurements.
+const runIds = new WeakMap<HistoryEvent, string>();
+
+function configurationLink(doc: Document, event: HistoryEvent, prefix = 'Config') {
+	const label = `${prefix} ${event.configuration}`;
+	const id = runIds.get(event);
+	if (!id) return doc.createTextNode(label);
+	const link = doc.createElement('a');
+	link.href = `#${id}`;
+	link.dataset.event = 'history';
+	link.className = 'text-hot-orange-contrast whitespace-nowrap underline';
+	link.textContent = label;
+	link.setAttribute('aria-label', `${label}: view run from ${measurementDate(historyDate(event))}`);
+	return link;
 }
 
 function labelStatus(title: HTMLElement, event: HistoryEvent, currentTested: boolean) {
@@ -375,13 +383,19 @@ function runHeader(
 	const title = doc.createElement(grouped ? 'h5' : 'h4');
 	labelStatus(title, event, currentTested);
 	header.append(clock, title);
-	const label = runOrigin(event, grouped);
-	if (label) {
-		const origin = doc.createElement('span');
-		origin.className = 'font-medium';
-		appendConfiguration(origin, label);
-		header.append(origin);
+	const origin = doc.createElement('span');
+	origin.className = 'font-medium';
+	const label = runOrigin(event);
+	if (label) origin.append(label);
+	if (!grouped && event.configuration !== undefined) {
+		if (label) origin.append(' · ');
+		origin.append(configurationLink(doc, event, 'Configuration'));
 	}
+	if (!grouped && event.configurationLabel) {
+		if (origin.hasChildNodes()) origin.append(' · ');
+		appendConfiguration(origin, event.configurationLabel);
+	}
+	if (origin.hasChildNodes()) header.append(origin);
 	const config = grouped
 		? [`Build ${event.build}`]
 		: [event.engine, event.build, event.gpu, event.precision];
@@ -562,7 +576,7 @@ function explainRecipe(
 	const title = doc.createElement('strong');
 	title.textContent = 'Current recipe';
 	if (current.configuration) {
-		title.append(` (Configuration ${current.configuration})`);
+		title.append(' (', configurationLink(doc, current, 'Configuration'), ')');
 	}
 	intro.append(
 		title,
@@ -571,17 +585,18 @@ function explainRecipe(
 	target.append(intro);
 	const change = doc.createElement('p');
 	const name = experiment.configuration
-		? `Configuration ${experiment.configuration}`
+		? configurationLink(doc, experiment, 'Configuration')
 		: 'The experiment';
 	const patch = experiment.indexPatch;
 	if (patch) {
 		change.append(
-			`${name} replaced ${experiment.engine}’s ${patch.component} with the patch from `,
+			name,
+			` replaced ${experiment.engine}’s ${patch.component} with the patch from `,
 			pullRequestLink(doc, patch.project, patch.pr, `${experiment.engine} PR #${patch.pr}`),
 			'. The published command uses the original.'
 		);
 	} else {
-		change.textContent = `${name} passed, but its launch settings differ from the published command.`;
+		change.append(name, ' passed, but its launch settings differ from the published command.');
 	}
 	target.append(change);
 	const comparison = recipeComparison(experiment, current);
@@ -609,12 +624,12 @@ function showConfigurations(
 		return;
 	}
 	const doc = details.ownerDocument;
-	const add = (name: string, values: string[]) => {
+	const add = (name: string | Node, values: string[]) => {
 		const row = doc.createElement('div');
 		row.className = 'grid gap-x-4 gap-y-1 py-2 @sm:grid-cols-[9rem_1fr]';
 		const term = doc.createElement('dt');
 		term.className = 'font-semibold';
-		term.textContent = name;
+		term.append(name);
 		const description = doc.createElement('dd');
 		appendConfiguration(description, values.join(' · '));
 		row.append(term, description);
@@ -631,7 +646,8 @@ function showConfigurations(
 		const group = runs.get(Number(number));
 		const current = group?.find(({ status }) => status === 'current');
 		const event = current ?? group?.[0];
-		const values = [event?.configurationLabel ?? (current ? 'Current recipe' : 'Experiment')];
+		const origin = event && runOrigin(event);
+		const values = [event?.configurationLabel ?? (current ? 'Current recipe' : origin || 'Earlier build')];
 		if (event?.precision) {
 			values.push(event.precision);
 		}
@@ -640,7 +656,7 @@ function showConfigurations(
 				values.push(setting);
 			}
 		}
-		add(`Config ${number}`, values);
+		add(event ? configurationLink(doc, event) : `Config ${number}`, values);
 	}
 	if (shared.length) {
 		add('Shared settings', shared);
@@ -648,12 +664,15 @@ function showConfigurations(
 	rememberDisclosure(details, 'configurations', signal);
 }
 
-function trendHeader(doc: Document, timeline: ReturnType<typeof trendInfo>) {
+function trendHeader(doc: Document, timeline: ReturnType<typeof trendInfo>, event: HistoryEvent) {
 	const header = doc.createElement('header');
 	const row = doc.createElement('div');
 	row.className = 'flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1';
 	const title = doc.createElement('h4');
 	title.className = 'text-base font-semibold';
+	if (event.configuration !== undefined) {
+		title.append(configurationLink(doc, event, 'Configuration'), ' · ');
+	}
 	appendConfiguration(title, timeline.configuration);
 	const hardware = doc.createElement('span');
 	hardware.className = 'font-medium';
@@ -666,7 +685,7 @@ function trendHeader(doc: Document, timeline: ReturnType<typeof trendInfo>) {
 		workload.textContent = timeline.workload;
 		header.append(workload);
 	}
-	return header;
+	return { header, title };
 }
 
 function comparisonRun(
@@ -683,7 +702,7 @@ function comparisonRun(
 	if (event.status === 'current') {
 		labelStatus(title, event, options.currentTested);
 	} else {
-		const origin = runOrigin(event, true);
+		const origin = runOrigin(event);
 		appendConfiguration(
 			title,
 			event.configurationLabel ?? [origin, STATUS[event.status]].filter(Boolean).join(' · ')
@@ -691,10 +710,7 @@ function comparisonRun(
 	}
 	name.append(title);
 	if (event.configuration !== undefined) {
-		const config = doc.createElement('span');
-		config.className = 'text-muted-foreground';
-		config.textContent = `Config ${event.configuration}`;
-		name.append(config);
+		name.append(configurationLink(doc, event));
 	}
 	if (settings) {
 		const tag = doc.createElement('span');
@@ -751,14 +767,15 @@ function showTrend(
 	const timeline = trendInfo(group);
 	const article = doc.createElement('article');
 	article.className = 'fit-trend';
-	const heading = trendHeader(doc, timeline);
+	const reference = group.find((event) => event.status === 'current') ?? group[group.length - 1];
+	const { header, title } = trendHeader(doc, timeline, reference);
 	const note = doc.createElement('p');
 	note.className = 'text-muted-foreground mt-1';
 	note.textContent =
 		'Percentages compare each batch with the previous run of the same configuration.';
-	heading.append(note);
+	header.append(note);
 	const list = doc.createElement('ol');
-	list.setAttribute('aria-label', `${timeline.configuration} runs, newest first`);
+	list.setAttribute('aria-label', `${title.textContent} runs, newest first`);
 	for (let index = group.length - 1; index >= 0; index -= 1) {
 		const event = group[index];
 		if (remaining.delete(event)) {
@@ -767,7 +784,7 @@ function showTrend(
 			list.append(historyRow(doc, event, options, undefined, rates));
 		}
 	}
-	article.append(heading, list);
+	article.append(header, list);
 	target.append(article);
 }
 
@@ -906,6 +923,18 @@ function setupTimeline(doc: Document, site: Window) {
 	});
 	return (history?: FitHistory, choice?: HistoryChoice) => {
 		events = history?.events ?? [];
+		if (events.length) {
+			doc.querySelectorAll<HTMLElement>('#history .timeline > li').forEach((row, index) => {
+				const event = events[index];
+				if (
+					event?.configuration !== undefined &&
+					row.dataset.configuration === String(event.configuration) &&
+					row.querySelector('time')?.dateTime === historyDate(event)
+				) {
+					runIds.set(event, row.id);
+				}
+			});
+		}
 		const current = events.find(({ status }) => status === 'current');
 		const testedVersion = choice?.testedVersion;
 		currentTested = !!testedVersion && (!current?.build || current.build === testedVersion);
