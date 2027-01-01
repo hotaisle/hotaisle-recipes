@@ -14,6 +14,7 @@ import {
 	fitSteps,
 	gpus,
 	hasFitTools,
+	isCompatibilityGuide,
 	pageMarks,
 	pageType,
 	visitId,
@@ -222,6 +223,10 @@ function addFitCounters(event: Metric, metrics: string[]) {
 }
 
 function counters(event: Metric) {
+	// Keep guide landings and clicks, but don't include them in the rental funnel.
+	if (isCompatibilityGuide(event.page)) {
+		return [];
+	}
 	const metrics: string[] = [];
 	if (event.type === 'view' && event.page !== '/security') {
 		metrics.push('view');

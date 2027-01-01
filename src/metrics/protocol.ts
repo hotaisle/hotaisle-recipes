@@ -151,9 +151,13 @@ export function pageType(path: string) {
 	}
 }
 
+export function isCompatibilityGuide(page: string) {
+	return page === trellis.path;
+}
+
 // Call only after validating the page against the public routes.
 export function hasFitTools(page: string) {
-	return page === '/import' || (page.startsWith('/models/') && page !== trellis.path);
+	return page === '/import' || (page.startsWith('/models/') && !isCompatibilityGuide(page));
 }
 
 // Navigating to a directory or the importer clears the previous recipe's dimensions.

@@ -19,24 +19,28 @@ export function knownPage(path: string) {
 	return Boolean(pageType(path) && (!path.startsWith('/models/') || Object.hasOwn(routes, path)));
 }
 
-export function knownSelection({ page, type, estimate, model, selection, gpu }: Metric) {
+export function knownSelection({ page, type, model, selection, gpu, target }: Metric) {
 	const route = routes[page];
-	if (route && !route.selection) {
-		// A compatibility guide has a model, but no launch or rental configuration.
-		return !(selection || gpu) && (!model || model === route.model);
+	if (route) {
+		// Model pages supply their own dimensions. Guides have no rental configuration.
+		return (
+			(!model || model === route.model) &&
+			(!selection || selection === route.selection) &&
+			(!gpu || !!route.selection)
+		);
 	}
-	if (
-		route &&
-		(type === 'view' || type === 'fit' || estimate) &&
-		((model && model !== route.model) || (selection && selection !== route.selection))
-	) {
-		return false;
-	}
-	if (
-		model !== undefined &&
-		!(publicId.test(model) && Object.hasOwn(routes, `/models/${model}`))
-	) {
-		return false;
+	if (model !== undefined) {
+		const destination = target && routes[target];
+		if (
+			page !== '/' ||
+			type !== 'click' ||
+			gpu ||
+			!publicId.test(model) ||
+			!Object.hasOwn(routes, `/models/${model}`) ||
+			(destination && destination.model !== model)
+		) {
+			return false;
+		}
 	}
 	if (selection === undefined) {
 		return true;
