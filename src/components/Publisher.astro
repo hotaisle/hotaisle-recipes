@@ -1,0 +1,25 @@
+---
+import qwen from '@lobehub/icons-static-svg/icons/qwen-color.svg?url';
+import deepseek from '@lobehub/icons-static-svg/icons/deepseek-color.svg?url';
+import openai from '@lobehub/icons-static-svg/icons/openai.svg?url';
+import zai from '@lobehub/icons-static-svg/icons/zai.svg?url';
+import google from '@lobehub/icons-static-svg/icons/google-color.svg?url';
+import tencent from '@lobehub/icons-static-svg/icons/hunyuan-color.svg?url';
+import meta from '@lobehub/icons-static-svg/icons/meta-color.svg?url';
+import kimi from '@lobehub/icons-static-svg/icons/kimi-color.svg?url';
+import minimax from '@lobehub/icons-static-svg/icons/minimax-color.svg?url';
+import mistral from '@lobehub/icons-static-svg/icons/mistral-color.svg?url';
+import nvidia from '@lobehub/icons-static-svg/icons/nvidia-color.svg?url';
+import ibm from '@lobehub/icons-static-svg/icons/ibm.svg?url';
+import baidu from '@lobehub/icons-static-svg/icons/baidu-color.svg?url';
+import stepfun from '@lobehub/icons-static-svg/icons/stepfun-color.svg?url';
+import bytedance from '@lobehub/icons-static-svg/icons/bytedance-color.svg?url';
+import microsoft from '@lobehub/icons-static-svg/icons/microsoft-color.svg?url';
+const marks: Record<string, string> = { qwen, 'deepseek-ai': deepseek, openai, 'zai-org': zai, google, tencent, 'meta-llama': meta, 'meta-models': meta, moonshotai: kimi, minimaxai: minimax, mistralai: mistral, nvidia, 'ibm-granite': ibm, baidu, 'stepfun-ai': stepfun, 'bytedance-seed': bytedance, microsoft };
+interface Props { publisher: string; large?: boolean }
+const { publisher, large } = Astro.props;
+const src = marks[publisher.toLowerCase()];
+---
+<span class:list={['mark', { large }]} aria-hidden="true">
+  {src ? <img class:list={{mono: [ibm, openai, zai].includes(src)}} src={src} alt="" width="27" height="27"/> : publisher.slice(0, 2).toUpperCase()}
+</span>

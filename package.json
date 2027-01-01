@@ -1,0 +1,51 @@
+{
+  "name": "hotaisle-recipes",
+  "type": "module",
+  "private": true,
+  "packageManager": "bun@1.5.0",
+  "scripts": {
+    "dev": "bun run routes && bun run --parallel dev:site dev:worker",
+    "dev:site": "astro dev",
+    "dev:worker": "vite --port 4191 --strictPort",
+    "routes": "bun scripts/routes.ts",
+    "build": "bun run routes && astro build && bun scripts/verify-build.ts && vite build",
+    "preview": "vite build --mode development && vite preview --port 4188",
+    "check": "bun run routes && astro sync && tsc -p tsconfig.json",
+    "test": "bun run routes && bun test",
+    "ci": "bun audit && bun run check && bun test && bun run build",
+    "build:cloudflare": "bash scripts/cloudflare.sh build",
+    "deploy:cloudflare": "bash scripts/cloudflare.sh deploy"
+  },
+  "dependencies": {
+    "@astrojs/react": "7.1.13",
+    "@astrojs/sitemap": "3.7.8",
+    "@oddbird/popover-polyfill": "0.7.3",
+    "@tanstack/charts": "1.7.2",
+    "astro": "7.5.8",
+    "interestfor": "1.0.14",
+    "lucide-react": "1.98.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "2.2.3",
+    "@lobehub/icons-static-svg": "1.107.0",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "bun-types": "1.5.0",
+    "cf": "1.4.0",
+    "fontkit": "3.1.1",
+    "happy-dom": "21.0.4",
+    "sharp": "0.35.5",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.1.2",
+    "vite": "8.4.6"
+  },
+  "overrides": {
+    "css-what": "8.1.0",
+    "domutils": "4.1.2",
+    "ws": "8.23.4"
+  }
+}

@@ -1,0 +1,36 @@
+---
+import { ChartNoAxesCombined, Link2 } from 'lucide-react';
+import { runDate } from '@/lib/run-date.ts';
+import type { Configuration } from '@/catalog.ts';
+import { historyDate } from '@/lib/fit-history.ts';
+import { revisionUrl } from '@/scripts/fit-revision.ts';
+import { sha256 } from '@/manifest.ts';
+interface Props { config: Configuration }
+const { config } = Astro.props;
+const events = config.history?.events ?? [];
+---
+<div class="heading-row"><h2>Execution history</h2>
+  {events.length > 0 && <a class="quiet text-link" href={`/workbench?model=${config.id}&tab=history`} data-event="compare"><ChartNoAxesCombined size={17} aria-hidden="true"/> Compare runs</a>}
+</div>
+{!events.length && <p class="explain">No recorded runs for this configuration.</p>}
+<ol class="timeline">
+  {events.map(event => {
+    const { status, kind, build, detail, measuredAt, gpu, engine, revision, throughput, energy, validation, workload } = event;
+    const when = historyDate(event);
+    const source = revisionUrl(event);
+    const id = `run-${kind}-${sha256(JSON.stringify([event.at, engine, build, revision, event.configuration, event.workloadId, gpu])).slice(0,16)}`;
+    const success = status === 'passed' || !!measuredAt;
+    return <li id={id} class:list={{ success, failed: status === 'failed' }}>
+      <div class="line-meta"><strong>{kind === 'catalog' ? 'Recipe' : kind === 'experiment' ? 'Experiment' : 'Earlier build'}: {status}</strong><a href={`#${id}`} data-event="history"><time datetime={when}>{runDate(when)}</time><Link2 size={14} aria-hidden="true"/></a></div>
+      <h3>{engine} {build}</h3>
+      <p>{[gpu, event.bareMetal == null ? '' : event.bareMetal ? 'bare metal' : 'VM', event.precision, event.configurationLabel].filter(Boolean).join(', ')}</p>
+      {event.status === 'current' && !measuredAt && <p>Published configuration. No measurement recorded for this build.</p>}
+      {detail && <p>{detail}</p>}
+      {workload && <p>{workload}</p>}
+      {throughput && <div class="measurements">{throughput.map(([batch, rate]) => <div><small>{batch} {batch === 1 ? 'request' : 'requests'}</small><strong>{rate} <span>tok/s</span></strong>{energy?.[batch] && <small>{energy[batch].watts} W, {energy[batch].joulesPerToken} J/token</small>}</div>)}</div>}
+      {validation && <p><b>{validation.task}</b> {validation.facts.map(([key, value]) => `${key}: ${value}`).join(', ')}</p>}
+      {event.metrics?.map(metric => <p>{metric}</p>)}
+      {revision && <p class="revision">Revision <code>{source ? <a href={source} data-event="source" aria-label={`${event.checkpoint} revision ${revision}`}>{revision}</a> : revision}</code></p>}
+    </li>;
+  })}
+</ol>

@@ -1,0 +1,101 @@
+import { expect, test } from 'bun:test';
+import { origin } from '../site.ts';
+import worker from './index.ts';
+
+const configuration = '/models/deepseek-r1-0528/4/sglang/sglang-deepseek-r1-0528';
+const recipe = '/recipes/sglang-deepseek-r1-0528.md';
+const assets = new Map([
+  ['/', '<html>Catalog</html>'], ['/llms.txt', '# Agent index'],
+  [recipe, '# DeepSeek R1'], ['/recipes/qwen3-8b.md', '# Inspect only'],
+  ['/recipes/tinygrad.md', '# Training'], ['/security.md', '# Verification'], ['/workbench.md', '# Calculator'],
+  ['/private-inference.md', '# Demos'], ['/private-inference/qwen3.md', '# Private Qwen3'],
+]);
+
+async function visit(path: string, accept = 'text/markdown', method = 'GET', redirect = false) {
+  const calls: Request[] = [];
+  const request = new Request(origin + path, { method, headers: { Accept: accept, Authorization: 'Bearer private', Cookie: 'id=private' } });
+  const response = await worker.fetch(request, { ASSETS: {
+    async fetch(input: RequestInfo | URL, init?: RequestInit) {
+      const request = new Request(input, init);
+      calls.push(request);
+      if (redirect) return Response.redirect('https://example.org/', 302);
+      const path = new URL(request.url).pathname;
+      const body = assets.get(path);
+      if (!body) return new Response('Not found', { status: 404 });
+      return new Response(request.method === 'HEAD' ? null : body, { headers: {
+        'Content-Type': path === '/' ? 'text/html' : 'text/plain', Vary: 'Accept-Encoding', ETag: '"asset"',
+      } });
+    },
+  } }, { waitUntil() { throw new Error('Unexpected background work'); } });
+  return { calls, response };
+}
+
+test.each([
+  ['/', '# Agent index'], [configuration, '# DeepSeek R1'], ['/models/deepseek-r1-0528?utm_source=test', '# DeepSeek R1'],
+  ['/models/qwen3-8b/inspect/qwen3-8b', '# Inspect only'], ['/security', '# Verification'],
+  ['/workbench?recipe=https%3A%2F%2Fexample.org%2Fprivate', '# Calculator'],
+  ['/private-inference', '# Demos'], ['/private-inference/qwen3', '# Private Qwen3'],
+  ...['', '/1', '/2', '/4', '/4-of-8'].map(suffix => [`/tinygrad${suffix}`, '# Training']),
+])('serves the matching static document for %s without forwarding private state', async (path, content) => {
+  const { calls, response } = await visit(path);
+  expect(await response.text()).toBe(content);
+  expect(response.headers.get('Content-Type')).toBe('text/markdown; charset=utf-8');
+  expect(response.headers.get('Vary')).toBe('Accept-Encoding, Accept');
+  expect(response.headers.get('ETag')).toBe('"asset"');
+  expect(response.headers.get('Link')).toContain('</llms.txt>');
+  expect(response.headers.get('Content-Signal')).toBe('search=yes, ai-input=yes, ai-train=no');
+  expect(calls).toHaveLength(1);
+  expect(new URL(calls[0].url).origin).toBe(origin);
+  expect(new URL(calls[0].url).search).toBe('');
+  expect(calls[0].headers.has('Cookie') || calls[0].headers.has('Authorization')).toBe(false);
+});
+
+test.each(['', '*/*', 'text/*', 'text/html, */*;q=0.8', 'text/markdown;q=0, */*', 'text/markdown;q=0.4, text/*;q=0.8',
+  'text/markdown, text/html', 'text/html, text/markdown;q=.8', 'text/markdown;q=invalid', 'text/markdownx',
+  'application/json;note="a,text/markdown,b"'])('preserves HTML and advertises the alternate for Accept: %s', async accept => {
+  const { response } = await visit('/', accept);
+  expect(await response.text()).toBe('<html>Catalog</html>');
+  expect(response.headers.get('Content-Type')).toBe('text/html');
+  expect(response.headers.get('Vary')).toBe('Accept-Encoding, Accept');
+  expect(response.headers.get('Link')).toContain('rel="alternate"; type="text/markdown"');
+});
+
+test.each(['text/markdown, */*', 'TEXT/MARKDOWN; charset=utf-8; Q=0.9, text/html;q=0.1',
+  'text/html;q=0, */*, text/markdown;q=.5'])('honors an explicit Markdown preference for HEAD: %s', async accept => {
+  const { calls, response } = await visit(configuration, accept, 'HEAD');
+  expect(calls[0].method).toBe('HEAD');
+  expect(response.body).toBeNull();
+  expect(response.headers.get('Content-Type')).toStartWith('text/markdown');
+  expect(response.headers.get('Link')).toContain(`<${recipe}>; rel="alternate"`);
+});
+
+test.each([
+  ['/?model=sglang-deepseek-r1-0528&utm_source=a', `${configuration}?utm_source=a`],
+  ['/models/deepseek-r1-0528/4/sglang', configuration],
+  ['/models/deepseek-r1-0528?context=4096', '/workbench?model=sglang-deepseek-r1-0528&context=4096'],
+])('resolves %s before negotiating', async (path, target) => {
+  const { response, calls } = await visit(path);
+  expect(calls).toHaveLength(0);
+  expect(response.status).toBe(302);
+  expect(response.headers.get('Location')).toBe(origin + target);
+});
+
+test.each(['/tinygrad/8', '/tinygrad/4/extra', '/models/unknown', '/security/', '/models/unknown/inspect/qwen3-8b',
+  '/models/deepseek-r1-0528/1/sglang/sglang-deepseek-r1-0528', '/api/unknown'])('does not invent Markdown for %s', async path => {
+  const { response } = await visit(path);
+  expect(response.status).toBe(404);
+  expect(response.headers.has('Link')).toBe(false);
+});
+
+test('does not negotiate API requests or POST requests, or forward an asset redirect', async () => {
+  const api = await visit('/api/metrics');
+  expect(api.response.status).toBe(405);
+  expect(api.calls).toHaveLength(0);
+  const post = await visit('/', 'text/markdown', 'POST');
+  expect(post.calls[0].url).toBe(`${origin}/`);
+  expect(post.calls[0].method).toBe('POST');
+  const redirect = await visit('/security', 'text/markdown', 'GET', true);
+  expect(redirect.calls[0].redirect).toBe('manual');
+  expect(redirect.response.status).toBe(502);
+  expect(redirect.response.headers.has('Location')).toBe(false);
+});

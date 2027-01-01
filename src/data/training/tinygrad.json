@@ -1,0 +1,1224 @@
+{
+  "schemaVersion": 1,
+  "workloads": [
+    {
+      "id": "modded-nanogpt-anvil2-fineweb10b-gpt2-v1",
+      "task": "training",
+      "parameters": {
+        "dataset": "kjj0/fineweb10B-gpt2",
+        "revision": "889765ea1f903759787add96995d81171b632d0c",
+        "trainShards": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "validationShard": 0,
+        "validationTokens": 10485760,
+        "canonicalLossTarget": 3.28,
+        "canonicalMask": true,
+        "seed": 1234,
+        "steps": 1200,
+        "stages": [
+          {
+            "name": "s0_main",
+            "steps": 322,
+            "batchTokens": 131072
+          },
+          {
+            "name": "s1_main",
+            "steps": 360,
+            "batchTokens": 262144
+          },
+          {
+            "name": "s2_p14k",
+            "steps": 284,
+            "batchTokens": 393216
+          },
+          {
+            "name": "s2_p24k",
+            "steps": 146,
+            "batchTokens": 393216
+          },
+          {
+            "name": "s3_taper",
+            "steps": 68,
+            "batchTokens": 327680
+          },
+          {
+            "name": "s3_full",
+            "steps": 20,
+            "batchTokens": 131072
+          }
+        ]
+      }
+    }
+  ],
+  "revisions": [
+    {
+      "id": "tinygrad:modded-nanogpt:a9129bd8fdd3341b834e90ae783b0fd56ffd52dc:mi300x8",
+      "recipeId": "training:tinygrad-modded-nanogpt",
+      "kind": "experiment",
+      "source": "https://git.tinygrad.win/geohot/tinygrad/pulls/45",
+      "model": {
+        "checkpoint": "ANVIL2 (random initialization)",
+        "revision": "a9129bd8fdd3341b834e90ae783b0fd56ffd52dc"
+      },
+      "engine": {
+        "id": "tinygrad",
+        "commit": "a9129bd8fdd3341b834e90ae783b0fd56ffd52dc",
+        "image": "vllm/vllm-openai-rocm@sha256:3cb773d23f063afa86291ef75773cdd486154ddea94c213300f4ed7cc42b7af1",
+        "libraries": {
+          "numpy": "2.2.6",
+          "tiktoken": "0.12.0",
+          "rocm-sdk-core": "10.0.0",
+          "LLVM": "23.0git"
+        }
+      },
+      "accelerator": {
+        "model": "MI300X",
+        "count": 8
+      },
+      "launch": {
+        "runtime": "Docker",
+        "argv": [
+          "python3",
+          "examples/modded_nanogpt/train.py",
+          "--data_dir",
+          "/data"
+        ],
+        "environment": {
+          "DEV": "AMD",
+          "PYTHONPATH": ".",
+          "PYTHONDONTWRITEBYTECODE": "1",
+          "HOME": "/cache",
+          "TIKTOKEN_CACHE_DIR": "/cache/tiktoken",
+          "LLVM_PATH": "/usr/local/lib/python3.12/dist-packages/_rocm_sdk_devel/lib/llvm/lib/libLLVM.so"
+        },
+        "settings": {
+          "network": "none",
+          "shmSizeGiB": 16,
+          "interface": "KFD",
+          "memlock": "unlimited"
+        },
+        "setup": "Use the pinned source, verified FineWeb shards and cached GPT-2 tokenizer. Run the upstream tests before timing the trainer with time -p."
+      }
+    },
+    {
+      "id": "tinygrad:modded-nanogpt:a9129bd8fdd3341b834e90ae783b0fd56ffd52dc:mi300x8:python312-rocm-sdk-core",
+      "recipeId": "training:tinygrad-modded-nanogpt",
+      "kind": "experiment",
+      "source": "https://git.tinygrad.win/geohot/tinygrad/pulls/45",
+      "model": {
+        "checkpoint": "ANVIL2 (random initialization)",
+        "revision": "a9129bd8fdd3341b834e90ae783b0fd56ffd52dc"
+      },
+      "engine": {
+        "id": "tinygrad",
+        "commit": "a9129bd8fdd3341b834e90ae783b0fd56ffd52dc",
+        "image": "python:3.12-slim-trixie@sha256:c0f2c86bffc717a7b42cb53ff6022ff5f51f25f355ef496fca4b06b316e78fcd",
+        "libraries": {
+          "numpy": "2.2.6",
+          "tiktoken": "0.12.0",
+          "rocm-sdk-core": "10.0.0",
+          "LLVM": "23.0git",
+          "clang": "23.0.0git"
+        }
+      },
+      "accelerator": {
+        "model": "MI300X",
+        "count": 8
+      },
+      "launch": {
+        "runtime": "Docker",
+        "argv": [
+          "python3",
+          "examples/modded_nanogpt/train.py",
+          "--data_dir",
+          "/data"
+        ],
+        "environment": {
+          "DEV": "AMD",
+          "PYTHONPATH": ".:/cache/packages",
+          "PYTHONDONTWRITEBYTECODE": "1",
+          "HOME": "/cache",
+          "TIKTOKEN_CACHE_DIR": "/cache/tiktoken",
+          "LLVM_PATH": "/cache/packages/_rocm_sdk_core/lib/llvm/lib/libLLVM.so.23.0git",
+          "CC": "/cache/packages/_rocm_sdk_core/lib/llvm/bin/clang",
+          "COMGR_PATH": "/cache/packages/_rocm_sdk_core/lib/libamd_comgr.so.3",
+          "COMGR_3_PATH": "/cache/packages/_rocm_sdk_core/lib/libamd_comgr.so.3"
+        },
+        "settings": {
+          "network": "none",
+          "shmSizeGiB": 16,
+          "interface": "KFD",
+          "memlock": "unlimited"
+        },
+        "setup": "Verify the tinygrad archive and FineWeb shards, install hash-pinned binary wheels in the slim Python image and cache GPT-2 before enabling the GPUs. Run the upstream tests offline before timing the trainer with time -p."
+      }
+    },
+    {
+      "id": "tinygrad:modded-nanogpt:a9129bd8fdd3341b834e90ae783b0fd56ffd52dc:mi300x4:python312-rocm-sdk-core:subset-of-8:0a6a7e807668f01dbaef736e4668c7f7000a54d10a03671bf125c28f30c71619",
+      "recipeId": "training:tinygrad-modded-nanogpt",
+      "kind": "experiment",
+      "source": "https://git.tinygrad.win/geohot/tinygrad/pulls/45",
+      "model": {
+        "checkpoint": "ANVIL2 (random initialization)",
+        "revision": "a9129bd8fdd3341b834e90ae783b0fd56ffd52dc"
+      },
+      "engine": {
+        "id": "tinygrad",
+        "commit": "a9129bd8fdd3341b834e90ae783b0fd56ffd52dc",
+        "image": "python:3.12-slim-trixie@sha256:c0f2c86bffc717a7b42cb53ff6022ff5f51f25f355ef496fca4b06b316e78fcd",
+        "patches": [
+          "Scale final-stage gradient accumulation and n-gram buffers for the selected width without changing global batches."
+        ],
+        "libraries": {
+          "numpy": "2.2.6",
+          "tiktoken": "0.12.0",
+          "rocm-sdk-core": "10.0.0",
+          "LLVM": "23.0git",
+          "clang": "23.0.0git"
+        }
+      },
+      "accelerator": {
+        "model": "MI300X",
+        "count": 4
+      },
+      "launch": {
+        "runtime": "Docker",
+        "argv": [
+          "python3",
+          "examples/modded_nanogpt/train.py",
+          "--data_dir",
+          "/data",
+          "--gpus",
+          "4",
+          "--t_base",
+          "32768",
+          "--ga_schedule",
+          "2,2,2",
+          "--s3_taper_ga",
+          "2",
+          "--ngram_max_cache",
+          "900000"
+        ],
+        "environment": {
+          "DEV": "AMD",
+          "PYTHONPATH": ".:/cache/packages",
+          "PYTHONDONTWRITEBYTECODE": "1",
+          "HOME": "/cache",
+          "TIKTOKEN_CACHE_DIR": "/cache/tiktoken",
+          "LLVM_PATH": "/cache/packages/_rocm_sdk_core/lib/llvm/lib/libLLVM.so.23.0git",
+          "CC": "/cache/packages/_rocm_sdk_core/lib/llvm/bin/clang",
+          "COMGR_PATH": "/cache/packages/_rocm_sdk_core/lib/libamd_comgr.so.3",
+          "COMGR_3_PATH": "/cache/packages/_rocm_sdk_core/lib/libamd_comgr.so.3"
+        },
+        "settings": {
+          "network": "none",
+          "shmSizeGiB": 16,
+          "interface": "KFD",
+          "memlock": "unlimited",
+          "preparation": "download",
+          "imageReference": "python:3.12-slim-trixie@sha256:c0f2c86bffc717a7b42cb53ff6022ff5f51f25f355ef496fca4b06b316e78fcd",
+          "sourceChanges": [
+            {
+              "before": {
+                "train.py": "1ed475d0a6b0d475a5848ab251f99d71692e609b410fb2693d7b7ff81ffb801e"
+              },
+              "after": {
+                "train.py": "2ce7e873dab5f3e26237523195e5a5e91cc515d9ad823749d95256f5a9a550ee"
+              }
+            }
+          ]
+        },
+        "setup": "Download the verified archive, FineWeb shards and hash-pinned wheels, then cache GPT-2. Select four devices on an eight-GPU bare-metal allocation. Gate the source edits by SHA-256. Run the upstream tests offline before timing the trainer with time -p."
+      }
+    },
+    {
+      "id": "tinygrad:modded-nanogpt:a9129bd8fdd3341b834e90ae783b0fd56ffd52dc:mi300x4:python312-rocm-sdk-core:vm-offline:3273e8f8a579c03fd2d5b50fad181b204544dcd37e5650cc31bfcdf751cb0cd2",
+      "recipeId": "training:tinygrad-modded-nanogpt",
+      "kind": "experiment",
+      "source": "https://git.tinygrad.win/geohot/tinygrad/pulls/45",
+      "model": {
+        "checkpoint": "ANVIL2 (random initialization)",
+        "revision": "a9129bd8fdd3341b834e90ae783b0fd56ffd52dc"
+      },
+      "engine": {
+        "id": "tinygrad",
+        "commit": "a9129bd8fdd3341b834e90ae783b0fd56ffd52dc",
+        "image": "python:3.12-slim-trixie@sha256:c0f2c86bffc717a7b42cb53ff6022ff5f51f25f355ef496fca4b06b316e78fcd",
+        "patches": [
+          "Scale final-stage gradient accumulation and n-gram buffers for the selected width without changing global batches."
+        ],
+        "libraries": {
+          "numpy": "2.2.6",
+          "tiktoken": "0.12.0",
+          "rocm-sdk-core": "10.0.0",
+          "LLVM": "23.0git",
+          "clang": "23.0.0git"
+        }
+      },
+      "accelerator": {
+        "model": "MI300X",
+        "count": 4
+      },
+      "launch": {
+        "runtime": "Docker",
+        "argv": [
+          "python3",
+          "examples/modded_nanogpt/train.py",
+          "--data_dir",
+          "/data",
+          "--gpus",
+          "4",
+          "--t_base",
+          "32768",
+          "--ga_schedule",
+          "2,2,2",
+          "--s3_taper_ga",
+          "2",
+          "--ngram_max_cache",
+          "900000"
+        ],
+        "environment": {
+          "DEV": "AMD",
+          "PYTHONPATH": ".:/cache/packages",
+          "PYTHONDONTWRITEBYTECODE": "1",
+          "HOME": "/cache",
+          "TIKTOKEN_CACHE_DIR": "/cache/tiktoken",
+          "LLVM_PATH": "/cache/packages/_rocm_sdk_core/lib/llvm/lib/libLLVM.so.23.0git",
+          "CC": "/cache/packages/_rocm_sdk_core/lib/llvm/bin/clang",
+          "COMGR_PATH": "/cache/packages/_rocm_sdk_core/lib/libamd_comgr.so.3",
+          "COMGR_3_PATH": "/cache/packages/_rocm_sdk_core/lib/libamd_comgr.so.3"
+        },
+        "settings": {
+          "network": "none",
+          "shmSizeGiB": 16,
+          "interface": "KFD",
+          "memlock": "unlimited",
+          "preparation": "offline",
+          "imageReference": "sha256:c0f2c86bffc717a7b42cb53ff6022ff5f51f25f355ef496fca4b06b316e78fcd",
+          "sourceChanges": [
+            {
+              "before": {
+                "train.py": "1ed475d0a6b0d475a5848ab251f99d71692e609b410fb2693d7b7ff81ffb801e"
+              },
+              "after": {
+                "train.py": "2ce7e873dab5f3e26237523195e5a5e91cc515d9ad823749d95256f5a9a550ee"
+              }
+            }
+          ]
+        },
+        "setup": "Use the offline derivative with the preloaded image, verified archive, FineWeb shards, wheels and cached GPT-2 tokenizer. Gate the source edits by SHA-256. Run the upstream tests offline before timing the trainer with time -p."
+      }
+    },
+    {
+      "id": "tinygrad:modded-nanogpt:a9129bd8fdd3341b834e90ae783b0fd56ffd52dc:mi300x2:python312-rocm-sdk-core:vm-offline:3273e8f8a579c03fd2d5b50fad181b204544dcd37e5650cc31bfcdf751cb0cd2",
+      "recipeId": "training:tinygrad-modded-nanogpt",
+      "kind": "experiment",
+      "source": "https://git.tinygrad.win/geohot/tinygrad/pulls/45",
+      "model": {
+        "checkpoint": "ANVIL2 (random initialization)",
+        "revision": "a9129bd8fdd3341b834e90ae783b0fd56ffd52dc"
+      },
+      "engine": {
+        "id": "tinygrad",
+        "commit": "a9129bd8fdd3341b834e90ae783b0fd56ffd52dc",
+        "image": "python:3.12-slim-trixie@sha256:c0f2c86bffc717a7b42cb53ff6022ff5f51f25f355ef496fca4b06b316e78fcd",
+        "patches": [
+          "Scale final-stage gradient accumulation and n-gram buffers for the selected width without changing global batches."
+        ],
+        "libraries": {
+          "numpy": "2.2.6",
+          "tiktoken": "0.12.0",
+          "rocm-sdk-core": "10.0.0",
+          "LLVM": "23.0git",
+          "clang": "23.0.0git"
+        }
+      },
+      "accelerator": {
+        "model": "MI300X",
+        "count": 2
+      },
+      "launch": {
+        "runtime": "Docker",
+        "argv": [
+          "python3",
+          "examples/modded_nanogpt/train.py",
+          "--data_dir",
+          "/data",
+          "--gpus",
+          "2",
+          "--t_base",
+          "65536",
+          "--ga_schedule",
+          "4,4,4",
+          "--s3_taper_ga",
+          "4",
+          "--ngram_max_cache",
+          "1800000"
+        ],
+        "environment": {
+          "DEV": "AMD",
+          "PYTHONPATH": ".:/cache/packages",
+          "PYTHONDONTWRITEBYTECODE": "1",
+          "HOME": "/cache",
+          "TIKTOKEN_CACHE_DIR": "/cache/tiktoken",
+          "LLVM_PATH": "/cache/packages/_rocm_sdk_core/lib/llvm/lib/libLLVM.so.23.0git",
+          "CC": "/cache/packages/_rocm_sdk_core/lib/llvm/bin/clang",
+          "COMGR_PATH": "/cache/packages/_rocm_sdk_core/lib/libamd_comgr.so.3",
+          "COMGR_3_PATH": "/cache/packages/_rocm_sdk_core/lib/libamd_comgr.so.3"
+        },
+        "settings": {
+          "network": "none",
+          "shmSizeGiB": 16,
+          "interface": "KFD",
+          "memlock": "unlimited",
+          "preparation": "offline",
+          "imageReference": "sha256:c0f2c86bffc717a7b42cb53ff6022ff5f51f25f355ef496fca4b06b316e78fcd",
+          "sourceChanges": [
+            {
+              "before": {
+                "train.py": "1ed475d0a6b0d475a5848ab251f99d71692e609b410fb2693d7b7ff81ffb801e"
+              },
+              "after": {
+                "train.py": "2ce7e873dab5f3e26237523195e5a5e91cc515d9ad823749d95256f5a9a550ee"
+              }
+            }
+          ]
+        },
+        "setup": "Use the offline derivative with the preloaded image, verified archive, FineWeb shards, wheels and cached GPT-2 tokenizer. Gate the source edits by SHA-256. Run the upstream tests offline before timing the trainer with time -p."
+      }
+    },
+    {
+      "id": "tinygrad:modded-nanogpt:a9129bd8fdd3341b834e90ae783b0fd56ffd52dc:mi300x1:python312-rocm-sdk-core:vm-offline:3273e8f8a579c03fd2d5b50fad181b204544dcd37e5650cc31bfcdf751cb0cd2",
+      "recipeId": "training:tinygrad-modded-nanogpt",
+      "kind": "experiment",
+      "source": "https://git.tinygrad.win/geohot/tinygrad/pulls/45",
+      "model": {
+        "checkpoint": "ANVIL2 (random initialization)",
+        "revision": "a9129bd8fdd3341b834e90ae783b0fd56ffd52dc"
+      },
+      "engine": {
+        "id": "tinygrad",
+        "commit": "a9129bd8fdd3341b834e90ae783b0fd56ffd52dc",
+        "image": "python:3.12-slim-trixie@sha256:c0f2c86bffc717a7b42cb53ff6022ff5f51f25f355ef496fca4b06b316e78fcd",
+        "patches": [
+          "Scale final-stage gradient accumulation and n-gram buffers for the selected width without changing global batches."
+        ],
+        "libraries": {
+          "numpy": "2.2.6",
+          "tiktoken": "0.12.0",
+          "rocm-sdk-core": "10.0.0",
+          "LLVM": "23.0git",
+          "clang": "23.0.0git"
+        }
+      },
+      "accelerator": {
+        "model": "MI300X",
+        "count": 1
+      },
+      "launch": {
+        "runtime": "Docker",
+        "argv": [
+          "python3",
+          "examples/modded_nanogpt/train.py",
+          "--data_dir",
+          "/data",
+          "--gpus",
+          "1",
+          "--t_base",
+          "131072",
+          "--ga_schedule",
+          "8,8,8",
+          "--s3_taper_ga",
+          "8",
+          "--ngram_max_cache",
+          "3600000"
+        ],
+        "environment": {
+          "DEV": "AMD",
+          "PYTHONPATH": ".:/cache/packages",
+          "PYTHONDONTWRITEBYTECODE": "1",
+          "HOME": "/cache",
+          "TIKTOKEN_CACHE_DIR": "/cache/tiktoken",
+          "LLVM_PATH": "/cache/packages/_rocm_sdk_core/lib/llvm/lib/libLLVM.so.23.0git",
+          "CC": "/cache/packages/_rocm_sdk_core/lib/llvm/bin/clang",
+          "COMGR_PATH": "/cache/packages/_rocm_sdk_core/lib/libamd_comgr.so.3",
+          "COMGR_3_PATH": "/cache/packages/_rocm_sdk_core/lib/libamd_comgr.so.3"
+        },
+        "settings": {
+          "network": "none",
+          "shmSizeGiB": 16,
+          "interface": "KFD",
+          "memlock": "unlimited",
+          "preparation": "offline",
+          "imageReference": "sha256:c0f2c86bffc717a7b42cb53ff6022ff5f51f25f355ef496fca4b06b316e78fcd",
+          "sourceChanges": [
+            {
+              "before": {
+                "train.py": "1ed475d0a6b0d475a5848ab251f99d71692e609b410fb2693d7b7ff81ffb801e"
+              },
+              "after": {
+                "train.py": "2ce7e873dab5f3e26237523195e5a5e91cc515d9ad823749d95256f5a9a550ee"
+              }
+            }
+          ]
+        },
+        "setup": "Use the offline derivative with the preloaded image, verified archive, FineWeb shards, wheels and cached GPT-2 tokenizer. Gate the source edits by SHA-256. Run the upstream tests offline before timing the trainer with time -p."
+      }
+    },
+    {
+      "id": "tinygrad:modded-nanogpt:a9129bd8fdd3341b834e90ae783b0fd56ffd52dc:mi300x1:python312-rocm-sdk-core:vm-offline:e87415fa4ec8364e51b6d41dd485b05676346c4598125bcff8c606f2bc4a5e7d",
+      "recipeId": "training:tinygrad-modded-nanogpt",
+      "kind": "experiment",
+      "source": "https://git.tinygrad.win/geohot/tinygrad/pulls/45",
+      "model": {
+        "checkpoint": "ANVIL2 (random initialization)",
+        "revision": "a9129bd8fdd3341b834e90ae783b0fd56ffd52dc"
+      },
+      "engine": {
+        "id": "tinygrad",
+        "commit": "a9129bd8fdd3341b834e90ae783b0fd56ffd52dc",
+        "image": "python:3.12-slim-trixie@sha256:c0f2c86bffc717a7b42cb53ff6022ff5f51f25f355ef496fca4b06b316e78fcd",
+        "patches": [
+          "Scale final-stage gradient accumulation and n-gram buffers for the selected width without changing global batches.",
+          "Use single-device buffers, local gradients, bounded n-gram copies and rank-aware accumulation kernels for one GPU."
+        ],
+        "libraries": {
+          "numpy": "2.2.6",
+          "tiktoken": "0.12.0",
+          "rocm-sdk-core": "10.0.0",
+          "LLVM": "23.0git",
+          "clang": "23.0.0git"
+        }
+      },
+      "accelerator": {
+        "model": "MI300X",
+        "count": 1
+      },
+      "launch": {
+        "runtime": "Docker",
+        "argv": [
+          "python3",
+          "examples/modded_nanogpt/train.py",
+          "--data_dir",
+          "/data",
+          "--gpus",
+          "1",
+          "--t_base",
+          "131072",
+          "--ga_schedule",
+          "8,8,8",
+          "--s3_taper_ga",
+          "8",
+          "--ngram_max_cache",
+          "3600000"
+        ],
+        "environment": {
+          "DEV": "AMD",
+          "PYTHONPATH": ".:/cache/packages",
+          "PYTHONDONTWRITEBYTECODE": "1",
+          "HOME": "/cache",
+          "TIKTOKEN_CACHE_DIR": "/cache/tiktoken",
+          "LLVM_PATH": "/cache/packages/_rocm_sdk_core/lib/llvm/lib/libLLVM.so.23.0git",
+          "CC": "/cache/packages/_rocm_sdk_core/lib/llvm/bin/clang",
+          "COMGR_PATH": "/cache/packages/_rocm_sdk_core/lib/libamd_comgr.so.3",
+          "COMGR_3_PATH": "/cache/packages/_rocm_sdk_core/lib/libamd_comgr.so.3"
+        },
+        "settings": {
+          "network": "none",
+          "shmSizeGiB": 16,
+          "interface": "KFD",
+          "memlock": "unlimited",
+          "preparation": "offline",
+          "imageReference": "sha256:c0f2c86bffc717a7b42cb53ff6022ff5f51f25f355ef496fca4b06b316e78fcd",
+          "sourceChanges": [
+            {
+              "before": {
+                "train.py": "1ed475d0a6b0d475a5848ab251f99d71692e609b410fb2693d7b7ff81ffb801e"
+              },
+              "after": {
+                "train.py": "2ce7e873dab5f3e26237523195e5a5e91cc515d9ad823749d95256f5a9a550ee"
+              }
+            },
+            {
+              "before": {
+                "train.py": "2ce7e873dab5f3e26237523195e5a5e91cc515d9ad823749d95256f5a9a550ee",
+                "model.py": "3f58c62e9178f75ac4680042b1ea2d85cb6af44c8a1bddf6a005f12b2051c6e3",
+                "ngram.py": "e8371af9be476c3461256c28d9bce18c222930239d91d99f686b34071d434e28",
+                "optim.py": "a03b64a84c5a53ff62c2cb82623985ed3bbe2a642a36903da451c55a049ee51b",
+                "kernels.py": "c66e82985acd1cdaeb4ce85f03aaa0433fa189d2f0c53013e49a1a454eb8f21f"
+              },
+              "after": {
+                "train.py": "683b12888fabae7ee5ba3579a60f5fb62b5ca22a292d8b6247b2b8ee433be63f",
+                "model.py": "c921c2b994c056367cfa9165cfb99008bbec6a4276c5fd8eaec13d819c0905b4",
+                "ngram.py": "9febbe54ac1a0ff75a02d91735336a553fa03df9815fb85c98bf6360033d1e44",
+                "optim.py": "dd6c6721cac47535572d4455a030c811c5cbaa8873dcc41d6857fdd86359569b",
+                "kernels.py": "4056040ef0b9d5c132ed4eedd9b2fbf4f5800d8865d17431e3087decdf96e929"
+              }
+            }
+          ]
+        },
+        "setup": "Use the offline derivative with the preloaded image, verified archive, FineWeb shards, wheels and cached GPT-2 tokenizer. Gate the source edits by SHA-256. Run the upstream tests offline before timing the trainer with time -p."
+      }
+    },
+    {
+      "id": "tinygrad:modded-nanogpt:a9129bd8fdd3341b834e90ae783b0fd56ffd52dc:mi300x1:python312-rocm-sdk-core:vm-offline:846602e6fdac33360d727a425543ce873a9ba95b5291919ee31541c3859cf892",
+      "recipeId": "training:tinygrad-modded-nanogpt",
+      "kind": "experiment",
+      "source": "https://git.tinygrad.win/geohot/tinygrad/pulls/45",
+      "model": {
+        "checkpoint": "ANVIL2 (random initialization)",
+        "revision": "a9129bd8fdd3341b834e90ae783b0fd56ffd52dc"
+      },
+      "engine": {
+        "id": "tinygrad",
+        "commit": "a9129bd8fdd3341b834e90ae783b0fd56ffd52dc",
+        "image": "python:3.12-slim-trixie@sha256:c0f2c86bffc717a7b42cb53ff6022ff5f51f25f355ef496fca4b06b316e78fcd",
+        "patches": [
+          "Scale final-stage gradient accumulation and n-gram buffers for the selected width without changing global batches.",
+          "Use single-device buffers, local gradients, bounded n-gram copies and rank-aware accumulation kernels for one GPU.",
+          "Evict inactive stage graphs and buffers between stages with --no_keep_all_jits."
+        ],
+        "libraries": {
+          "numpy": "2.2.6",
+          "tiktoken": "0.12.0",
+          "rocm-sdk-core": "10.0.0",
+          "LLVM": "23.0git",
+          "clang": "23.0.0git"
+        }
+      },
+      "accelerator": {
+        "model": "MI300X",
+        "count": 1
+      },
+      "launch": {
+        "runtime": "Docker",
+        "argv": [
+          "python3",
+          "examples/modded_nanogpt/train.py",
+          "--data_dir",
+          "/data",
+          "--gpus",
+          "1",
+          "--t_base",
+          "131072",
+          "--ga_schedule",
+          "8,8,8",
+          "--s3_taper_ga",
+          "8",
+          "--ngram_max_cache",
+          "3600000",
+          "--no_keep_all_jits"
+        ],
+        "environment": {
+          "DEV": "AMD",
+          "PYTHONPATH": ".:/cache/packages",
+          "PYTHONDONTWRITEBYTECODE": "1",
+          "HOME": "/cache",
+          "TIKTOKEN_CACHE_DIR": "/cache/tiktoken",
+          "LLVM_PATH": "/cache/packages/_rocm_sdk_core/lib/llvm/lib/libLLVM.so.23.0git",
+          "CC": "/cache/packages/_rocm_sdk_core/lib/llvm/bin/clang",
+          "COMGR_PATH": "/cache/packages/_rocm_sdk_core/lib/libamd_comgr.so.3",
+          "COMGR_3_PATH": "/cache/packages/_rocm_sdk_core/lib/libamd_comgr.so.3"
+        },
+        "settings": {
+          "network": "none",
+          "shmSizeGiB": 16,
+          "interface": "KFD",
+          "memlock": "unlimited",
+          "preparation": "offline",
+          "imageReference": "sha256:c0f2c86bffc717a7b42cb53ff6022ff5f51f25f355ef496fca4b06b316e78fcd",
+          "sourceChanges": [
+            {
+              "before": {
+                "train.py": "1ed475d0a6b0d475a5848ab251f99d71692e609b410fb2693d7b7ff81ffb801e"
+              },
+              "after": {
+                "train.py": "2ce7e873dab5f3e26237523195e5a5e91cc515d9ad823749d95256f5a9a550ee"
+              }
+            },
+            {
+              "before": {
+                "train.py": "2ce7e873dab5f3e26237523195e5a5e91cc515d9ad823749d95256f5a9a550ee",
+                "model.py": "3f58c62e9178f75ac4680042b1ea2d85cb6af44c8a1bddf6a005f12b2051c6e3",
+                "ngram.py": "e8371af9be476c3461256c28d9bce18c222930239d91d99f686b34071d434e28",
+                "optim.py": "a03b64a84c5a53ff62c2cb82623985ed3bbe2a642a36903da451c55a049ee51b",
+                "kernels.py": "c66e82985acd1cdaeb4ce85f03aaa0433fa189d2f0c53013e49a1a454eb8f21f"
+              },
+              "after": {
+                "train.py": "683b12888fabae7ee5ba3579a60f5fb62b5ca22a292d8b6247b2b8ee433be63f",
+                "model.py": "c921c2b994c056367cfa9165cfb99008bbec6a4276c5fd8eaec13d819c0905b4",
+                "ngram.py": "9febbe54ac1a0ff75a02d91735336a553fa03df9815fb85c98bf6360033d1e44",
+                "optim.py": "dd6c6721cac47535572d4455a030c811c5cbaa8873dcc41d6857fdd86359569b",
+                "kernels.py": "4056040ef0b9d5c132ed4eedd9b2fbf4f5800d8865d17431e3087decdf96e929"
+              }
+            }
+          ]
+        },
+        "setup": "Use the offline derivative with the preloaded image, verified archive, FineWeb shards, wheels and cached GPT-2 tokenizer. Gate the source edits by SHA-256. Run the upstream tests offline before timing the trainer with time -p."
+      }
+    }
+  ],
+  "runs": [
+    {
+      "id": "tinygrad:train:0191cae0b33402a9782af905d9fe2b391bdbc1dc22c3cad4e4bde391f45b358f",
+      "revisionId": "tinygrad:modded-nanogpt:a9129bd8fdd3341b834e90ae783b0fd56ffd52dc:mi300x8",
+      "workloadId": "modded-nanogpt-anvil2-fineweb10b-gpt2-v1",
+      "testedAt": "2026-12-29T01:48:33Z",
+      "timeSource": "measurement-log",
+      "system": {
+        "accelerator": {
+          "model": "MI300X",
+          "count": 8
+        },
+        "nodes": 1,
+        "bareMetal": true,
+        "software": {
+          "os": "Ubuntu 26.04",
+          "kernel": "7.0.0-56-generic",
+          "python": "3.12.16"
+        },
+        "hardware": {
+          "arch": "gfx942"
+        }
+      },
+      "status": "passed",
+      "metrics": [
+        {
+          "name": "trainTime",
+          "unit": "s",
+          "value": 57.4
+        },
+        {
+          "name": "trainerWallTime",
+          "unit": "s",
+          "value": 300.47
+        },
+        {
+          "name": "cliWallTime",
+          "unit": "s",
+          "value": 341.07
+        },
+        {
+          "name": "rawValidationLoss",
+          "unit": "nats/token",
+          "value": 3.2793
+        },
+        {
+          "name": "canonicalValidationLoss",
+          "unit": "nats/token",
+          "value": 3.2776
+        }
+      ],
+      "evidence": {
+        "startedAt": "2026-12-29T01:42:52Z",
+        "exitCode": 0,
+        "testsPassed": 10,
+        "testsSkipped": 2,
+        "sourceSha256": "eaa3896f64b69601689b24d4e3defff2f684b06829fa9404d49185fa77b8d2d8",
+        "dataManifestSha256": "5769dc669b6730c5f8540ad8f7f3dfbd8acd680d06cb002c68ee6a3ae7756022",
+        "canonicalMaskSha256": "f3907ea6a993a1edfe5806ed0391b0af23865d9bd7e227398a251a355832c8a1",
+        "testLogSha256": "2e3e307c0c9b318bc5cbff91a17acad3b809754840397db7cf8e9041b2835140",
+        "trainingLogSha256": "0191cae0b33402a9782af905d9fe2b391bdbc1dc22c3cad4e4bde391f45b358f"
+      }
+    },
+    {
+      "id": "tinygrad:train:19b338adda22efb8fb74aabbfbb851fc05e56364fd06480f85737582311741f8",
+      "revisionId": "tinygrad:modded-nanogpt:a9129bd8fdd3341b834e90ae783b0fd56ffd52dc:mi300x8:python312-rocm-sdk-core",
+      "workloadId": "modded-nanogpt-anvil2-fineweb10b-gpt2-v1",
+      "testedAt": "2026-12-29T05:13:12Z",
+      "timeSource": "measurement-log",
+      "system": {
+        "accelerator": {
+          "model": "MI300X",
+          "count": 8
+        },
+        "nodes": 1,
+        "bareMetal": true,
+        "software": {
+          "os": "Ubuntu 26.04.1 LTS",
+          "kernel": "7.0.0-56-generic",
+          "python": "3.12.16"
+        },
+        "hardware": {
+          "arch": "gfx942"
+        }
+      },
+      "status": "passed",
+      "metrics": [
+        {
+          "name": "trainTime",
+          "unit": "s",
+          "value": 58.24
+        },
+        {
+          "name": "trainerWallTime",
+          "unit": "s",
+          "value": 307.66
+        },
+        {
+          "name": "cliWallTime",
+          "unit": "s",
+          "value": 349.41
+        },
+        {
+          "name": "rawValidationLoss",
+          "unit": "nats/token",
+          "value": 3.2805
+        },
+        {
+          "name": "canonicalValidationLoss",
+          "unit": "nats/token",
+          "value": 3.2788
+        }
+      ],
+      "evidence": {
+        "runnerStartedAt": "2026-12-29T05:06:44Z",
+        "exitCode": 0,
+        "testsPassed": 10,
+        "testsSkipped": 2,
+        "sourceSha256": "eaa3896f64b69601689b24d4e3defff2f684b06829fa9404d49185fa77b8d2d8",
+        "dataManifestSha256": "33186d14870e1ed122c4fcfa2e8d9333e5e6177503f1ba7baaaf87a6433aeb7d",
+        "canonicalMaskSha256": "f3907ea6a993a1edfe5806ed0391b0af23865d9bd7e227398a251a355832c8a1",
+        "trainingLogSha256": "19b338adda22efb8fb74aabbfbb851fc05e56364fd06480f85737582311741f8",
+        "runnerSha256": "89a092c2ed8674e40d76572726c260afbab27c23217b122e3b094c6dd7f9bbbf",
+        "outputLogSha256": "91f4d153f4a128bb45f5acc26b100a2980f8facf02708362aaaa51fb9f22d653",
+        "gpuSampleSha256": "d8a5638674b5d4dd99724830d28e02dfa9f472f14e817054a2f61cc4cc27780f"
+      }
+    },
+    {
+      "id": "tinygrad:train:cf5b8159ace470fe280517b85509dd2ec18a009c97305f888aa2f180b632ef45",
+      "revisionId": "tinygrad:modded-nanogpt:a9129bd8fdd3341b834e90ae783b0fd56ffd52dc:mi300x4:python312-rocm-sdk-core:subset-of-8:0a6a7e807668f01dbaef736e4668c7f7000a54d10a03671bf125c28f30c71619",
+      "workloadId": "modded-nanogpt-anvil2-fineweb10b-gpt2-v1",
+      "testedAt": "2026-12-29T06:48:02Z",
+      "timeSource": "measurement-log",
+      "system": {
+        "accelerator": {
+          "model": "MI300X",
+          "count": 4
+        },
+        "nodes": 1,
+        "bareMetal": true,
+        "software": {
+          "kernel": "7.0.0-56-generic",
+          "python": "3.12.16"
+        },
+        "hardware": {
+          "arch": "gfx942",
+          "selectedGpuCount": 4,
+          "allocatedGpuCount": 8,
+          "billedGpuCount": 8
+        }
+      },
+      "status": "passed",
+      "metrics": [
+        {
+          "name": "trainTime",
+          "unit": "s",
+          "value": 109.29
+        },
+        {
+          "name": "trainerWallTime",
+          "unit": "s",
+          "value": 304.15
+        },
+        {
+          "name": "cliWallTime",
+          "unit": "s",
+          "value": 334.85
+        },
+        {
+          "name": "rawValidationLoss",
+          "unit": "nats/token",
+          "value": 3.2804
+        },
+        {
+          "name": "canonicalValidationLoss",
+          "unit": "nats/token",
+          "value": 3.2787
+        }
+      ],
+      "evidence": {
+        "runnerStartedAt": "2026-12-29T06:41:53Z",
+        "exitCode": 0,
+        "testsPassed": 10,
+        "testsSkipped": 2,
+        "steps": 1200,
+        "trainingTokens": 330563584,
+        "validationTokens": 10485760,
+        "canonicalMaskSha256": "f3907ea6a993a1edfe5806ed0391b0af23865d9bd7e227398a251a355832c8a1",
+        "sourceSha256": "eaa3896f64b69601689b24d4e3defff2f684b06829fa9404d49185fa77b8d2d8",
+        "trainerSha256": "2ce7e873dab5f3e26237523195e5a5e91cc515d9ad823749d95256f5a9a550ee",
+        "sourceManifestSha256": "a5f46be44086202c7e0b6d54aae2bc8d7a686f07d1a1bb4ed9d1546082b7aa44",
+        "dataManifestSha256": "33186d14870e1ed122c4fcfa2e8d9333e5e6177503f1ba7baaaf87a6433aeb7d",
+        "runnerSha256": "0a6a7e807668f01dbaef736e4668c7f7000a54d10a03671bf125c28f30c71619",
+        "archiveManifestSha256": "070e8e5016f9b32b2150a34e72fdadd36549d6de00c517d7826c16a8352efd7c",
+        "trainingLogSha256": "cf5b8159ace470fe280517b85509dd2ec18a009c97305f888aa2f180b632ef45",
+        "outputLogSha256": "c971c81b3187ed6533f6802f4e5f6a1f7fc1097fdc2230241043f1dc5250d7f0",
+        "gpuSampleSha256": "d6c9c2af78a3ae3153785dad11d1688c05506f258ac448dad1ee3ae7a04d3333",
+        "gpuActivity": {
+          "samples": 24,
+          "allSelectedActiveSamples": 14
+        }
+      }
+    },
+    {
+      "id": "tinygrad:train:cf9e22b3bab07ceab6b4b4094668dceac7bc5093853a9de73328f3461e123bef",
+      "revisionId": "tinygrad:modded-nanogpt:a9129bd8fdd3341b834e90ae783b0fd56ffd52dc:mi300x1:python312-rocm-sdk-core:vm-offline:3273e8f8a579c03fd2d5b50fad181b204544dcd37e5650cc31bfcdf751cb0cd2",
+      "workloadId": "modded-nanogpt-anvil2-fineweb10b-gpt2-v1",
+      "testedAt": "2026-12-29T07:24:33Z",
+      "timeSource": "measurement-log",
+      "system": {
+        "accelerator": {
+          "model": "MI300X",
+          "count": 1
+        },
+        "nodes": 1,
+        "bareMetal": false,
+        "software": {
+          "kernel": "7.0.0-56-generic",
+          "python": "3.12.16",
+          "os": "Ubuntu 26.04.1 LTS",
+          "docker": "29.10.2"
+        },
+        "hardware": {
+          "arch": "gfx942",
+          "selectedGpuCount": 1,
+          "allocatedGpuCount": 1,
+          "billedGpuCount": 1
+        }
+      },
+      "status": "failed",
+      "reason": "Model initialization failed before training: unshard expected a device tuple, but tinygrad normalized one GPU to a single AMD device.",
+      "metrics": [],
+      "evidence": {
+        "runnerStartedAt": "2026-12-29T07:24:09Z",
+        "exitCode": 1,
+        "testsPassed": 10,
+        "testsSkipped": 2,
+        "phase": "model initialization",
+        "sourceSha256": "eaa3896f64b69601689b24d4e3defff2f684b06829fa9404d49185fa77b8d2d8",
+        "trainerSha256": "2ce7e873dab5f3e26237523195e5a5e91cc515d9ad823749d95256f5a9a550ee",
+        "sourceManifestSha256": "3317141b6d5bf3ded1ab5138577fe3d5f8c8a924f51500c8643fc40bc526473e",
+        "dataManifestSha256": "33186d14870e1ed122c4fcfa2e8d9333e5e6177503f1ba7baaaf87a6433aeb7d",
+        "runnerSha256": "3273e8f8a579c03fd2d5b50fad181b204544dcd37e5650cc31bfcdf751cb0cd2",
+        "baseRunnerSha256": "0a6a7e807668f01dbaef736e4668c7f7000a54d10a03671bf125c28f30c71619",
+        "offlineInputManifestSha256": "8df2c44fe48fc84f3ddbb5117fa4d797d9ca51cf4d231b09469ad0ce310f5bb8",
+        "versionsLogSha256": "ac22b6814cb4fc627471280936c04ed275a89fe558316e94883a4aafc9646bf2",
+        "archiveManifestSha256": "e94df813d05513ee767734898a4ad91c3f114a05b740d71d1f3a0b80c1471e98",
+        "trainingLogSha256": "cf9e22b3bab07ceab6b4b4094668dceac7bc5093853a9de73328f3461e123bef",
+        "outputLogSha256": "c940f4ea035d8c3c2b5d9c4b26165c934c9b0a62bc892f30d60a7a337c1956c5",
+        "gpuSampleSha256": "fb25cfec326641b394079e49341ac4c10e84203692c40d1da02c74439e68291c",
+        "gpuActivity": {
+          "samples": 2,
+          "allSelectedActiveSamples": 1
+        }
+      }
+    },
+    {
+      "id": "tinygrad:train:cd784ddc70ca7a14d6332d994cc6986b1b617d82c97a6fb5adc66e628c931d91",
+      "revisionId": "tinygrad:modded-nanogpt:a9129bd8fdd3341b834e90ae783b0fd56ffd52dc:mi300x4:python312-rocm-sdk-core:vm-offline:3273e8f8a579c03fd2d5b50fad181b204544dcd37e5650cc31bfcdf751cb0cd2",
+      "workloadId": "modded-nanogpt-anvil2-fineweb10b-gpt2-v1",
+      "testedAt": "2026-12-29T07:30:51Z",
+      "timeSource": "measurement-log",
+      "system": {
+        "accelerator": {
+          "model": "MI300X",
+          "count": 4
+        },
+        "nodes": 1,
+        "bareMetal": false,
+        "software": {
+          "kernel": "7.0.0-56-generic",
+          "python": "3.12.16",
+          "os": "Ubuntu 26.04.1 LTS",
+          "docker": "29.10.2"
+        },
+        "hardware": {
+          "arch": "gfx942",
+          "selectedGpuCount": 4,
+          "allocatedGpuCount": 4,
+          "billedGpuCount": 4
+        }
+      },
+      "status": "passed",
+      "metrics": [
+        {
+          "name": "trainTime",
+          "unit": "s",
+          "value": 107.86
+        },
+        {
+          "name": "trainerWallTime",
+          "unit": "s",
+          "value": 336.01
+        },
+        {
+          "name": "cliWallTime",
+          "unit": "s",
+          "value": 375.77
+        },
+        {
+          "name": "rawValidationLoss",
+          "unit": "nats/token",
+          "value": 3.2803
+        },
+        {
+          "name": "canonicalValidationLoss",
+          "unit": "nats/token",
+          "value": 3.2786
+        }
+      ],
+      "evidence": {
+        "runnerStartedAt": "2026-12-29T07:24:10Z",
+        "exitCode": 0,
+        "testsPassed": 10,
+        "testsSkipped": 2,
+        "steps": 1200,
+        "trainingTokens": 330563584,
+        "validationTokens": 10485760,
+        "canonicalMaskSha256": "f3907ea6a993a1edfe5806ed0391b0af23865d9bd7e227398a251a355832c8a1",
+        "sourceSha256": "eaa3896f64b69601689b24d4e3defff2f684b06829fa9404d49185fa77b8d2d8",
+        "trainerSha256": "2ce7e873dab5f3e26237523195e5a5e91cc515d9ad823749d95256f5a9a550ee",
+        "sourceManifestSha256": "a5f46be44086202c7e0b6d54aae2bc8d7a686f07d1a1bb4ed9d1546082b7aa44",
+        "dataManifestSha256": "33186d14870e1ed122c4fcfa2e8d9333e5e6177503f1ba7baaaf87a6433aeb7d",
+        "runnerSha256": "3273e8f8a579c03fd2d5b50fad181b204544dcd37e5650cc31bfcdf751cb0cd2",
+        "baseRunnerSha256": "0a6a7e807668f01dbaef736e4668c7f7000a54d10a03671bf125c28f30c71619",
+        "offlineInputManifestSha256": "8df2c44fe48fc84f3ddbb5117fa4d797d9ca51cf4d231b09469ad0ce310f5bb8",
+        "versionsLogSha256": "ac22b6814cb4fc627471280936c04ed275a89fe558316e94883a4aafc9646bf2",
+        "archiveManifestSha256": "4783c3441e2daefcef922ea5e9f3bdb1c26de7cea822f81227a82a12e902b196",
+        "trainingLogSha256": "cd784ddc70ca7a14d6332d994cc6986b1b617d82c97a6fb5adc66e628c931d91",
+        "outputLogSha256": "23bf644e2949573f4a3e0beec65f44c1ac0093ebf02be27be2d3a62763f84fa0",
+        "gpuSampleSha256": "436db6b25a3dd1e52a2c2ced72ea8f93bc722a8f6a86f37f030720bed031a7ae",
+        "gpuActivity": {
+          "samples": 26,
+          "allSelectedActiveSamples": 15
+        }
+      }
+    },
+    {
+      "id": "tinygrad:train:c6732e21b733da8c0a521c6fdf1715c4afe9cf9a2da0149715e1d42ab6b467a2",
+      "revisionId": "tinygrad:modded-nanogpt:a9129bd8fdd3341b834e90ae783b0fd56ffd52dc:mi300x2:python312-rocm-sdk-core:vm-offline:3273e8f8a579c03fd2d5b50fad181b204544dcd37e5650cc31bfcdf751cb0cd2",
+      "workloadId": "modded-nanogpt-anvil2-fineweb10b-gpt2-v1",
+      "testedAt": "2026-12-29T07:32:18Z",
+      "timeSource": "measurement-log",
+      "system": {
+        "accelerator": {
+          "model": "MI300X",
+          "count": 2
+        },
+        "nodes": 1,
+        "bareMetal": false,
+        "software": {
+          "kernel": "7.0.0-56-generic",
+          "python": "3.12.16",
+          "os": "Ubuntu 26.04.1 LTS",
+          "docker": "29.10.2"
+        },
+        "hardware": {
+          "arch": "gfx942",
+          "selectedGpuCount": 2,
+          "allocatedGpuCount": 2,
+          "billedGpuCount": 2
+        }
+      },
+      "status": "passed",
+      "metrics": [
+        {
+          "name": "trainTime",
+          "unit": "s",
+          "value": 209.65
+        },
+        {
+          "name": "trainerWallTime",
+          "unit": "s",
+          "value": 431.28
+        },
+        {
+          "name": "cliWallTime",
+          "unit": "s",
+          "value": 464.24
+        },
+        {
+          "name": "rawValidationLoss",
+          "unit": "nats/token",
+          "value": 3.2812
+        },
+        {
+          "name": "canonicalValidationLoss",
+          "unit": "nats/token",
+          "value": 3.2795
+        }
+      ],
+      "evidence": {
+        "runnerStartedAt": "2026-12-29T07:24:09Z",
+        "exitCode": 0,
+        "testsPassed": 10,
+        "testsSkipped": 2,
+        "steps": 1200,
+        "trainingTokens": 330563584,
+        "validationTokens": 10485760,
+        "canonicalMaskSha256": "f3907ea6a993a1edfe5806ed0391b0af23865d9bd7e227398a251a355832c8a1",
+        "sourceSha256": "eaa3896f64b69601689b24d4e3defff2f684b06829fa9404d49185fa77b8d2d8",
+        "trainerSha256": "2ce7e873dab5f3e26237523195e5a5e91cc515d9ad823749d95256f5a9a550ee",
+        "sourceManifestSha256": "a5f46be44086202c7e0b6d54aae2bc8d7a686f07d1a1bb4ed9d1546082b7aa44",
+        "dataManifestSha256": "33186d14870e1ed122c4fcfa2e8d9333e5e6177503f1ba7baaaf87a6433aeb7d",
+        "runnerSha256": "3273e8f8a579c03fd2d5b50fad181b204544dcd37e5650cc31bfcdf751cb0cd2",
+        "baseRunnerSha256": "0a6a7e807668f01dbaef736e4668c7f7000a54d10a03671bf125c28f30c71619",
+        "offlineInputManifestSha256": "8df2c44fe48fc84f3ddbb5117fa4d797d9ca51cf4d231b09469ad0ce310f5bb8",
+        "versionsLogSha256": "ac22b6814cb4fc627471280936c04ed275a89fe558316e94883a4aafc9646bf2",
+        "archiveManifestSha256": "28ce8021b5be01fc9ecf615df52ef5a2c8b7a91316e2e36458880a0cc655a63b",
+        "trainingLogSha256": "c6732e21b733da8c0a521c6fdf1715c4afe9cf9a2da0149715e1d42ab6b467a2",
+        "outputLogSha256": "6e8d55a500cd9c7c019c044c85835ab160288c355f7dd45c61e6f517af018def",
+        "gpuSampleSha256": "d7d172d58bab04309a7dc5d326a672bcbbbfdffa1a4bb71c9697adcbe0442466",
+        "gpuActivity": {
+          "samples": 32,
+          "allSelectedActiveSamples": 25
+        }
+      }
+    },
+    {
+      "id": "tinygrad:train:2f31bc49c46a235533b39be96ae76b6162d8ac905a72033bd9a31ef698148078",
+      "revisionId": "tinygrad:modded-nanogpt:a9129bd8fdd3341b834e90ae783b0fd56ffd52dc:mi300x1:python312-rocm-sdk-core:vm-offline:e87415fa4ec8364e51b6d41dd485b05676346c4598125bcff8c606f2bc4a5e7d",
+      "workloadId": "modded-nanogpt-anvil2-fineweb10b-gpt2-v1",
+      "testedAt": "2026-12-29T07:44:07Z",
+      "timeSource": "measurement-log",
+      "system": {
+        "accelerator": {
+          "model": "MI300X",
+          "count": 1
+        },
+        "nodes": 1,
+        "bareMetal": false,
+        "software": {
+          "kernel": "7.0.0-56-generic",
+          "python": "3.12.16",
+          "os": "Ubuntu 26.04.1 LTS",
+          "docker": "29.10.2"
+        },
+        "hardware": {
+          "arch": "gfx942",
+          "selectedGpuCount": 1,
+          "allocatedGpuCount": 1,
+          "billedGpuCount": 1
+        }
+      },
+      "status": "failed",
+      "reason": "GPU memory allocation failed during JIT warmup, before the first training step.",
+      "metrics": [],
+      "evidence": {
+        "runnerStartedAt": "2026-12-29T07:41:11Z",
+        "exitCode": 1,
+        "testsPassed": 10,
+        "testsSkipped": 2,
+        "phase": "JIT warmup",
+        "canonicalMaskSha256": "f3907ea6a993a1edfe5806ed0391b0af23865d9bd7e227398a251a355832c8a1",
+        "sourceSha256": "eaa3896f64b69601689b24d4e3defff2f684b06829fa9404d49185fa77b8d2d8",
+        "trainerSha256": "683b12888fabae7ee5ba3579a60f5fb62b5ca22a292d8b6247b2b8ee433be63f",
+        "sourceManifestSha256": "5181855b72cd9e04310a87a76a5567cc63186487e0109ac6081bac4e0c01b40a",
+        "dataManifestSha256": "33186d14870e1ed122c4fcfa2e8d9333e5e6177503f1ba7baaaf87a6433aeb7d",
+        "runnerSha256": "e87415fa4ec8364e51b6d41dd485b05676346c4598125bcff8c606f2bc4a5e7d",
+        "baseRunnerSha256": "26e4b871282d360091794d081743ee84fe0e6a6462052f053f8c8c952f91af84",
+        "offlineInputManifestSha256": "8df2c44fe48fc84f3ddbb5117fa4d797d9ca51cf4d231b09469ad0ce310f5bb8",
+        "versionsLogSha256": "ac22b6814cb4fc627471280936c04ed275a89fe558316e94883a4aafc9646bf2",
+        "archiveManifestSha256": "62482c6831c05d0a9888ab88980bb5f93801641e7a6221c8d6f1a819b82cf60c",
+        "trainingLogSha256": "2f31bc49c46a235533b39be96ae76b6162d8ac905a72033bd9a31ef698148078",
+        "outputLogSha256": "a5409f33c0927073b5319e5878760d7e2fa5be46eb13c7fb46ce6b845ec58dbe",
+        "gpuSampleSha256": "a0c7abb7484d47aecbc9b1adfa373c670a57c104173f40b714417b30514949d7",
+        "gpuActivity": {
+          "samples": 12,
+          "allSelectedActiveSamples": 9
+        }
+      }
+    },
+    {
+      "id": "tinygrad:train:5cbce7d2ce0e34e122a4a782843db41cca351a67f7890f3beb779e62ddabbeb4",
+      "revisionId": "tinygrad:modded-nanogpt:a9129bd8fdd3341b834e90ae783b0fd56ffd52dc:mi300x1:python312-rocm-sdk-core:vm-offline:846602e6fdac33360d727a425543ce873a9ba95b5291919ee31541c3859cf892",
+      "workloadId": "modded-nanogpt-anvil2-fineweb10b-gpt2-v1",
+      "testedAt": "2026-12-29T08:20:03Z",
+      "timeSource": "measurement-log",
+      "system": {
+        "accelerator": {
+          "model": "MI300X",
+          "count": 1
+        },
+        "nodes": 1,
+        "bareMetal": false,
+        "software": {
+          "kernel": "7.0.0-56-generic",
+          "python": "3.12.16",
+          "os": "Ubuntu 26.04.1 LTS",
+          "docker": "29.10.2"
+        },
+        "hardware": {
+          "arch": "gfx942",
+          "selectedGpuCount": 1,
+          "allocatedGpuCount": 1,
+          "billedGpuCount": 1
+        }
+      },
+      "status": "passed",
+      "metrics": [
+        {
+          "name": "trainTime",
+          "unit": "s",
+          "value": 605.33
+        },
+        {
+          "name": "trainerWallTime",
+          "unit": "s",
+          "value": 980.17
+        },
+        {
+          "name": "cliWallTime",
+          "unit": "s",
+          "value": 1013.78
+        },
+        {
+          "name": "rawValidationLoss",
+          "unit": "nats/token",
+          "value": 3.2778
+        },
+        {
+          "name": "canonicalValidationLoss",
+          "unit": "nats/token",
+          "value": 3.2761
+        }
+      ],
+      "evidence": {
+        "runnerStartedAt": "2026-12-29T08:02:49Z",
+        "exitCode": 0,
+        "testsPassed": 10,
+        "testsSkipped": 2,
+        "steps": 1200,
+        "trainingTokens": 330563584,
+        "validationTokens": 10485760,
+        "canonicalMaskSha256": "f3907ea6a993a1edfe5806ed0391b0af23865d9bd7e227398a251a355832c8a1",
+        "sourceSha256": "eaa3896f64b69601689b24d4e3defff2f684b06829fa9404d49185fa77b8d2d8",
+        "trainerSha256": "683b12888fabae7ee5ba3579a60f5fb62b5ca22a292d8b6247b2b8ee433be63f",
+        "sourceManifestSha256": "5181855b72cd9e04310a87a76a5567cc63186487e0109ac6081bac4e0c01b40a",
+        "dataManifestSha256": "33186d14870e1ed122c4fcfa2e8d9333e5e6177503f1ba7baaaf87a6433aeb7d",
+        "runnerSha256": "846602e6fdac33360d727a425543ce873a9ba95b5291919ee31541c3859cf892",
+        "baseRunnerSha256": "2b6c9efab9b3f4f9bc1e970beded44eba9a68ec365c126df38d3e926d1beafef",
+        "offlineInputManifestSha256": "8df2c44fe48fc84f3ddbb5117fa4d797d9ca51cf4d231b09469ad0ce310f5bb8",
+        "versionsLogSha256": "ac22b6814cb4fc627471280936c04ed275a89fe558316e94883a4aafc9646bf2",
+        "archiveManifestSha256": "835721f1a3b74d98d332ad1e232e5b8e4b94310bed2e8c2cbb03e5356799c913",
+        "trainingLogSha256": "5cbce7d2ce0e34e122a4a782843db41cca351a67f7890f3beb779e62ddabbeb4",
+        "outputLogSha256": "0f6017580d2967223a5438004f3300e23ebf76eef78788f4dd7ef6db6390332e",
+        "gpuSampleSha256": "051da2f8836d74be56fc5b50fd2731376b128b050d89d335ce1c46d14fb7a34e",
+        "gpuActivity": {
+          "samples": 68,
+          "allSelectedActiveSamples": 66
+        }
+      }
+    }
+  ]
+}

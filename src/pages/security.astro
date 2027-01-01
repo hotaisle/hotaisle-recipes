@@ -1,0 +1,112 @@
+---
+import { CalendarClock, FileCheck2, KeyRound, Power, ScanEye, ShieldCheck } from 'lucide-react';
+import Layout from '@/layouts/Layout.astro';
+import { configurations, testedCount } from '@/catalog.ts';
+import { consoleUrl, repository } from '@/site.ts';
+const selected = configurations.find(c => c.tested);
+---
+<Layout title="Security and verification" description="Check recipe downloads with SHA-256, verify your SSH connection, reach the model without exposing its API to the internet and end your GPU rental.">
+  <article class="wrap security">
+    <div class="security-heading">
+      <div>
+        <h1>Security &amp; verification</h1>
+        <p>Before you run a recipe, check what it downloads and who can reach the model. When you’re done, end the rental in the Console. Stopping the model doesn’t stop billing.</p>
+      </div>
+      <img src="/mi300x-node.avif" alt="Eight AMD Instinct MI300X modules in a compute node" width="864" height="745"/>
+    </div>
+    <section id="downloads">
+      <h2><FileCheck2 aria-hidden="true"/> Check a download</h2>
+      <p>Open <strong>Files &amp; checksums</strong> on a recipe to find the SHA-256 fingerprint for each file. Save the fingerprint with your deployment notes so you can check later downloads against the same version.</p>
+      <p>On a Mac, run <code>shasum -a 256 filename</code>. On Linux, run <code>sha256sum filename</code>. Replace <code>filename</code> with the path to the download. If the result differs from the fingerprint you saved, don’t run the file.</p>
+      <p>A match tells you the bytes are the same. It doesn’t tell you the code is safe. If someone changes both the download and the fingerprint on this site, only a trusted copy of the original fingerprint will reveal the change.</p>
+      <div class="links">
+        {selected && <a class="button" href={`${selected.path}#integrity`} data-event="inspect">See example checksums</a>}
+        <a class="button" href="/SHA256SUMS" data-event="download">All checksums</a>
+        <a class="button" href="/catalog.json" data-event="manifest">Catalog JSON</a>
+      </div>
+    </section>
+    <section>
+      <h2><ShieldCheck aria-hidden="true"/> What we tested</h2>
+      <p>We measured {testedCount} of the {configurations.length} inference configurations on the builds listed here. Open <strong>History</strong> to see which hardware we used, what we ran and which attempts failed. For training, the <a href="/manifest/tinygrad.json" data-event="manifest">tinygrad manifest</a> lists the files and settings for each run.</p>
+      <p>Our <a href={`${repository}/actions/workflows/ci.yml`} data-event="source">build checks</a> look for known dependency vulnerabilities and verify the published files against their manifests. A passing test doesn’t tell you whether to trust the model publisher’s code.</p>
+      <p><a href={`${repository}/security/advisories/new`} data-event="feedback">Report a security issue privately</a> on GitHub. Leave out passwords, API keys and private logs.</p>
+    </section>
+    <section>
+      <h2><CalendarClock aria-hidden="true"/> Before you rent</h2>
+      <p>Check the team, hourly rate and minimum charge in the <a href={consoleUrl} data-event="console">Hot Aisle Console</a>. Decide how much you’re willing to spend and when you’ll need to end the rental.</p>
+      <p>Set a phone or calendar reminder to end the rental before you reach your spending limit. That way, you’ll still get a reminder if you lose your connection or your AI agent stops responding.</p>
+      <p>Review the startup scripts and shell commands before you approve them. Check the container image digest, model revision and license. Look at what the scripts download and which local folders they can read or change. If a recipe says <strong>Manual launch</strong>, run those steps yourself.</p>
+    </section>
+    <section>
+      <h2><KeyRound aria-hidden="true"/> Connect over SSH</h2>
+      <p>When you rent a machine, save the team, machine name and deployment ID. In the Console, open <strong>SSH host keys</strong> for that machine. Compare the fingerprint in your SSH prompt with the one listed for the same key type. If they don’t match, stop. You may be connecting to a different machine.</p>
+      <p>If the recipe starts a model API, anyone who can reach an unprotected port could send requests and use your rented GPUs. Make the port available only on the rented machine’s local address (<code>127.0.0.1</code>). From your laptop, use an SSH tunnel to forward that port instead of opening it to the internet.</p>
+      <p>Other programs on the rented machine can still reach that address. Use a dedicated machine and keep unrelated credentials off it.</p>
+    </section>
+    <section id="end-rental">
+      <h2><Power aria-hidden="true"/> End the rental</h2>
+      <p><strong>Billing continues after the job finishes</strong>, even if you close your SSH connection or shut down the machine. Save your results somewhere else first. Ending the rental can erase files on the machine.</p>
+      <p>Match the team, machine name and deployment ID to the record you saved when you rented it. In the Console, choose <strong>Delete VM</strong> for a virtual machine or <strong>Release server</strong> for bare metal. Check that every machine you rented for the run is gone from the active list. The minimum charge still applies.</p>
+    </section>
+    <section id="privacy">
+      <h2><ScanEye aria-hidden="true"/> Privacy and analytics</h2>
+      <p>We count page views, recipe selections and actions such as copying a prompt or opening the Console. We don’t send the prompt, your clipboard contents, search terms or credentials to analytics. If you look up a model, the lookup service receives the public model ID or recipe URL you submit.</p>
+      <p>Hot Aisle uses a random ID for this browser session to tell whether a visit led to a rental. We count a rental only when the allocation is confirmed.</p>
+      <p>Some recipes include a <strong>cloud-init boot file</strong>. It tells a virtual machine what to install and start the first time it boots. We use SHA-256 to give each version of that file a fingerprint. When a VM starts, hotOS can compare fingerprints to identify the recipe without sending the file’s contents to analytics. Downloading the file alone doesn’t count as a rental.</p>
+      <p>Google Analytics runs in a separate frame that can’t read the recipe page or your browser storage. We don’t send Google the session ID. Cloudflare processes requests to serve the site and limit abuse.</p>
+      <p>You can turn off analytics for this site in this browser. We also respect Global Privacy Control and Do Not Track.</p>
+      <button class="button" id="privacy-toggle" type="button" hidden></button>
+      <p role="status" id="privacy-state"></p>
+    </section>
+  </article>
+</Layout>
+<script>
+  const button = document.querySelector<HTMLButtonElement>('#privacy-toggle')!;
+  const state = document.getElementById('privacy-state')!;
+  const key = 'hotaisle:analytics';
+  let denied = false;
+  function show() {
+    try {
+      denied = localStorage.getItem(key) === 'denied';
+      button.textContent = denied ? 'Use browser privacy settings' : 'Turn off analytics';
+      state.textContent = denied ? 'Analytics are off for Recipes in this browser.' : '';
+      button.hidden = false;
+    } catch {
+      button.hidden = true;
+      state.textContent = 'Browser storage is unavailable. Browser measurement is disabled.';
+    }
+  }
+  show();
+  window.addEventListener('pageshow', show);
+  window.addEventListener('storage', event => {
+    if (event.key === key || event.key === null) show();
+  });
+  button.addEventListener('click', () => {
+    try {
+      if (denied) localStorage.removeItem(key);
+      else { localStorage.setItem(key, 'denied'); sessionStorage.removeItem('hotaisle:recipes-visit'); }
+      document.dispatchEvent(new Event('hotaisle:privacy'));
+      show();
+    } catch { state.textContent = 'Unable to save your choice. Use your browser’s privacy controls.'; }
+  });
+</script>
+<style>
+  .security{line-height:1.65;overflow-wrap:anywhere}
+  .security-heading{display:flex;align-items:center;justify-content:space-between;gap:1.8rem;padding-block:2rem}
+  .security-heading img{width:min(29%,18rem);height:auto}
+  .security h1{font-size:clamp(2.2rem,5vw,3rem)}
+  .security section{padding-block:2rem;border-top:1px solid var(--rule);display:grid;grid-template-columns:minmax(17rem,.46fr) minmax(0,1fr);column-gap:clamp(1.5rem,3.4vw,3.6rem);align-items:start}
+  .security section>*:not(h2){grid-column:2}
+  .security h2,.links{display:flex;align-items:center;gap:.8rem}
+  .security h2{font-size:1.4rem;align-items:flex-start;line-height:1.25;text-wrap:pretty}
+  .security h2 :global(svg){width:1.4rem;height:1.4rem;margin-top:.125em;color:var(--dim)}
+  .security p{color:var(--dim);max-width:72ch}
+  .security :is(p+p,.security-heading p){margin-top:1rem}
+  .security p a{color:var(--warm);text-decoration:underline}
+  .security :is(code,strong){color:var(--ink)}
+  .links,#privacy-toggle{margin-top:1.4rem;flex-wrap:wrap;justify-self:start}
+  .security button[hidden]{display:none}
+  #privacy-state:not(:empty){margin-top:.75rem}
+  @media(max-width:790px){.security section{display:block}.security h2{margin-bottom:1rem}.security-heading{gap:1rem;padding-block:1.5rem}}
+  @media(max-width:560px){.security-heading{flex-direction:column;align-items:start}.security-heading img{width:10rem}}
+</style>

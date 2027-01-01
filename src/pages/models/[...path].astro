@@ -1,0 +1,151 @@
+---
+import { ArrowLeft, ArrowUpRight, Check, CircleCheck, Cpu, ExternalLink, History, Link2, ListChecks, Terminal } from 'lucide-react';
+import { runDate } from '@/lib/run-date.ts';
+import Prompts from '@/components/Prompts.astro';
+import Integrity from '@/components/Integrity.astro';
+import Layout from '@/layouts/Layout.astro';
+import Publisher from '@/components/Publisher.astro';
+import Command from '@/components/Command.astro';
+import Timeline from '@/components/Timeline.astro';
+import { defaultConfig, models, type Model, type Configuration } from '@/catalog.ts';
+import { lifecycle } from '@/lifecycle/index.ts';
+import { manifest } from '@/manifest.ts';
+import { mi300xRental } from '@/lib/model-fit.ts';
+import { modelMetadata } from '@/lib/seo.ts';
+import { checkpointUrl, weightFiles } from '@/lib/recipe-memory.ts';
+import { launchWarning, recipeRuntime, recipeSummary, measuredMemory, WORLDFLOW_MODEL, WORLDFLOW_POSTER } from '@/lib/serving-recipes.ts';
+import { TOOL_LABELS } from '@/lib/fit-tools.ts';
+import { consoleUrl, origin } from '@/site.ts';
+import '@/styles/detail.css';
+
+export function getStaticPaths() {
+  return models.flatMap(model => [
+    { params: { path: model.slug }, props: { model, config: defaultConfig(model) } },
+    ...model.configs.map(config => ({ params: { path: config.path.slice('/models/'.length) }, props: { model, config } })),
+  ]);
+}
+interface Props { model: Model; config: Configuration }
+const { model, config } = Astro.props;
+const { checkpoint, configs } = model;
+const { choice, id, gpus, engine, recipe, tested, path, history, current } = config;
+const info = await manifest(config);
+const steps = lifecycle({ checkpoint, selection: id, url: info.url, manifestUrl: origin + info.path, sha256: info.sha256, recipe, blockedReason: config.blockedReason });
+const nodes = recipe?.commands.length ?? 1;
+const rental = mi300xRental(gpus);
+const byGpu = new Map<number | null, Configuration>();
+const byEngine = new Map<string, Configuration>();
+for (const candidate of configs) {
+  if (!byGpu.has(candidate.gpus)) byGpu.set(candidate.gpus, candidate);
+  if (candidate.gpus === gpus && candidate.engine && !byEngine.has(candidate.engine)) byEngine.set(candidate.engine, candidate);
+}
+const variants = configs.filter(candidate => candidate.enginePath === config.enginePath);
+function configLabel(candidate: Configuration) {
+  if (!candidate.recipe || !candidate.engine) return candidate.label;
+  const variant = candidate.label.slice(candidate.engine.length).replace(/^[ ·]+/u, '');
+  return variant || candidate.recipe.precision || 'Default';
+}
+const workbench = `/workbench?model=${id}`;
+const summary = recipe && recipeSummary(recipe);
+const source = recipe?.source ?? (choice.live ? choice.value : checkpointUrl(checkpoint));
+const manual = steps.filter(s => s.manual);
+const runLabel = steps.length > 1 ? 'Run with an agent' : 'Inspect with an agent';
+---
+<Layout {...modelMetadata(config)} canonical={path} selection={id} article={Boolean(recipe)}>
+  <article class="wrap detail" data-model={model.slug} data-selection={id}>
+    <div class="heading-row crumbs">
+      <a class="quiet" href="/#models" data-event="catalog"><ArrowLeft size={16} aria-hidden="true"/> All models</a>
+      <a class="quiet jump" href="#details" data-event="details">AI prompt</a>
+      <button class="quiet" type="button" data-copy="permalink" data-event="copy-link"><Link2 size={17} aria-hidden="true"/><span>Copy link</span><span data-copy-feedback role="status"></span></button>
+    </div>
+    <div class="model-heading">
+      <Publisher publisher={model.publisher} large/>
+      <div><h1>{model.name}</h1><a href={weightFiles(recipe) ?? checkpointUrl(checkpoint)} data-event="source">{checkpoint} <ArrowUpRight size={15} aria-hidden="true"/></a></div>
+    </div>
+    <div class="workspace">
+      <aside class="configurator" aria-labelledby="configure-title">
+        <div class="config-head"><Cpu aria-hidden="true" size={19}/><h2 id="configure-title">AMD MI300X</h2><span>192 GB per GPU</span></div>
+        <section><h3>GPUs per machine</h3>
+        {byGpu.size === 1 ? (
+          <span class="fixed-choice">{gpus ? `${gpus} × MI300X · ${gpus === 8 ? 'Bare metal' : 'VM'}` : 'Not yet determined'}</span>
+        ) : (
+          <>
+            <div class="bundles">
+              {[1,2,4,8].map(size => {
+                const target = byGpu.get(size);
+                const detail = <><strong>{size}×</strong><span>{size === 8 ? 'Bare metal' : 'VM'}</span></>;
+                if (size === gpus) return <span aria-current="true">{detail}</span>;
+                return target ? <a href={target.path} data-event="gpu">{detail}</a> : <span title="No published configuration" aria-disabled="true">{detail}</span>;
+              })}
+            </div>
+            {byGpu.has(null) && (gpus === null
+              ? <span class="choice inspect-choice" aria-current="true">Estimates &amp; imports</span>
+              : <a class="choice inspect-choice" data-event="inspect" href={byGpu.get(null)?.path}>Estimates &amp; imports</a>)}
+          </>
+        )}
+        {!gpus && <p>Check requirements before choosing hardware.</p>}
+        {nodes > 1 && <p>Requires {nodes} separately billed machines on a private network.</p>}
+        </section>
+        {gpus && <section><h3>Inference engine</h3>
+          {byEngine.size === 1 ? <span class="fixed-choice">{engine}</span> :
+            <div class="engine-choice">{Array.from(byEngine, ([name, target]) => name === engine
+              ? <span class="choice" aria-current="true">{name}<Check size={16} aria-hidden="true"/></span>
+              : <a class="choice" href={target.path} data-event="engine">{name}</a>)}</div>}
+        </section>}
+        <section><h3>Configuration</h3>
+          {variants.length === 1 ? <span class="fixed-choice">{configLabel(config)}</span> :
+            <div class="choices">{variants.map(candidate => candidate.id === id
+              ? <span class="choice" aria-current="page">{configLabel(candidate)}<Check size={16} aria-hidden="true"/></span>
+              : <a class="choice" href={candidate.path} data-event="configuration">{configLabel(candidate)}</a>)}</div>}
+        <a class="text-link quiet" href={workbench} data-event="workbench">Open in workbench</a></section>
+        {rental && <section class="rental">
+          <div class="price"><strong>{rental.rate}</strong><span>{nodes > 1 ? 'per machine' : `${gpus! * 192} GB total HBM3`}</span></div>
+          <p>{rental.terms}</p>
+          {steps.length > 1 && <a class="button" data-event="console" href={`${consoleUrl}?gpus=${gpus}`}>Check offers in Console <ArrowUpRight size={17} aria-hidden="true"/></a>}
+        </section>}
+      </aside>
+      <div class="activity">
+        <div class="tabs" role="tablist" aria-label="Configuration information" data-tabs="view">
+          <button type="button" role="tab" id="tab-details" aria-selected="true" aria-controls="details" data-event="details"><ListChecks aria-hidden="true" size={18}/> Details</button>
+          <button type="button" role="tab" id="tab-history" aria-selected="false" aria-controls="history" data-event="history"><History aria-hidden="true" size={18}/> History <span>{history?.events.length ?? 0}</span></button>
+        </div>
+        <section id="details" class="pane" role="tabpanel" aria-labelledby="tab-details" tabindex="0">
+          <div class="heading-row"><h2>{runLabel}</h2><span class="status" data-tested={tested}><CircleCheck size={16} aria-hidden="true"/>{config.status}</span></div>
+          {tested && current && <p class="evidence">Tested on {current.gpu}{current.bareMetal == null ? '' : current.bareMetal ? ' (bare metal)' : ' (VM)'}{current.measuredAt && ` on ${runDate(current.measuredAt)}`}. <a href="#history" data-event="history">See results</a></p>}
+          {config.blockedReason && <p class="caution">{config.blockedReason}</p>}
+          {!recipe && !config.blockedReason && <p class="explain">{choice.live ? 'This configuration is loaded from the publisher. Review it in the workbench before choosing a machine.' : 'This entry has no fixed launch. Use the workbench to inspect the weights and estimate memory where supported.'}</p>}
+          {recipe && launchWarning(recipe) && <p class="caution">{launchWarning(recipe)}</p>}
+          {recipe?.trustRemoteCode && <p class="caution">Runs publisher code. Review the pinned revision before renting or starting this model.</p>}
+          {recipe?.manualOnly && <p class="caution">Manual launch over SSH required.</p>}
+          <Prompts steps={steps}/>
+          {steps.length > 1 && <p class="fineprint">Stopping the model doesn’t stop billing. <a class="text-link" href="/security#end-rental">How to end your GPU rental</a></p>}
+          {recipe && <div class="specs">
+            <div><small>Engine</small>{recipe.engine} {recipe.launchVersion}</div>
+            <div><small>Runtime</small>{recipe.runtime}{recipe.spx ? ' · SPX' : ''}</div>
+            {recipe.memory && <div><small>Published weights</small>{(recipe.memory.weightBytes / 1e9).toFixed(1)} GB</div>}
+            {recipe.port !== null && <div><small>Local port</small>{recipe.port}</div>}
+            {choice.tools && <div><small>Tools</small>{TOOL_LABELS[choice.tools]}</div>}
+            {recipe.task && <div><small>Task</small>{recipe.task}</div>}
+          </div>}
+          {recipe?.note && <p class="explain">{recipe.note}</p>}
+          {recipe && measuredMemory(recipe) && <p class="explain">{measuredMemory(recipe)}</p>}
+          {checkpoint === WORLDFLOW_MODEL && <video controls preload="none" muted playsinline poster={WORLDFLOW_POSTER} src="/assets/recipes/worldflow.mp4" aria-label="Five-second WorldFlow sample, no audio"></video>}
+          <details id="commands" class="fold">
+            <summary><Terminal size={19} aria-hidden="true"/>{recipe ? 'Manual commands' : 'Inspect manifest locally'}</summary>
+            {recipe && <p class="explain">{recipeRuntime(recipe)}</p>}
+            {manual.filter(step => step.id !== 'release').map(step => <Command id={`manual-${step.id}`} title={step.id === 'all' ? 'Verify manifest locally' : step.id === 'run' ? 'Check SSH access' : step.title} code={step.manual}/>)}
+            {recipe && summary && <>
+              {recipe.commands.map((cmd, index) => <Command id={`start-${index}`} title={nodes === 1 ? summary.startLabel : `Node ${index + 1} · ${summary.startLabel}`} code={cmd}/>)}
+              {recipe.routerCommand && <Command id="router" title="Start the router" code={recipe.routerCommand}/>}
+              {recipe.checkCommand && <Command id="check" title={summary.checkLabel} code={recipe.checkCommand}/>}
+            </>}
+            {manual.filter(step => step.id === 'release').map(step => <Command id="release" title="Release the rental" code={step.manual}/>)}
+          </details>
+          <Integrity info={info}/>
+          <div class="related"><a class="quiet" href={source} data-event="source">Upstream source <ExternalLink size={14} aria-hidden="true"/></a><a class="quiet" href={workbench} data-event="workbench">Memory, cloud-init &amp; settings</a></div>
+        </section>
+        <section id="history" class="pane" role="tabpanel" aria-labelledby="tab-history" tabindex="0"><Timeline config={config}/></section>
+      </div>
+    </div>
+  </article>
+  <script src="../../interface/detail.ts"></script>
+</Layout>

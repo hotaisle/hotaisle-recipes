@@ -1,0 +1,14 @@
+---
+import { ModelFit } from '@/components/ModelFit.tsx';
+import Layout from '@/layouts/Layout.astro';
+import '@/styles/workbench.css';
+---
+
+<Layout
+	title="MI300X memory and rental cost calculator"
+	description="Estimate GPU memory, MI300X counts and hourly cost in the workbench. Import Hugging Face models and customize vLLM and SGLang commands."
+>
+	<ModelFit />
+</Layout>
+
+<script src="../scripts/model-fit-client.ts"></script>

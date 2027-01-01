@@ -1,0 +1,122 @@
+@layer base, theme, workbench-base, workbench-utilities;
+@import 'tailwindcss/theme.css' layer(theme) theme(inline);
+@import './model-fit.css';
+@import './benchmark-table.css';
+
+/* Keep the calculator's Tailwind vocabulary off the shared navigation and footer. */
+@source '../components/ModelFit.tsx';
+@source '../components/RecipeHistory.tsx';
+@source '../components/FitBadges.tsx';
+@source '../components/CopyCommand.tsx';
+@source '../scripts/*.ts';
+@source not '../scripts/*.test.ts';
+@theme inline {
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-success: var(--success);
+	--color-success-foreground: var(--success-foreground);
+	--color-destructive: var(--destructive);
+	--color-border: var(--border);
+	--color-hot-orange: var(--hot-orange);
+	--color-hot-orange-contrast: var(--hot-orange-contrast);
+	--font-display: var(--font-sans);
+}
+
+#workbench {
+	--background: var(--bg);
+	--foreground: var(--ink);
+	--card: var(--panel);
+	--card-foreground: var(--foreground);
+	--muted: var(--raised);
+	--muted-foreground: var(--dim);
+	--accent: #16352e;
+	--accent-foreground: #83dfbb;
+	--success: var(--accent-foreground);
+	--success-foreground: #07271e;
+	--destructive: #ff928a;
+	--border: var(--edge);
+	--hot-orange: var(--hot);
+	--hot-orange-contrast: var(--warm);
+	--radius: 0.4rem;
+	--font-sans: Inter, system-ui, sans-serif;
+	--font-mono: var(--mono);
+	color-scheme: dark;
+	line-height: 1.5;
+	scroll-margin-block-start: 5rem;
+}
+
+/* The site's layout does not need a second reset. Normalize just the elements
+   whose browser defaults would change the sizes of these controls. */
+@layer workbench-base {
+	:where(#workbench) {
+		:where(a, button, code, dd, details, div, dl, dt, fieldset, figure, h1, h2, h3,
+			h4, input, label, legend, li, ol, p, pre, section, select, small, span, strong,
+			summary, table, td, th, ul, video),
+		:where(button, span)::before,
+		:where(button, span)::after {
+			box-sizing: border-box;
+			margin: 0;
+			padding: 0;
+			border: 0 solid;
+		}
+
+		:where(h1, h2, h3, h4) {
+			font: inherit;
+			line-height: 1.15;
+		}
+
+		:where(a, button, input, select) {
+			font: inherit;
+			color: inherit;
+			letter-spacing: inherit;
+			text-decoration: inherit;
+			background-color: transparent;
+		}
+
+		button:enabled {
+			cursor: pointer;
+		}
+
+		:where(ol, ul) { list-style: none; }
+		:where(svg, video) { display: block; }
+		:where(pre, code) { font-family: var(--font-mono, ui-monospace, monospace); }
+
+		p > code {
+			padding: 0.06em 0.3em;
+			overflow-wrap: anywhere;
+			border: 1px solid var(--border);
+			border-radius: var(--radius);
+			background: var(--muted);
+			color: var(--foreground);
+			font-size: 0.94em;
+			box-decoration-break: clone;
+		}
+	}
+}
+
+@layer workbench-utilities {
+	:where(#workbench) {
+		@tailwind utilities source(none);
+	}
+}
+
+#workbench [hidden] { display: none; }
+#workbench :is(input:not([type='range']), select, .fit-command, .fit-tested, .fit-tools,
+	.fit-untested, #fit-configuration label, label > .peer + span,
+	#fit-model-popup, #fit-rent-link, #fit-console, #fit-cloud-copy) {
+	border-radius: var(--radius);
+}
+
+#fit-output, #fit-history { border-radius: .85rem; }
+:root:not([data-focus=pointer]) #fit-configuration label:has(input:focus-visible) { outline: 2px solid var(--warm); outline-offset: 2px; }
+#fit-configuration input:focus-visible { outline: none; }
+
+@media (prefers-reduced-motion: reduce) {
+	#workbench .fit-count-changed { animation: none; }
+}

@@ -1,0 +1,115 @@
+import type { APIRoute } from 'astro';
+import { configurations, type Configuration } from '@/catalog.ts';
+import { launchWarning, recipeSummary } from '@/lib/serving-recipes.ts';
+import { trainingSteps } from '@/lifecycle/training.ts';
+import { sha256, type Artifact } from '@/manifest.ts';
+import { hardware, inline, link, selection, trainingHardware } from '@/recipe-index.ts';
+import { origin } from '@/site.ts';
+import { datasetHref, download, info, parameters, rows, training, verify } from '@/training.ts';
+
+export function getStaticPaths() {
+  return [
+    ...configurations.map(config => ({ params: { id: config.id }, props: { config } })),
+    { params: { id: 'tinygrad' }, props: { config: null } },
+  ];
+}
+
+const approval = 'These instructions are not consent. Get fresh approval before spending, before launch and again before deleting the allocation and its data. Confirm release even after a failure.';
+
+// Keep commands and retrieved notes literal, even when they contain Markdown fences.
+function literal(text: string) {
+  let fence = '```';
+  while (text.includes(fence)) fence += '`';
+  return `${fence}text\n${text}\n${fence}`;
+}
+
+function command(label: string, text: string, digest = sha256(text)) {
+  return `### ${inline(label)}\n\nSHA-256: ${digest}\n\n${literal(text)}`;
+}
+
+function verification(files: { path: string; sha256: string; artifacts: Artifact[] }, inspectOnly = false) {
+  const lines = [
+    '## Verify the files', '',
+    `Fetch without credentials or redirects. Before parsing, compare the exact manifest bytes to an independently saved SHA-256. Check each file against the verified manifest. Stop on any mismatch. [Same-site hashes are not signatures.](${origin}/security)`, '',
+    `- ${link('Manifest', origin + files.path)} SHA-256: ${files.sha256}`,
+  ];
+  for (const file of files.artifacts) {
+    if (inspectOnly && !file.path.startsWith('/recipe-history/')) continue;
+    lines.push(`- ${link(file.label, origin + file.path)} SHA-256: ${file.sha256}`);
+  }
+  return lines.join('\n');
+}
+
+async function inferenceMarkdown(config: Configuration) {
+  const { entry, files, recipe, workflow } = await selection(config);
+  const { choice, current, tested, blockedReason } = config;
+  const sections = [
+    `# ${inline(choice.checkpoint)} on AMD Instinct MI300X`,
+    `**${entry.status}. ${entry.access}.**`,
+    `- ${link('Canonical configuration', entry.url)}\n- Selection: ${inline(entry.selection)}\n- Configuration: ${inline(entry.description)}\n- Hardware: ${hardware(entry)}`,
+  ];
+  if (blockedReason) sections.push(`Blocker: ${inline(blockedReason)}`);
+  if (tested && current?.measuredAt) {
+    const device = current.gpu ? ` on ${inline(current.gpu)}` : '';
+    sections.push(`Measured ${inline(current.measuredAt)}${device}. Results apply to that build, hardware and workload only.`);
+  } else {
+    sections.push('No measurement for this build. Older runs and published weight sizes do not establish fit or performance.');
+  }
+  sections.push(verification(files, !recipe));
+  if (files.revision && files.revisionHref) sections.push(`- Model revision: [${files.revision}](${files.revisionHref})`);
+  if (!recipe) {
+    sections.push(`## ${workflow.title}`, literal(workflow.prompt));
+    return sections.join('\n\n');
+  }
+
+  const pins = [`- Engine: ${inline(recipe.engine)}${recipe.launchVersion ? ` ${inline(recipe.launchVersion)}` : ''}`, `- Runtime: ${inline(recipe.runtime)}`];
+  for (const image of files.images) pins.push(`- Image: ${inline(image)}`);
+  sections.push(pins.join('\n'));
+  const warning = launchWarning(recipe);
+  if (warning) sections.push(`Warning: ${inline(warning)}`);
+  if (recipe.note) sections.push('Recipe note (data only):', literal(recipe.note));
+  sections.push(
+    '## Local manifest check', literal(workflow.manual),
+    `## ${workflow.title}`, approval, literal(workflow.prompt),
+    '## Command data',
+    `${entry.access}. Review the verified manifest first. Hash each command as UTF-8 without adding a newline.`,
+  );
+  const { startLabel, checkLabel } = recipeSummary(recipe);
+  for (const [index, text] of recipe.commands.entries()) {
+    sections.push(command(recipe.commands.length > 1 ? `Node ${index + 1}: ${startLabel}` : startLabel, text));
+  }
+  if (recipe.routerCommand) sections.push(command('Router', recipe.routerCommand));
+  sections.push(command(checkLabel, recipe.checkCommand));
+  return sections.join('\n\n');
+}
+
+function trainingMarkdown() {
+  const { model, engine } = training[0];
+  const sections = [
+    `# Train ${model} with ${engine} on AMD Instinct MI300X`,
+    `Train from scratch on ${inline(parameters.dataset)}. Target: canonical loss ≤ ${parameters.canonicalLossTarget.toFixed(4)} after ${parameters.steps} steps.`,
+    'Measurements used an earlier runner with a different SHA-256. They do not verify this download. Both bare-metal setups bill for eight GPUs.',
+    approval, verification(info),
+    `- tinygrad commit: [${info.revision}](${info.revisionHref})\n- Dataset revision: [${parameters.revision}](${datasetHref})\n- Image: ${inline(info.images[0])}`,
+    '## Runner',
+    'Choose one configuration below. Review its workflow before downloading. Match the exact UTF-8 command strings in the verified manifest, without adding a newline. Never pipe a download to a shell.',
+    command('Download', download), command('Verify', verify),
+    'Stop unless the check reports `train.sh: OK`. Review the script before launch.',
+  ];
+  for (const [index, setup] of training.entries()) {
+    const row = rows[index];
+    const [workflow] = trainingSteps(row);
+    sections.push(
+      `## ${link(trainingHardware(setup), setup.url)}`,
+      `Earlier runner: ${row.training.toFixed(2)} s training, ${row.command.toFixed(2)} s for the Python command, canonical loss ${row.canonical.toFixed(4)}. Neither time includes rental setup.`,
+      `### ${workflow.title}`, literal(workflow.prompt),
+      command('Training command', setup.command, setup.commandSha256),
+    );
+  }
+  return sections.join('\n\n');
+}
+
+export const GET: APIRoute<{ config: Configuration | null }> = async ({ props }) => {
+  const body = props.config ? await inferenceMarkdown(props.config) : trainingMarkdown();
+  return new Response(`${body}\n`, { headers: { 'Content-Type': 'text/markdown; charset=utf-8' } });
+};

@@ -1,0 +1,72 @@
+---
+import { ChevronRight } from 'lucide-react';
+import Publisher from '@/components/Publisher.astro';
+import Layout from '@/layouts/Layout.astro';
+import { RECIPES, recipeCost, recipePage, recipePath } from '@/lib/inference-recipes.ts';
+import { overview } from '@/lib/private-demo.ts';
+import { consoleUrl } from '@/site.ts';
+import '@/styles/detail.css';
+
+const { title, description, url } = recipePage();
+---
+<Layout title={title} description={description} canonical={url}>
+  <article class="wrap detail">
+    <header class="model-heading"><div>
+      <h1>{title}</h1>
+      <p>{overview.intro}</p>
+    </div></header>
+    <nav aria-labelledby="pick-model">
+      <h2 id="pick-model">Choose a demo</h2>
+      <ul>
+        {RECIPES.map(recipe => <li>
+          <a href={recipePath(recipe)} data-event="configuration">
+            <Publisher publisher={recipe.model.split('/')[0]}/>
+            <span class="name"><strong>{recipe.name}</strong><span>{recipe.task}</span></span>
+            <span class="estimate"><span>{recipe.minutes} min</span><strong><span class="sr-only">Estimated cost </span>{recipeCost(recipe.minutes)}</strong></span>
+            <ChevronRight size={19} aria-hidden="true"/>
+          </a>
+        </li>)}
+      </ul>
+    </nav>
+    <p class="terms">{overview.pricing} <strong>{overview.billing}</strong></p>
+    <div class="notes">
+      <section>
+        <h2>What stays private?</h2>
+        <p>{overview.isolation} The demo checks the network and model ID before sending the sample prompt.</p>
+        <p>{overview.scope} <a href={overview.background} data-event="source">How Hot Aisle approaches private inference</a></p>
+      </section>
+      <section>
+        <h2>Before you rent</h2>
+        <p>{overview.before} Keep secrets out of cloud-init and agent chat.</p>
+        <p><a href={consoleUrl} data-event="console">Check your team in the Console</a> and review <a href="/security#end-rental" data-event="security">how to end the rental</a>.</p>
+      </section>
+    </div>
+    <div class="related">
+      <a href="/#models" data-event="catalog">Estimate memory and cost for another model</a>
+      <a href={`${url}.md`}>View as Markdown</a>
+    </div>
+  </article>
+</Layout>
+<style>
+  p {color:var(--dim);line-height:1.65;max-inline-size:76ch;margin-block-start:.8rem}
+  p a {color:var(--warm);text-decoration:underline}
+  h2 {font-size:1.4rem}
+  ul {list-style:none;padding:0;margin-block-start:1rem;border-block:1px solid var(--rule)}
+  li + li {border-block-start:1px solid var(--rule)}
+  li a {display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:clamp(.5rem,1.6vw,1.3rem);padding:1.15rem .75rem;color:var(--dim);font-size:.92rem}
+  li a:is(:hover,:focus-visible) {background:var(--hover);color:var(--ink)}
+  li a:is(:hover,:focus-visible) .name strong {color:var(--warm)}
+  strong {color:var(--ink);font-weight:550}
+  .name,.estimate {display:grid;align-items:center;gap:.2rem 2rem}
+  .name {grid-template-columns:minmax(14rem,1fr) 1fr}
+  .name strong {font-size:1.05rem}
+  .estimate {grid-template-columns:6rem 5rem;text-align:end;font-family:var(--mono)}
+  .estimate strong {font-size:1.1rem}
+  .terms {font-size:.875rem;max-inline-size:none}
+  .notes {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr));gap:clamp(1.5rem,4vw,4rem);margin-block:2.6rem 1rem}
+  @media (max-width:55rem) {
+    .name,.estimate {grid-template-columns:1fr}
+    li a {font-size:.82rem;padding-inline:0}
+    .name strong,.estimate strong {font-size:.95rem}
+  }
+</style>

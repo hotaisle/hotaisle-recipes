@@ -1,0 +1,19 @@
+---
+import { Copy, ExternalLink, ShieldCheck } from 'lucide-react';
+import type { Artifact } from '@/manifest.ts';
+interface Props {
+  info: { path: string; sha256: string; artifacts: Artifact[]; images: string[]; revision?: string; revisionHref?: string };
+  revisionLabel?: string;
+}
+const { info, revisionLabel = 'Model revision' } = Astro.props;
+---
+<details id="integrity" class="fold">
+  <summary><ShieldCheck size={19} aria-hidden="true"/> Files &amp; checksums</summary>
+  <p class="explain"><a href="/security#downloads">How to check a downloaded file</a></p>
+  {[{ label: 'Manifest', path: info.path, sha256: info.sha256 }, ...info.artifacts].map((file, index) => <div class="digest">
+    <div class="heading-row"><a href={file.path} data-event={index ? 'download' : 'manifest'}>{file.label} <ExternalLink size={14} aria-hidden="true"/></a><button class="quiet" type="button" data-event="copy-hash" data-copy={`digest-${index}`}><span>Copy SHA-256</span><Copy size={14} aria-hidden="true"/><span data-copy-feedback role="status"></span></button></div>
+    <code id={`digest-${index}`}>{file.sha256}</code>
+  </div>)}
+  {info.revision && <div class="digest revision">{revisionLabel}<code>{info.revisionHref ? <a href={info.revisionHref} data-event="source">{info.revision}</a> : info.revision}</code></div>}
+  {info.images.map(image => <div class="digest">Container image<code>{image}</code></div>)}
+</details>

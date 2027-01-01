@@ -1,0 +1,83 @@
+---
+import { Check, ChevronDown, ChevronRight, Search, SlidersHorizontal, CircleCheck, Cpu } from 'lucide-react';
+import Layout from '@/layouts/Layout.astro';
+import Publisher from '@/components/Publisher.astro';
+import { models, configurations, testedCount } from '@/catalog.ts';
+import { mi300xRental } from '@/lib/model-fit.ts';
+import { catalogFamily, modelSearchText } from '@/lib/fit-search.ts';
+import '@/styles/catalog.css';
+const engines = [...new Set(configurations.flatMap(c => c.engine ? [c.engine] : []))].sort();
+const columns = ['MI300X GPUs', 'Engine', 'Test status', 'Hourly rate'];
+---
+<Layout title="Run AI models on AMD MI300X" description="Compare inference engines, hardware test results and rental costs on AMD MI300X GPUs. Choose a model and copy launch commands or an agent prompt.">
+  <section class="hero" aria-labelledby="headline">
+    <div class="wrap hero-inner">
+      <div class="intro">
+        <h1 id="headline">Run AI models on<br/><span>AMD MI300X</span></h1>
+        <p>Compare benchmarks and rental costs. Copy an agent prompt or run the commands yourself.</p>
+        <div class="hero-stats">
+          <span><strong>{configurations.length}</strong> configurations</span>
+          <a href="/?tested=1#models" data-event="tested"><CircleCheck size={15} aria-hidden="true"/><strong>{testedCount}</strong> tested</a>
+        </div>
+      </div>
+      <div class="hardware" aria-hidden="true">
+        <img alt="" src="/mi300x-1080.avif" width="1536" height="1024" srcset="/mi300x-640.avif 640w, /mi300x-1080.avif 1080w, /mi300x-1536.avif 1536w" sizes="(max-width: 640px) 94vw, (max-width: 1250px) 48vw, 600px" fetchpriority="high"/>
+        <span class="annotation"><i></i>192 GB HBM3</span>
+      </div>
+    </div>
+  </section>
+  <section id="models" class="wrap directory" aria-labelledby="catalog-title">
+    <div class="heading-row">
+      <h2 id="catalog-title">Models <output id="count" for="search engine tested">{models.length}</output></h2>
+      <a class="quiet workbench-link" href="/workbench?model=custom" data-event="workbench">Use a Hugging Face URL</a>
+    </div>
+    <form id="filters" role="search" action="/#models" autocomplete="off">
+      <label class="search-box"><Search aria-hidden="true" size={19}/><input id="search" type="search" placeholder="Search models or publishers" aria-label="Search models or publishers" maxlength="100" data-event="search"/><kbd>/</kbd></label>
+      <fieldset class="gpu-picker"><legend class="sr-only">MI300X GPUs per machine</legend><span aria-hidden="true"><Cpu size={16}/> GPUs</span>
+        {['All', '1', '2', '4', '8'].map(size => <label><input type="radio" name="gpus" value={size === 'All' ? '' : size} checked={size === 'All'} data-event="gpu"/><span>{size}</span></label>)}
+      </fieldset>
+      <label class="selector"><select id="engine" name="engine" aria-label="Inference engine" data-event="engine"><option value="">All engines</option>{engines.map(engine => <option>{engine}</option>)}</select><ChevronDown size={15} aria-hidden="true"/></label>
+      <label class="tested-toggle"><input type="checkbox" id="tested" name="tested" value="1" data-event="tested"/><span><Check aria-hidden="true" size={13}/></span> Tested only</label>
+      <label class="selector sort" for="sort"><SlidersHorizontal size={15} aria-hidden="true"/><select id="sort" name="sort" aria-label="Sort or group models" data-event="sort"><option value="">Featured</option><option value="family">Model family</option><option value="recent">Newest</option><option value="name">Name A–Z</option><option value="gpus">Fewest GPUs</option></select><ChevronDown size={15} aria-hidden="true"/></label>
+    </form>
+    <noscript>All models are listed below. Use your browser’s Find to search.</noscript>
+    <div class="directory-grid">
+      <template id="family-template">
+        <details class="family">
+          <summary class="model-grid" data-event="family">
+            <span class="family-label"><ChevronRight size={18} aria-hidden="true"/><strong></strong><small></small></span>
+            {columns.map(label => <span aria-hidden="true">{label}</span>)}
+          </summary>
+          <ul role="list"></ul>
+        </details>
+      </template>
+      <div id="family-list" hidden></div>
+      <div class="model-grid column-head" aria-hidden="true"><span>Model</span>{columns.map(label => <span>{label}</span>)}</div>
+      <ul id="model-list" role="list">
+        {models.map(({publisher,name,checkpoint,slug,configs,released}) => {
+          const config = configs[0];
+          const options = configs.map(c => ({
+            gpu: c.gpus, engine: c.engine, status: c.status, href: c.path, nodes: c.recipe?.commands.length ?? 1,
+            text: modelSearchText(`${checkpoint} ${c.choice.label} ${c.label} ${c.recipe?.task ?? ''} ${c.choice.tools ? 'tool calling' : ''} ${c.status}`),
+          }));
+          const labels = [...new Set(configs.map(c => c.engine).filter(Boolean))];
+          const counts = [...new Set(configs.map(c => c.gpus).filter(Boolean))].sort();
+          return <li data-options={JSON.stringify(options)} data-release={released} data-name={name} data-family={catalogFamily({checkpoint})}>
+            <a class="model-grid model-row" href={config.path} data-model={slug} data-event="model">
+              <span class="identity"><Publisher publisher={publisher}/><span><strong>{name}</strong><small>{publisher}</small></span></span>
+              <span class="gpu-value">{counts.length ? counts.map(g => `${g}×`).join(', ') : 'N/A'}{counts.length === 1 && <small>{config.recipe?.commands.length === 2 ? '2 nodes' : config.gpus === 8 ? 'Bare metal' : 'VM'}</small>}</span>
+              <span class="engine-value">{labels.join(', ') || 'N/A'}</span>
+              <span class="status" data-tested={config.tested}><CircleCheck aria-hidden="true" size={15}/><span>{config.status}</span></span>
+              <span class="rate">{config.recipe?.commands.length === 1 ? mi300xRental(config.gpus)?.rate : 'N/A'}</span>
+              <ChevronRight className="go" size={18} aria-hidden="true"/>
+            </a>
+          </li>;
+        })}
+      </ul>
+      <div id="empty" hidden><h3>No matching configurations</h3><p>Try fewer filters or check a model in the <a href="/workbench?model=custom">workbench</a>.</p><button type="reset" form="filters" class="button">Clear filters</button></div>
+    </div>
+    <div class="more"><button class="button" id="more" type="button" hidden>Show more models <ChevronDown size={16} aria-hidden="true"/></button></div>
+    <p class="fineprint">Tested means the listed build ran on Hot Aisle hardware, not necessarily on the rental type shown. Prices are per machine. Check team offers before renting.</p>
+  </section>
+  <script src="../interface/catalog.ts"></script>
+</Layout>

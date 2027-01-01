@@ -1,0 +1,39 @@
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-src https://recipes.hotaisle.app/api/measurement; frame-ancestors 'none'; base-uri 'none'; form-action 'self'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Strict-Transport-Security: max-age=31536000
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/recipe-launch/*.sh
+  Content-Type: text/plain; charset=utf-8
+  Content-Disposition: attachment
+
+/assets/tinygrad/*.sh
+  Content-Type: text/plain; charset=utf-8
+  Content-Disposition: attachment
+
+/*.md
+  Content-Type: text/markdown; charset=utf-8
+  Content-Signal: search=yes, ai-input=yes, ai-train=no
+  Cache-Control: no-cache
+
+/llms*.txt
+  Content-Signal: search=yes, ai-input=yes, ai-train=no
+  Cache-Control: no-cache
+
+/catalog.json
+  Content-Signal: search=yes, ai-input=yes, ai-train=no
+
+/manifest/*
+  Cache-Control: no-cache
+
+/SHA256SUMS
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: no-cache

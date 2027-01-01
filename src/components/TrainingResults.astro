@@ -1,0 +1,112 @@
+---
+import { Link2 } from 'lucide-react';
+import { runDate } from '@/lib/run-date.ts';
+import { attempts, costCharts, eight, one, parameters, performanceCharts, rows, trainingTokens, two, whole } from '@/training.ts';
+import '@/styles/benchmark-table.css';
+---
+<div class="results">
+  <h2 id="performance">Training performance</h2>
+  <p class="explain">All five setups met the loss target with {whole(trainingTokens)} training tokens and {whole(parameters.validationTokens)} validation tokens.</p>
+  <div class="plot" data-benchmark={JSON.stringify(performanceCharts)} data-values-key="training-values">
+  <div class="benchmark-table" role="region" aria-labelledby="performance" tabindex="0">
+    <table>
+      <caption class="sr-only">Training time, total throughput and speedup versus one MI300X</caption>
+      <thead>
+    <tr><th scope="col">MI300X</th><th scope="col">Training</th><th scope="col">Tokens/s</th><th scope="col">Speedup</th></tr>
+      </thead>
+      <tbody>
+    {rows.map(({ label, training, throughput }) => (
+      <tr>
+        <th scope="row">{label}</th>
+        <td>{training.toFixed(2)} s</td>
+        <td>{throughput}</td>
+        <td>{(one.training / training).toFixed(2)}×</td>
+      </tr>
+    ))}
+      </tbody>
+    </table>
+  </div>
+    </div>
+  <p class="explain">Eight GPUs trained {(one.training / eight.training).toFixed(2)}× faster than one. Including startup, warmup and evaluation, the speedup was {(one.command / eight.command).toFixed(2)}×. The one-GPU run also used a different memory strategy.</p>
+  <details class="loss" id="fit-validation">
+      <summary id="validation">Wall times and validation loss</summary>
+      <p class="explain">Training excludes warmup and validation. Trainer time includes both. Python time also includes startup and initialization. Loss is in nats per token; the canonical score applies the GPT-2 vocabulary mask.</p>
+      <div class="benchmark-table" role="region" aria-labelledby="validation" tabindex="0">
+        <table>
+          <caption class="sr-only">Elapsed times and FineWeb validation losses</caption>
+          <thead>
+            <tr><th scope="col">MI300X</th><th scope="col">Trainer</th><th scope="col">Python</th><th scope="col">Raw</th><th scope="col">Canonical</th><th scope="col">Measured</th></tr>
+          </thead>
+          <tbody>
+            {rows.map(({ label, trainer, command, raw, canonical, testedAt }) => (
+              <tr>
+                <th scope="row">{label}</th>
+                <td>{trainer.toFixed(2)} s</td>
+                <td>{command.toFixed(2)} s</td>
+                <td>{raw.toFixed(4)}</td>
+                <td>{canonical.toFixed(4)}</td>
+                <td><time datetime={testedAt}>{runDate(testedAt)}</time></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      </details>
+  <h2 id="cost">Rental cost</h2>
+  <p class="explain">The 2-GPU VM had the lowest prorated command cost ({two.commandCost}). The 1-GPU VM has the shortest minimum (one minute).</p>
+  <div class="plot" data-benchmark={JSON.stringify(costCharts)} data-values-key="cost-values">
+  <div class="benchmark-table" role="region" aria-labelledby="cost" tabindex="0">
+    <table>
+      <caption class="sr-only">Hourly allocation rate, estimated cost of the successful Python command and minimum rental charge</caption>
+      <thead>
+    <tr><th scope="col">MI300X</th><th scope="col">Per hour</th><th scope="col">Command</th><th scope="col">Minimum</th></tr>
+      </thead>
+      <tbody>
+    {rows.map(({ label, hourly, commandCost, minimum, minimumMinutes, duration }) => (
+      <tr>
+        <th scope="row">{label}</th>
+        <td>{hourly}</td>
+        <td>{commandCost}</td>
+        <td>{minimum} <time  datetime={`PT${minimumMinutes}M`}>({duration})</time></td>
+      </tr>
+    ))}
+      </tbody>
+    </table>
+  </div>
+    </div>
+  <p class="explain">Command cost excludes setup, downloads, tests, retries and idle time. Rental minimums still apply. Running on four GPUs of an eight-GPU server costs the full server rate.</p>
+  <h2 id="attempts">Run log</h2>
+  <ol class="timeline">
+    {attempts.map(attempt => {
+      const id = 'run-' + attempt.id.split(':').at(-1)!.slice(0,16);
+      const { system, evidence, status } = attempt;
+      const metric = (name: string) => attempt.metrics.find(entry => entry.name === name)?.value;
+      const passed = status === 'passed';
+      const label = system.bareMetal ? (system.accelerator.count === 4 ? '4 of 8 bare metal' : '8× bare metal') : system.accelerator.count + '× VM';
+      return <li id={id} class:list={{ success: passed, failed: !passed }}>
+        <div class="line-meta"><strong>{status}</strong><a href={'#' + id} data-event="history"><time datetime={attempt.testedAt}>{runDate(attempt.testedAt)}</time><Link2 size={14} aria-hidden="true"/></a></div>
+        <h3>{label}</h3>
+        {attempt.reason && <p>{attempt.reason}</p>}
+        {passed && <p>Training: {metric('trainTime')?.toFixed(2)} s. Canonical loss: {metric('canonicalValidationLoss')?.toFixed(4)}.</p>}
+        <p>{evidence.testsPassed} upstream tests passed. {evidence.testsSkipped} mixed-precision cases skipped on gfx942.</p>
+        <details><summary>Run evidence</summary>
+          <p>{evidence.runnerSha256 ? 'Runner SHA-256' : 'Initial vLLM image. No runner digest recorded.'}</p>
+          {evidence.runnerSha256 && <code>{evidence.runnerSha256}</code>}
+          <p>Training log SHA-256</p><code>{evidence.trainingLogSha256}</code>
+        </details>
+      </li>;
+    })}
+  </ol>
+</div>
+<style>
+  .results {
+    --hot-orange-contrast:var(--warm);--accent-foreground:var(--ok);--foreground:var(--ink);--background:var(--bg);
+    --card:var(--panel);--card-foreground:var(--ink);--muted:var(--raised);--muted-foreground:var(--dim);--border:var(--rule);
+  }
+  .plot {margin-top:1rem;container-type:inline-size}
+  #cost,#attempts {margin-top:2.2rem}
+  details {margin-top:1rem;font-size:.875rem}
+  summary {color:var(--warm);padding-block:.5rem}
+  .loss table {margin-top:.8rem}
+  code {display:block;margin-top:.4rem;font-size:.8rem}
+</style>

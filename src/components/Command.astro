@@ -1,0 +1,11 @@
+---
+import { Copy } from 'lucide-react';
+import { sha256 } from '@/manifest.ts';
+interface Props { id: string; title: string; code: string }
+const { id, title, code } = Astro.props;
+---
+<div class="snippet">
+  <div class="heading-row"><strong>{title}</strong><button type="button" class="quiet" data-event={id === 'user-data' ? 'copy-cloud' : 'copy-command'} data-copy={id}><Copy size={15} aria-hidden="true"/><span>Copy<span class="sr-only"> {title}</span></span><span data-copy-feedback role="status"></span></button></div>
+  <pre tabindex="0"><code id={id}>{code}</code></pre>
+  <details class="code-hash"><summary>Command SHA-256</summary><code>{sha256(code)}</code></details>
+</div>
