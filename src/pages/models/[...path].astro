@@ -1,5 +1,6 @@
 ---
-import { ArrowLeft, ArrowUpRight, Check, CircleCheck, Cpu, ExternalLink, History, Link2, ListChecks, Terminal } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Check, CircleCheck, ExternalLink, History, Link2, ListChecks, Terminal } from 'lucide-react';
+import Configurator from '@/components/Configurator.astro';
 import { runDate } from '@/lib/run-date.ts';
 import Prompts from '@/components/Prompts.astro';
 import Integrity from '@/components/Integrity.astro';
@@ -68,8 +69,7 @@ const runLabel = steps.length > 1 ? 'Run with an agent' : 'Inspect with an agent
       <p class="caution">Without JavaScript, the GPU count, price and commands below are for the published recipe. If your link includes custom settings, enable JavaScript and reload before renting or running commands.</p>
     </noscript>}
     <div class="workspace">
-      <aside class="configurator" aria-labelledby="configure-title">
-        <div class="config-head"><Cpu aria-hidden="true" size={19}/><h2 id="configure-title">AMD MI300X</h2><span>192 GB per GPU</span></div>
+      <Configurator name={model.name} publisher={model.publisher}>
         <section><h3>GPUs per machine</h3>
         {byGpu.size === 1 ? (
           <span class="fixed-choice">{gpus ? `${gpus} × MI300X · ${gpus === 8 ? 'Bare metal' : 'VM'}` : 'Not yet determined'}</span>
@@ -108,7 +108,7 @@ const runLabel = steps.length > 1 ? 'Run with an agent' : 'Inspect with an agent
           <p>{rental.terms}</p>
           {steps.length > 1 && <a class="button" data-event="console" href={`${consoleUrl}?gpus=${gpus}`}>Rent in Console <ArrowUpRight size={17} aria-hidden="true"/></a>}
         </section>}
-      </aside>
+      </Configurator>
       <div class="activity">
         <div class="tabs" role="tablist" aria-label="Configuration information" data-tabs="view">
           <button type="button" role="tab" id="tab-details" aria-selected="true" aria-controls="details" data-event="details"><ListChecks aria-hidden="true" size={18}/> Details</button>

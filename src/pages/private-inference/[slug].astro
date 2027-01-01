@@ -1,5 +1,6 @@
 ---
-import { ArrowLeft, ArrowUpRight, Check, Cpu, Link2 } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Check, Link2 } from 'lucide-react';
+import Configurator from '@/components/Configurator.astro';
 import Command from '@/components/Command.astro';
 import Prompts from '@/components/Prompts.astro';
 import Publisher from '@/components/Publisher.astro';
@@ -16,6 +17,7 @@ interface Props { recipe: DemoRecipe }
 const { recipe } = Astro.props;
 const { title, description, url } = recipePage(recipe);
 const guide = demoGuide(recipe);
+const publisher = recipe.model.split('/')[0];
 ---
 <Layout title={title} description={description} canonical={url} article>
   <article class="wrap detail">
@@ -28,15 +30,14 @@ const guide = demoGuide(recipe);
       <button class="quiet" type="button" data-copy="permalink" data-event="copy-link"><Link2 size={17} aria-hidden="true"/><span>Copy link</span><span data-copy-feedback role="status"></span></button>
     </div>
     <header class="model-heading">
-      <Publisher publisher={recipe.model.split('/')[0]} large/>
+      <Publisher publisher={publisher} large/>
       <div>
         <h1>{title}</h1>
         <p class="explain">Ask {recipe.name} to {recipe.goal}.</p>
       </div>
     </header>
     <div class="workspace">
-      <aside class="configurator" aria-labelledby="hardware">
-        <div class="config-head"><Cpu size={19} aria-hidden="true"/><h2 id="hardware">1 × MI300X</h2><span>192 GB</span></div>
+      <Configurator name={recipe.name} publisher={publisher} hardware="1 × MI300X" memory="192 GB" headingId="hardware">
         <section>
           <h3 id="pick-model">Private inference demos</h3>
           <nav class="choices" aria-labelledby="pick-model">
@@ -52,7 +53,7 @@ const guide = demoGuide(recipe);
           <p>{overview.billing} <a href="#release">How to release it</a></p>
           <a class="button" href={`${consoleUrl}?gpus=1`} data-event="console">Rent in Console <ArrowUpRight size={16} aria-hidden="true"/></a>
         </section>
-      </aside>
+      </Configurator>
       <div class="activity">
         <section>
           <h2>{recipe.task}</h2>
