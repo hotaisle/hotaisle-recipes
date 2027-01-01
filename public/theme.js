@@ -5,7 +5,7 @@
   const scheme = document.querySelector('meta[name="color-scheme"]');
   const tint = document.querySelector('meta[name="theme-color"]');
   const system = matchMedia('(prefers-color-scheme: dark)');
-  let picker;
+  let picker, toggle;
 
   function apply(value) {
     const preference = value === 'light' || value === 'dark' ? value : 'system';
@@ -16,7 +16,8 @@
     if (picker) {
       picker.value = preference;
       picker.options[0].text = `System (${system.matches ? 'dark' : 'light'})`;
-      picker.title = `Theme: ${picker.selectedOptions[0].text}`;
+      toggle.title = dark ? 'Switch to light mode' : 'Switch to dark mode';
+      toggle.setAttribute('aria-label', toggle.title);
     }
   }
 
@@ -24,6 +25,14 @@
     let value = root.dataset.theme;
     try { value = localStorage.getItem(key); } catch { /* Keep the in-page choice. */ }
     apply(value);
+  }
+
+  function choose(value) {
+    apply(value);
+    try {
+      if (value === 'system') localStorage.removeItem(key);
+      else localStorage.setItem(key, value);
+    } catch { /* Storage can be disabled. The current page still switches. */ }
   }
 
   restore();
@@ -34,13 +43,15 @@
   window.addEventListener('pageshow', event => { if (event.persisted) restore(); });
   document.addEventListener('DOMContentLoaded', () => {
     picker = document.getElementById('theme');
+    toggle = document.getElementById('theme-toggle');
     apply(root.dataset.theme);
-    picker.addEventListener('change', () => {
-      apply(picker.value);
-      try {
-        if (picker.value === 'system') localStorage.removeItem(key);
-        else localStorage.setItem(key, picker.value);
-      } catch { /* Site storage can be disabled. */ }
+    toggle.addEventListener('click', () => {
+      const os = system.matches ? 'dark' : 'light';
+      const current = picker.value === 'system' ? os : picker.value;
+      const next = current === 'dark' ? 'light' : 'dark';
+      choose(next === os ? 'system' : next);
     });
+    picker.addEventListener('change', () => choose(picker.value));
+    toggle.hidden = picker.parentElement.hidden = false;
   });
 })();

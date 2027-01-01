@@ -44,7 +44,8 @@
 .pane[hidden],.prompt[hidden] {margin:0;padding:0;min-height:0;border:none}
 .pane h2 {font-size:1.5rem}.evidence {margin-top:.45rem;font-size:.82rem}
 .caution {background:var(--notice-bg);color:var(--notice);padding:.8rem 1rem;margin-top:1rem;border-radius:.45rem}
-.explain {margin-top:.8rem;line-height:1.7;white-space:pre-wrap}
+.caution a {text-decoration:underline}
+.explain {margin-top:.8rem;line-height:1.7;text-wrap:pretty}
 .prompt-box,.snippet {background:var(--bg);border:1px solid var(--edge);border-radius:.85rem;overflow:clip;margin:1.25rem 0 .85rem}
 .prompt-box {container-type:inline-size}
 .prompt-tabs {gap:.24rem;padding:.5rem;background:var(--panel);border-bottom:1px solid var(--rule);overflow-x:auto;scroll-padding-inline:.5rem}

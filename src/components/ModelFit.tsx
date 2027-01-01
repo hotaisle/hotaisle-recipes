@@ -79,6 +79,7 @@ import {
 	reviewContent,
 	type WorkbenchChoice,
 } from '@/lib/workbench-prompt.ts';
+import { PUBLISHER_CODE } from '@/lifecycle/safety.ts';
 import { manifest, sha256 } from '@/manifest.ts';
 import {
 	configurationChoices,
@@ -113,8 +114,8 @@ const OPEN_LICENSES = OPEN_UNCENSORED.map(({ checkpoint, license, terms, adapter
 	return { checkpoint, license, notice: terms?.notice, href };
 });
 const [DEFAULT_MODEL] = FIT_MODELS;
-// Resolve manifests at build time. Only the guide URL and two digests travel
-// with the picker; neither the full catalog of commands nor Node APIs ship to it.
+// Resolve manifests at build time. Only include a separate code link when
+// the recipe has no weight snapshot to link to.
 const reviews = new Map<string, WorkbenchChoice['review']>();
 for (const config of configurations) {
 	const { choice, recipe, blockedReason } = config;
@@ -124,6 +125,7 @@ for (const config of configurations) {
 		url: info.url,
 		sha256: info.sha256,
 		recipeSha256: sha256(reviewContent(choice, recipe)),
+		revisionHref: recipe.trustRemoteCode && !recipe.memory ? info.revisionHref : undefined,
 	});
 }
 const WORKBENCH_CHOICES: WorkbenchChoice[] = calculatorChoices.map((choice) => {
@@ -760,8 +762,12 @@ function RecipeNotices({ recipe }: { recipe?: ServingRecipe }) {
 					))}
 			</p>
 			<p className="mt-3" hidden={!recipe?.trustRemoteCode} id="fit-trust">
-				This recipe runs code from the model repository. Only proceed if you trust the
-				publisher.
+				{PUBLISHER_CODE} Review the code{' '}
+				<a className="underline" data-event="source" hidden={!recipe?.memory} href={weightFiles(recipe)} id="fit-publisher-files">
+					in this version
+				</a>{' '}
+				before you rent or start the model.{' '}
+				<a className="underline" data-event="inspect" href="/security#publisher-code">What to check</a>
 			</p>
 			<details
 				className="mt-3"

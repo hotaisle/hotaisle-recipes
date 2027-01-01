@@ -8,7 +8,9 @@
 - [Private inference](https://recipes.hotaisle.app/private-inference): run a model on a rented VM and reach it over SSH without opening a public API port.
 - [Training](https://recipes.hotaisle.app/training): compare tinygrad runs by time, validation loss and rental cost.
 
-Before you approve a rental, check the minimum charge in Console and [verify the files](https://recipes.hotaisle.app/security#downloads). **Stopping the model does not end billing.** Save your results, then [delete the VM or release the server](https://recipes.hotaisle.app/security#end-rental).
+Before renting, check the minimum charge in Console, [verify the files](https://recipes.hotaisle.app/security#downloads) and review any [Python code supplied by the model publisher](https://recipes.hotaisle.app/security#publisher-code).
+
+Stopping the model does not end billing. **Ending the rental will permanently erase all files on the machine.** Copy your results elsewhere before you [delete the VM or release the server](https://recipes.hotaisle.app/security#end-rental).
 
 ## Use a recipe from an agent
 

@@ -79,21 +79,23 @@ const links = [
       </a>)}</nav>
       <div class="actions">
         <a class="quiet github" href={repository} data-event="source"><GitPullRequest size={16} aria-hidden="true"/> GitHub</a>
-        <label class="theme-picker">
+        <button type="button" id="theme-toggle" data-event="theme" hidden>
           <Sun size={18} aria-hidden="true" className="sun"/>
           <Moon size={18} aria-hidden="true" className="moon"/>
-          <select id="theme" aria-label="Color theme" data-event="theme">
-            <option value="system">System</option>
-            <option value="light">Light</option>
-            <option value="dark">Dark</option>
-          </select>
-        </label>
+        </button>
         <a class="button small" href={consoleUrl} data-event="console">Console <ArrowUpRight size={16} aria-hidden="true"/></a>
       </div>
     </div></header>
     <main id="main" tabindex="-1"><slot /></main>
     <footer class="foot"><div class="wrap footbar">
       <a href="https://hotaisle.xyz" class="quiet">Hot Aisle <ArrowUpRight aria-hidden="true" size={15}/></a>
+      <label class="theme-preference" hidden>Theme
+        <select id="theme" data-event="theme">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
       <a href="/llms.txt">For agents</a><a href="/security#privacy">Privacy</a>
       <a class="quiet" href={feedback(canonical)} data-event="feedback"><MessageSquare aria-hidden="true" size={15}/> Send feedback</a>
       <a class="quiet" href={`${repository}/pulls`} data-event="improve"><GitPullRequest aria-hidden="true" size={15}/> Improve this, submit a PR</a>

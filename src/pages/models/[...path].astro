@@ -9,6 +9,7 @@ import Command from '@/components/Command.astro';
 import Timeline from '@/components/Timeline.astro';
 import { defaultConfig, models, type Model, type Configuration } from '@/catalog.ts';
 import { lifecycle } from '@/lifecycle/index.ts';
+import { PUBLISHER_CODE } from '@/lifecycle/safety.ts';
 import { manifest } from '@/manifest.ts';
 import { mi300xRental } from '@/lib/model-fit.ts';
 import { modelMetadata } from '@/lib/seo.ts';
@@ -114,7 +115,9 @@ const runLabel = steps.length > 1 ? 'Run with an agent' : 'Inspect with an agent
           {config.blockedReason && <p class="caution">{config.blockedReason}</p>}
           {!recipe && !config.blockedReason && <p class="explain">{choice.live ? 'This configuration is loaded from the publisher. Review it in the workbench before choosing a machine.' : 'This entry has no fixed launch. Use the workbench to inspect the weights and estimate memory where supported.'}</p>}
           {recipe && launchWarning(recipe) && <p class="caution">{launchWarning(recipe)}</p>}
-          {recipe?.trustRemoteCode && <p class="caution">Runs publisher code. Review the pinned revision before renting or starting this model.</p>}
+          {recipe?.trustRemoteCode && <p class="caution">
+            {PUBLISHER_CODE} <a href={info.revisionHref} data-event="source">Review the files for this version</a> before you rent or start the model. <a href="/security#publisher-code" data-event="inspect">What to check</a>
+          </p>}
           {recipe?.manualOnly && <p class="caution">Manual launch over SSH required.</p>}
           <Prompts steps={steps}/>
           {steps.length > 1 && <p class="fineprint">Stopping the model doesn’t stop billing. <a class="text-link" href="/security#end-rental">How to end your GPU rental</a></p>}

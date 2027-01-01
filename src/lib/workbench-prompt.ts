@@ -5,7 +5,7 @@ import { SAFETY } from '@/lifecycle/safety.ts';
 import { origin } from '@/site.ts';
 
 export interface WorkbenchChoice extends ModelChoice {
-	review?: { url: string; sha256: string; recipeSha256: string };
+	review?: { url: string; sha256: string; recipeSha256: string; revisionHref?: string };
 }
 
 export const INSPECT_ONLY = {

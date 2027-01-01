@@ -1143,6 +1143,11 @@ async function renderRecipePrompt(
 ) {
 	const panel = element<HTMLDetailsElement>(doc, 'ai-prompt');
 	const label = element(doc, 'prompt-label');
+	const files = element<HTMLAnchorElement>(doc, 'publisher-files');
+	const url = recipe?.trustRemoteCode && weightFiles(recipe);
+	files.hidden = !url;
+	if (url) files.href = url;
+	else files.removeAttribute('href');
 	panel.hidden = !recipe;
 	panel.open = false;
 	if (!recipe) {
@@ -1163,6 +1168,10 @@ async function renderRecipePrompt(
 	const hex = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 	const step = recipePrompt(choice, recipe, hex);
 	if (step !== INSPECT_ONLY) {
+		if (recipe.trustRemoteCode && choice.review.revisionHref) {
+			files.href = choice.review.revisionHref;
+			files.hidden = false;
+		}
 		label.textContent = step.title;
 		renderCommand(doc, 'prompt', step.prompt);
 	}
