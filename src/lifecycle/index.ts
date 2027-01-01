@@ -1,4 +1,5 @@
 import type { ServingRecipe } from '@/lib/serving-recipes.ts';
+import { AJAX_ROUTER } from '@/lib/serving-recipes.ts';
 import { BUDGET, CLI, DELETE_APPROVAL, PUBLISHER_CODE, SAFETY, SSH } from './safety.ts';
 
 export interface LifecycleInput {
@@ -123,6 +124,9 @@ function workloadPrompts(recipe: ServingRecipe, cluster: boolean, video: boolean
 	if (video) {
 		verify =
 			'Have me inspect recipe.checkCommand and copy the rendered MP4 locally with scp only after confirming the allocation’s SSH_HOST, SSH_PORT, pinned known_hosts file PINS and an unused destination. Confirm the file is playable, not an API response.';
+	} else if (recipe.checkpoint === AJAX_ROUTER) {
+		verify =
+			'Have me check ajax-router.jsonl with the reviewed recipe.checkCommand in the same SSH directory. Confirm the weather, email search and reminder routes and that only the arithmetic request needs reasoning. The offline classifiers do not call tools, generate answers or start an HTTP server.';
 	} else if (river) {
 		verify =
 			'Have me run the reviewed recipe.checkCommand in the same SSH shell to verify the runner digest and generate the sample completion offline. Check the actual output; there is no HTTP server.';

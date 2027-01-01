@@ -17,6 +17,7 @@ export const QWEN3_TEMPLATE = `${TEMPLATE_ROOT}/qwen3-30b-a3b-bf16`;
 export const OPEN_QWEN4_MODEL = 'OpenUncensored/Qwen4-35B-A3B-Uncensored';
 export const DEEPSEEK_MODEL = 'deepseek-ai/DeepSeek-R1-0528';
 export const DEEPSEEK_TEMPLATE = `${TEMPLATE_ROOT}/deepseek-r1-fp8-sglang`;
+export const AJAX_ROUTER = 'pewdsiepie/Ajax-Router';
 export const RIVER_MODEL = 'riverai-org/River-1-Base';
 export const RIVER_SOURCE = `https://huggingface.co/${RIVER_MODEL}`;
 export const WORLDFLOW_MODEL = 'TianxingWu/WorldFlow';
@@ -244,6 +245,9 @@ export function isDisaggregated(recipe: ServingRecipe) {
 
 export function recipeRuntime(recipe: ServingRecipe) {
 	const { checkpoint, commands, engine, launcher, launchVersion, runtime } = recipe;
+	if (checkpoint === AJAX_ROUTER) {
+		return `${MACHINE_SETUP} Use an empty directory over SSH. Install jq if needed. The launcher verifies both adapters and their Jeff v1.3 base, then runs the classifiers offline. Check ajax-router.jsonl in the same directory. No API server starts.`;
+	}
 	if (checkpoint === RIVER_MODEL) {
 		return `${MACHINE_SETUP} Use one eight-GPU server in SPX mode. Over SSH, change to a local NVMe volume with at least 5.4 TB free, or export RIVER_DIR as an absolute path on that volume. Run both commands in order in the same shell. Repeat only the second command for new prompts.`;
 	}
@@ -286,6 +290,14 @@ export function recipeRental({ commands, gpus }: ServingRecipe) {
 
 export function recipeSummary(recipe: ServingRecipe) {
 	const { gpus, task } = recipe;
+	if (recipe.checkpoint === AJAX_ROUTER) {
+		return {
+			title: { label: `${task}:`, gpus },
+			...recipeRental(recipe),
+			startLabel: 'Classify four sample requests',
+			checkLabel: 'Check the tool and reasoning decisions',
+		};
+	}
 	if (recipe.checkpoint === RIVER_MODEL) {
 		return {
 			title: { label: `${task}:`, gpus },

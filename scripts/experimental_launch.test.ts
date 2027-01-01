@@ -49,6 +49,35 @@ describe('reviewed MI300X launcher safeguards', () => {
 		expect(result.stdout.trim()).toBe('rejected');
 	});
 
+	test('Ajax rejects a corrupt adapter before starting a server, even when curl succeeds', () => {
+		const launch = experimentalRecipes.get('llama-cpp-ajax-9b-q4-k-m');
+		if (!launch) {
+			throw new Error('Missing Ajax GGUF recipe');
+		}
+		const result = spawnSync(
+			'bash',
+			[
+				'-c',
+				`
+			if ! command -v sha256sum >/dev/null; then
+				sha256sum() { shasum -a 256 "$@"; }
+			fi
+			curl() {
+				while [[ $1 != -o ]]; do shift; done
+				printf 'corrupt' > "$2"
+			}
+			docker() { echo unverified; }
+			${launch.script}`,
+			],
+			{ encoding: 'utf8' }
+		);
+		expect(result.status).toBe(1);
+		expect(result.stderr).toContain(
+			'SHA-256 mismatch: pewdsiepie/Ajax-9B-GGUF/ajax-adapter-f32.gguf'
+		);
+		expect(result.stdout).not.toContain('unverified');
+	});
+
 	test.each([
 		[64, 'xbf16'],
 		[64, 'plain'],

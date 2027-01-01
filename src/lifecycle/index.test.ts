@@ -147,7 +147,14 @@ ${steps().all.manual} || echo rejected`;
 		expect(video.verify.prompt).toContain('scp');
 		expect(river.provision.prompt).toContain('5.4 TB');
 		expect(river.verify.prompt).toContain('offline');
-		for (const { verify } of [video, river]) {
+		const router = steps({
+			checkpoint: 'pewdsiepie/Ajax-Router',
+			engine: 'PyTorch',
+			port: null,
+			manualOnly: true,
+		});
+		expect(router.verify.prompt).toContain('ajax-router.jsonl');
+		for (const { verify } of [video, river, router]) {
 			expect(verify.prompt).not.toContain('/v1/models');
 		}
 	});
