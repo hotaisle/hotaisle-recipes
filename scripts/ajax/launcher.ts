@@ -28,6 +28,10 @@ fi
 identity=(--user "$(id -u):$(id -g)")
 # podman-docker can expose rootless Podman under the docker command.
 if [[ $(timeout 15s "$runtime" info --format '{{.Host.Security.Rootless}}' 2>/dev/null) == true ]]; then
+  if [[ $(timeout 15s "$runtime" info --format '{{.Host.OCIRuntime.Name}}' 2>/dev/null) != crun ]]; then
+    echo 'Rootless Podman needs crun to keep GPU group permissions. Configure crun as the default runtime or use rootful Docker.' >&2
+    exit 1
+  fi
   identity=(--userns=keep-id)
   groups=(--group-add keep-groups)
 else

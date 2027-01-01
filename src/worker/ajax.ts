@@ -14,10 +14,20 @@ const chat = JSON.stringify({
 const decisions = `python3 -I -S - <<'PY'
 import json
 with open("ajax-router.jsonl", encoding="utf-8") as results:
-    next(results)  # Run metadata
+    metadata = json.loads(next(results))
     rows = [json.loads(line) for line in results]
-expected = ["get_weather", "search_email", "set_reminder", "answer_directly"]
-if [row["choice"] for row in rows] != expected or any(row["think"] is not (i == 3) for i, row in enumerate(rows)):
+if metadata["base_sha256"] != "d324dd6c9bb61b30af65564135b33f6892c30a9b2bd22667b2e09b9c8118cf77":
+    raise SystemExit("Unexpected Jeff base weights")
+expected = [
+    ("Will it rain in Seattle tomorrow?", "get_weather", False),
+    ("Find the email with my train tickets from last week.", "search_email", False),
+    ("Remind me to water the plants at 8 am tomorrow.", "set_reminder", False),
+    ("If 3 printers print 3 posters in 3 minutes, how many posters can 6 printers print in 9 minutes?", "answer_directly", True),
+]
+if len(rows) != len(expected) or any(
+    row["message"] != message or row["choice"] != choice or row["think"] is not think
+    for row, (message, choice, think) in zip(rows, expected)
+):
     raise SystemExit("Unexpected Ajax routing decisions")
 print(json.dumps(rows, indent=2))
 PY`;

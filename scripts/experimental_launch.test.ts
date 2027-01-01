@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
-import { resolve } from 'node:path';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import images from '@/data/recipes/images.json';
 import { LLAMA_IMAGE } from '@/worker/llama-cpp.ts';
 import { riverRecipe } from '@/worker/river.ts';
@@ -143,6 +145,7 @@ describe('reviewed MI300X launcher safeguards', () => {
 			}
 			podman() { ${fallback} && container "$@"; }
 			container() {
+				if [[ "$*" == *OCIRuntime.Name* ]]; then echo crun; return; fi
 				if [[ "$1" == info ]]; then echo ${rootless}; return; fi
 				if [[ "$*" == *--device=/dev/kfd* ]]; then
 					[[ " $* " == *" --device=/dev/dri/renderD136 "* ]] || return 1
@@ -205,6 +208,75 @@ describe('reviewed MI300X launcher safeguards', () => {
 		expect(result.status).toBe(1);
 		expect(result.stderr).toContain('Rootless Docker');
 		expect(result.stdout).not.toContain('download');
+	});
+
+	test('stops before downloading weights if rootless Podman cannot keep GPU groups', () => {
+		const launch = experimentalRecipes.get('pytorch-ajax-router');
+		if (!launch) {
+			throw new Error('Missing Ajax Router');
+		}
+		const result = spawnSync(
+			'bash',
+			[
+				'-c',
+				`
+			timeout() { shift; "$@"; }
+			docker() { return 1; }
+			podman() { if [[ "$*" == *OCIRuntime.Name* ]]; then echo runc; else echo true; fi; }
+			curl() { echo download; return 1; }
+			${ajaxTestScript(launch.script)}`,
+			],
+			{ encoding: 'utf8' }
+		);
+		expect(result.status).toBe(1);
+		expect(result.stderr).toContain('crun');
+		expect(result.stdout).not.toContain('download');
+	});
+
+	test('Router verification binds the four decisions to the sample requests and base weights', () => {
+		const command = experimentalRecipes.get('pytorch-ajax-router')?.recipe.checkCommand;
+		if (!command) {
+			throw new Error('Missing Ajax Router verification');
+		}
+		const cwd = mkdtempSync(join(tmpdir(), 'ajax-verify-'));
+		const meta = {
+			base_sha256: 'd324dd6c9bb61b30af65564135b33f6892c30a9b2bd22667b2e09b9c8118cf77',
+		};
+		const rows = [
+			{ message: 'Will it rain in Seattle tomorrow?', choice: 'get_weather', think: false },
+			{
+				message: 'Find the email with my train tickets from last week.',
+				choice: 'search_email',
+				think: false,
+			},
+			{
+				message: 'Remind me to water the plants at 8 am tomorrow.',
+				choice: 'set_reminder',
+				think: false,
+			},
+			{
+				message:
+					'If 3 printers print 3 posters in 3 minutes, how many posters can 6 printers print in 9 minutes?',
+				choice: 'answer_directly',
+				think: true,
+			},
+		];
+		const check = () => {
+			writeFileSync(
+				join(cwd, 'ajax-router.jsonl'),
+				[meta, ...rows].map((row) => JSON.stringify(row)).join('\n')
+			);
+			return spawnSync('bash', ['-c', command], { cwd, encoding: 'utf8' });
+		};
+		try {
+			expect(check().status).toBe(0);
+			rows[0].message = 'Will it rain in Portland?';
+			expect(check().stderr).toContain('Unexpected Ajax routing decisions');
+			meta.base_sha256 = '0'.repeat(64);
+			expect(check().stderr).toContain('Unexpected Jeff base weights');
+		} finally {
+			rmSync(cwd, { recursive: true, force: true });
+		}
 	});
 
 	test('Ajax rejects a corrupt adapter before starting a server, even when curl succeeds', () => {
