@@ -14,17 +14,16 @@ original lead into a confirmed vulnerability or claim a GPU runtime observation.
 The 43 byte-preserved fixtures, upstream licenses and complete provenance are in
 [`scripts/fixtures/native`](../scripts/fixtures/native/README.md). The regression
 suite is [`scripts/native_contracts.py`](../scripts/native_contracts.py), exposed
-as `bun run test:native` and included in `bun run ci`. It uses Python's parser and
-standard library to execute selected Python bodies with dummy buffers, without
-importing torch, Triton or the downloaded projects.
+as `bun run test:native`. GitHub Actions runs it on Ubuntu before `bun run ci`.
+It uses Python's parser and standard library to execute selected Python bodies
+with dummy buffers, without importing torch, Triton or the downloaded projects.
 
 The Bailing launch fix is applied by
 [`scripts/recipe_security.ts`](../scripts/recipe_security.ts) after importing the
 measured publication. It checks the original launcher and replacement asset
-hashes, changes both asset pins, and recomputes the outer launcher pin. The
-imported history and measured script remain unchanged. The recipe note and
-derived launcher explicitly say that the guarded build has not been retested on
-MI300X; existing performance figures describe the earlier measured build.
+hashes, points downloads at Recipes, changes both asset pins, and recomputes
+the outer launcher pin. The guarded launcher is marked untested until it runs
+on an MI300X. History keeps the original measurement under the previous build.
 
 To reproduce the checks, run `bun run test:native` and
 `bun test scripts/recipe_security.test.ts` from the repository root. The native

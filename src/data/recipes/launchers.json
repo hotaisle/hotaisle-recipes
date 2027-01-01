@@ -150,7 +150,6 @@
 	"vllm-inclusionai-ling-3.2-air-default": {
 		"adapter": "model",
 		"detail": "vLLM · Experimental",
-		"testedAt": "2026-12-30T20:03:53Z",
 		"sha256": "cfca3f99ce9ca19e7724070d53c9b20588558cad3713d552f775030d1db09695"
 	},
 	"vllm-inclusionai-ming-omni-tts-0.5b-default": {
