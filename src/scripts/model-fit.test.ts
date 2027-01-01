@@ -706,7 +706,9 @@ function page(hubFetch: HubFetch = hub, suffix = '', configId?: string) {
 			)
 		: '';
 	doc.body.innerHTML = `${controls}<div id="published-launch"></div><div id="published-release"></div>
-		<div id="published-hardware"></div><div id="custom-hardware" hidden><span class="fixed-choice"></span></div>
+		<div class="published-setting" id="published-hardware"></div>
+		<div class="published-setting" id="engine-options"><a href="/models/other">vLLM</a></div>
+		<div id="custom-hardware" hidden><span class="fixed-choice"></span></div>
 		${controls && config ? `<div id="custom-launch" data-guide="${ORIGIN}${config.path}" hidden><p id="custom-price"></p><pre id="text-custom"></pre><button data-copy="text-custom"></button></div>` : ''}
 		${renderToStaticMarkup(createElement(ModelFit, { config }))}<details id="commands"><div class="model-controls">${commands}</div></details>`;
 	initializeCopyCommandScript(doc);
@@ -892,6 +894,7 @@ describe('Model details and imports', () => {
 			const initial = await ready();
 			expect(initial).toContain('8 × MI300X bare metal');
 			expect(get('#published-hardware').hidden).toBeTrue();
+			expect(get('#engine-options').hidden).toBeTrue();
 			expect(get('#custom-hardware').hidden).toBeFalse();
 			expect(get('#custom-hardware').textContent).toContain('8 × MI300X · Bare metal');
 			expect(initial).toContain('Standard');
@@ -910,6 +913,7 @@ describe('Model details and imports', () => {
 			site.dispatchEvent(new site.PopStateEvent('popstate'));
 			expect(get('#published-release').hasAttribute('hidden')).toBeFalse();
 			expect(get('#published-hardware').hidden).toBeFalse();
+			expect(get('#engine-options').hidden).toBeFalse();
 			expect(get('#custom-hardware').hidden).toBeTrue();
 			expect(get('#custom-launch').hasAttribute('hidden')).toBeTrue();
 			site.history.replaceState(null, '', '?tab=history&strategy=tp&dp=8&ep=8');
@@ -941,6 +945,7 @@ describe('Model details and imports', () => {
 			const { textContent } = get('#text-custom');
 			expect(textContent).toContain('role=prefill');
 			expect(textContent).toContain('only one worker');
+			expect(get('#custom-hardware').textContent).toContain('2 machines, each with 8 × MI300X');
 		} finally {
 			await site.happyDOM.close();
 		}

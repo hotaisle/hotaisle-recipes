@@ -102,9 +102,12 @@ const runLabel = steps.length > 1 ? 'Run with an agent' : 'Inspect with an agent
     </noscript>}
     <div class="workspace">
       <Configurator name={model.name} publisher={model.publisher}>
-        <section>
-        {adjustable && <div id="custom-hardware" hidden><h3>Custom launch</h3><span class="fixed-choice"></span></div>}
-        <div id="published-hardware"><h3>GPUs per machine</h3>
+        {adjustable && <div id="custom-hardware" hidden>
+          <h3>Custom {engine} launch</h3>
+          <span class="fixed-choice"></span>
+          <p><a class="text-link" data-event="configuration" href={path}>Reset to published settings</a></p>
+        </div>}
+        <section class="published-setting" id="published-hardware"><h3>GPUs per machine</h3>
         {byGpu.size === 1 ? (
           <span class="fixed-choice">{gpus ? `${gpus} × MI300X · ${gpus === 8 ? 'Bare metal' : 'VM'}` : 'Not yet determined'}</span>
         ) : (
@@ -124,15 +127,14 @@ const runLabel = steps.length > 1 ? 'Run with an agent' : 'Inspect with an agent
         )}
         {!gpus && <p>Check requirements before choosing hardware.</p>}
         {nodes > 1 && <p>Requires {nodes} separately billed machines on a private network.</p>}
-        </div>
         </section>
-        {gpus && <section><h3>Inference engine</h3>
+        {gpus && <section class="published-setting"><h3>Inference engine</h3>
           {byEngine.size === 1 ? <span class="fixed-choice">{engine}</span> :
             <div class="engine-choice">{Array.from(byEngine, ([name, target]) => name === engine
               ? <span class="choice" aria-current="true">{name}<Check size={16} aria-hidden="true"/></span>
               : <a class="choice" href={target.path} data-event="engine">{name}</a>)}</div>}
         </section>}
-        <section><h3>Configuration</h3>
+        <section class="published-setting"><h3>Configuration</h3>
           {variants.length === 1 ? <span class="fixed-choice">{configLabel(config)}</span> :
             <div class="choices">{variants.map(candidate => candidate.id === id
               ? <span class="choice" aria-current="page">{configLabel(candidate)}<Check size={16} aria-hidden="true"/></span>

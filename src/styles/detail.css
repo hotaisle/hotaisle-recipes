@@ -93,6 +93,10 @@
 .config-specs span {
 	font: 400 0.725rem var(--mono);
 }
+#custom-hardware {
+	grid-column: 1 / -1;
+	padding: 1.25rem;
+}
 .configurator section:last-child {
 	border: 0;
 }
@@ -251,9 +255,7 @@
 	min-block-size: calc(100svh - 6rem);
 }
 [data-initial-prompt] .prompt-box,
-[data-initial-settings]
-	.workspace:has(#custom-launch)
-	:is(#details, .rental, #published-hardware) {
+[data-initial-settings] .workspace:has(#custom-launch) :is(#details, .rental, .published-setting) {
 	visibility: hidden;
 }
 .prompt > div,

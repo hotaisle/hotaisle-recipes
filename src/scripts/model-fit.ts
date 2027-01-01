@@ -1003,11 +1003,12 @@ function renderCustomHardware(doc: Document, recipe: ServingRecipe, edited: bool
 	if (!edited) {
 		return;
 	}
-	const nodes = recipe.commands.length;
-	const perNode = Number(recipe.gpus) / nodes;
-	const kind = perNode === 8 ? 'Bare metal' : 'VM';
-	const count = nodes > 1 ? `${nodes} machines · ` : '';
-	label.textContent = `${count}${perNode} × MI300X · ${kind}`;
+	const workers = recipe.commands.length;
+	const perWorker = Number(recipe.gpus) / workers;
+	const machines = isDisaggregated(recipe) ? 2 : workers;
+	const kind = perWorker === 8 ? 'Bare metal' : 'VM';
+	const spec = `${perWorker} × MI300X · ${kind}`;
+	label.textContent = machines > 1 ? `${machines} machines, each with ${spec}` : spec;
 }
 
 function renderRecipe(
@@ -1024,7 +1025,7 @@ function renderRecipe(
 	if (published) {
 		const edited = recipe !== published;
 		for (const section of doc.querySelectorAll<HTMLElement>(
-			'#published-hardware, #published-launch, #published-commands, #published-release, #integrity, .rental, #fit-tested-launch, #fit-benchmark, #fit-validation'
+			'.published-setting, #published-launch, #published-commands, #published-release, #integrity, .rental, #fit-tested-launch, #fit-benchmark, #fit-validation'
 		)) {
 			section.hidden = edited;
 		}
