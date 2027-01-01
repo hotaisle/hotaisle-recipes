@@ -289,7 +289,7 @@ li:is(:last-child, :has(+ li > h3)) > .fit-run::before {
 		display: none;
 	}
 
-	@container (inline-size >= 54rem) {
+	@container (inline-size >= 40rem) {
 		.fit-reading > :first-child {
 			position: absolute;
 			inline-size: 1px;
@@ -348,12 +348,12 @@ li:is(:last-child, :has(+ li > h3)) > .fit-run::before {
 		color: var(--hot-orange-contrast);
 	}
 
-	&[data-single] :is(.fit-plot-head, .fit-plot-point) {
-		grid-template-columns: minmax(0, 1fr) auto;
+	&[data-single] {
+		--columns: minmax(0, 1fr) 9rem;
 	}
 
-	&[data-single][data-energy] :is(.fit-plot-head, .fit-plot-point) {
-		grid-template-columns: minmax(0, 1fr) 9rem 6rem 6rem;
+	&[data-single][data-energy] {
+		--columns: minmax(0, 1fr) 9rem 6rem 6rem;
 	}
 }
 
@@ -372,6 +372,7 @@ li:is(:last-child, :has(+ li > h3)) > .fit-run::before {
 	}
 }
 
+/* Only draw a scale when it can sit directly above the dots in its own column. */
 @container (inline-size < 54rem) {
 	.fit-comparison {
 		fieldset label {
@@ -382,23 +383,28 @@ li:is(:last-child, :has(+ li > h3)) > .fit-run::before {
 			gap: 0.25rem;
 		}
 
-		.fit-plot-head > :not(.fit-dot-axis) {
+		.fit-dot-axis,
+		.fit-dot-track {
 			display: none;
 		}
 
-		.fit-dot-axis,
-		.fit-dot-track {
-			grid-row: 3;
-			grid-column: 1 / -1;
-			margin-inline: 1.5rem;
+		:is(.fit-plot-head, .fit-plot-point) {
+			--columns: minmax(0, 1fr) 9rem;
 		}
 
-		.fit-dot-track {
-			margin-block: 0.5rem 0;
+		&[data-energy] :is(.fit-plot-head, .fit-plot-point) {
+			--columns: minmax(0, 1fr) 9rem 6rem 6rem;
+		}
+	}
+}
+
+@container (inline-size < 40rem) {
+	.fit-comparison {
+		.fit-plot-head {
+			display: none;
 		}
 
-		:is(.fit-plot-head, .fit-plot-point),
-		&[data-single][data-energy] :is(.fit-plot-head, .fit-plot-point) {
+		.fit-plot-point {
 			grid-template-columns: 1.4fr 1fr 1fr;
 			column-gap: 0.5rem;
 			align-items: start;
@@ -429,11 +435,6 @@ li:is(:last-child, :has(+ li > h3)) > .fit-run::before {
 		grid-column: 1 / -1;
 		gap: 0.125rem 0.5rem;
 		justify-content: space-between;
-	}
-
-	.fit-comparison .fit-dot-track {
-		grid-row: auto;
-		order: 1;
 	}
 }
 
