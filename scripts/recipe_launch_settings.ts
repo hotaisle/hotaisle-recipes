@@ -168,6 +168,9 @@ function add(settings: Settings, name: string, value?: string) {
 	const result = format(value ?? (bare && name.startsWith('--') ? 'true' : ''));
 	if (result !== undefined) {
 		settings[label] = result;
+	} else if (Object.hasOwn(settings, label)) {
+		// Never retain an earlier value when a later override can't be published.
+		Reflect.deleteProperty(settings, label);
 	}
 }
 
@@ -213,7 +216,8 @@ function argumentsToSettings(settings: Settings, argv: string[]) {
 // A few measured revisions saved literal shell commands instead of argv. Support only
 // a single launch, not shell expansion, pipelines or code embedded inside quoted words.
 const WORD =
-	/[ \t]*(?:'(?<single>[^']*)'|"(?<double>[^"`\n]*)"|(?<plain>[^\s'"`;&|<>#()$\\]+|&&))(?=[ \t]|$)/guy;
+	/[ \t]*(?:'(?<single>[^']*)'|"(?<double>[^"`\n\\]*)"|(?<plain>[^\s'"`;&|<>#()$\\]+|&&))(?=[ \t]|$)/guy;
+const CACHE_VOLUME = /^\$(?:[A-Z_]+|\{[A-Z_]+:-[\w-]+\})(?:\/[\w.-]+)*:\/models(?::ro)?$/u;
 function commandLaunch(command: string) {
 	const line = command
 		.replaceAll(/\\\r?\n/gu, '')
@@ -223,6 +227,10 @@ function commandLaunch(command: string) {
 	let end = 0;
 	for (const token of line.matchAll(WORD)) {
 		const { single, double, plain } = token.groups ?? {};
+		// An archive cache mount is one Docker option, never an engine argument.
+		if (double?.includes('$') && (words.at(-1) !== '-v' || !CACHE_VOLUME.test(double))) {
+			return;
+		}
 		words.push(single ?? double ?? plain);
 		end = token.index + token[0].length;
 	}

@@ -157,6 +157,11 @@ describe('measured launch evidence', () => {
 		expect(settings).toEqual({ 'Sequence limit': '4' });
 	});
 
+	test('an unpublishable override supersedes an earlier value under another flag name', () => {
+		const argv = ['vllm', 'serve', 'model', '--tp', '2', '--tensor-parallel-size', 'unknown'];
+		expect(launchSettings({ argv }, undefined, fingerprint)).toEqual({});
+	});
+
 	test('does not attribute settings from one node to an ambiguous multi-node launch', () => {
 		const commands = ['vllm serve model --tp 2', "sh -c 'vllm serve model --tp 8'"];
 		expect(launchSettings({ commands }, undefined, fingerprint)).toBeUndefined();
@@ -164,7 +169,7 @@ describe('measured launch evidence', () => {
 
 	test('parses literal launch arguments without treating quoted scripts or shell expressions as settings', () => {
 		const measured =
-			'docker run --rm --device=/dev/kfd -e VLLM_ROCM_USE_AITER=1 --entrypoint vllm image serve model --tp 2 --engram-config \'{"cpu_offload":true}\'';
+			'docker run --rm --device=/dev/kfd -v "$CACHE/Q8_0:/models:ro" -e VLLM_ROCM_USE_AITER=1 --entrypoint vllm image serve model --tp 2 --engram-config \'{"cpu_offload":true}\'';
 		expect(launchSettings({ commands: [measured] }, undefined, fingerprint)).toEqual({
 			'Tensor parallelism': '2',
 			'Engram CPU offload': 'enabled',
@@ -177,6 +182,7 @@ describe('measured launch evidence', () => {
 			"docker run --entrypoint python3 image -I -B -S -c 'text --tp 7' vllm serve model --tp 2",
 			'vllm serve model --tp 4; echo --tp 8',
 			'vllm serve model --tp $(echo 4)',
+			'vllm serve model --tp 2 --tensor-parallel-size "$TP"',
 		]) {
 			expect(launchSettings({ commands: [command] }, undefined, fingerprint)).toBeUndefined();
 		}
