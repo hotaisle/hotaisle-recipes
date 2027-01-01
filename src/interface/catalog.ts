@@ -1,5 +1,6 @@
 import { requiredAttribute, requiredElement } from '@/interface/dom.ts';
-import { type CatalogOption, catalogFilter, orderModels } from '@/lib/fit-search.ts';
+import type { CatalogOption } from '@/lib/fit-search.ts';
+import { catalogFilter, orderModels } from '@/lib/fit-search.ts';
 import { MI300X_BARE_METAL_CENTS, MI300X_VM_CENTS } from '@/lib/pricing.ts';
 
 interface Family {
