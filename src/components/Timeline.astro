@@ -2,8 +2,10 @@
 import { ArrowLeft, ChartNoAxesCombined, Link2 } from 'lucide-react';
 import type { Configuration } from '@/catalog.ts';
 import { HistoryMeasurements } from '@/components/RecipeHistory.tsx';
+import type { HistoryEvent } from '@/lib/fit-history.ts';
 import { historyDate, testAttribution } from '@/lib/fit-history.ts';
 import { runDate } from '@/lib/run-date.ts';
+import { runReport } from '@/lib/run-settings.ts';
 import { sha256 } from '@/manifest.ts';
 import { revisionUrl } from '@/scripts/fit-revision.ts';
 
@@ -17,6 +19,11 @@ const measured = events.filter(
 	(event) => event.throughput || event.sample || event.streaming
 ).length;
 const { choice } = config;
+const report = config.history && runReport(config.history);
+function runId(event: HistoryEvent) {
+	const { kind, engine, build, revision, gpu } = event;
+	return `run-${kind}-${sha256(JSON.stringify([event.at, engine, build, revision, event.configuration, event.workloadId, gpu])).slice(0, 16)}`;
+}
 ---
 <div class="heading-row"><h2>Execution history</h2>
   {measured > 0 && <>
@@ -34,7 +41,8 @@ const { choice } = config;
     const { status, kind, build, detail, measuredAt, gpu, engine, revision, throughput, energy, validation, workload } = event;
     const when = historyDate(event);
     const source = revisionUrl(event);
-    const id = `run-${kind}-${sha256(JSON.stringify([event.at, engine, build, revision, event.configuration, event.workloadId, gpu])).slice(0,16)}`;
+    const id = runId(event);
+    const settings = report?.(event);
     const success = status === 'passed' || !!measuredAt;
     const hardware = [gpu, event.bareMetal == null ? '' : event.bareMetal ? 'bare metal' : 'VM', event.precision].filter(Boolean).join(', ');
     const configuration = [event.configuration !== undefined && `Config ${event.configuration}`, event.configurationLabel].filter(Boolean).join(', ');
@@ -42,6 +50,23 @@ const { choice } = config;
       <div class="line-meta"><strong>{kind === 'catalog' ? 'Recipe' : kind === 'experiment' ? 'Experiment' : 'Earlier build'}: {status}</strong><a href={`#${id}`} data-event="history"><time datetime={when}>{runDate(when)}</time><Link2 size={14} aria-hidden="true"/></a></div>
       <h3>{engine} {build}</h3>
       <p>{hardware}{hardware && configuration && ', '}{configuration && <span class="run-config">{configuration}</span>}</p>
+      {settings?.reference && !!settings.changes?.length && (
+        <div class="run-delta">
+          <span>Compared with <a class="inline-link" data-event="history" href={`#${runId(settings.reference)}`}>Config {settings.reference.configuration}</a></span>
+          <dl class="run-facts">
+            {settings.changes.map(({label, from, to}) => <div><dt>{label}</dt><dd>{from} → <strong>{to}</strong></dd></div>)}
+          </dl>
+        </div>
+      )}
+      {settings?.note && <p>{settings.note}</p>}
+      {!!settings?.options.length && (
+        <details class="run-settings" id={`settings-${id}`}>
+          <summary>Launch settings</summary>
+          <dl class="run-facts">
+            {settings.options.map(([label, value]) => <div><dt>{label}</dt><dd>{value}</dd></div>)}
+          </dl>
+        </details>
+      )}
       {event.status === 'current' && !measuredAt && <p>Published configuration. No measurement recorded for this build.</p>}
       {detail && <p>{detail}</p>}
       {workload && <p>{workload}</p>}

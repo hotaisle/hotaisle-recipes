@@ -525,6 +525,37 @@
 .timeline p {
 	margin-top: 0.48rem;
 }
+.run-delta,
+.run-settings {
+	margin-top: 0.7rem;
+}
+.run-settings summary {
+	cursor: pointer;
+	color: var(--body);
+	font-weight: 550;
+}
+.run-settings summary:hover {
+	color: var(--warm);
+}
+.run-facts {
+	margin-block: 0.35rem 0.75rem;
+	display: grid;
+	gap: 0.3rem 1.25rem;
+	grid-template-columns: fit-content(40%) minmax(0, 1fr);
+}
+.run-facts > div {
+	display: grid;
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
+}
+.run-facts dd {
+	color: var(--body);
+	font-variant-numeric: tabular-nums;
+}
+.run-facts strong {
+	color: var(--ink);
+	font-weight: 600;
+}
 .timeline .revision {
 	font-size: 0.79rem;
 }

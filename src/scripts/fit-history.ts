@@ -28,6 +28,7 @@ import {
 	POWER_HEADER,
 } from '@/lib/fit-history.ts';
 import { groupBy, trendGroups, workloadKey } from '@/lib/fit-trends.ts';
+import { configurationReport } from '@/lib/run-settings.ts';
 import { showComparison } from '@/scripts/fit-comparison.ts';
 import { element } from '@/scripts/fit-element.ts';
 import { appendRevision } from '@/scripts/fit-revision.ts';
@@ -634,6 +635,25 @@ function configurationName(event?: HistoryEvent) {
 	return (event && runOrigin(event)) || 'Earlier build';
 }
 
+function appendSettings(target: HTMLElement, settings: [string, string][]) {
+	if (!settings.length) {
+		return;
+	}
+	const doc = target.ownerDocument;
+	const facts = doc.createElement('dl');
+	facts.className =
+		'grid grid-cols-[min(42%,12rem)_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1 tabular-nums';
+	for (const [label, value] of settings) {
+		const term = doc.createElement('dt');
+		term.className = 'text-muted-foreground';
+		term.textContent = label;
+		const definition = doc.createElement('dd');
+		appendConfiguration(definition, value);
+		facts.append(term, definition);
+	}
+	target.append(facts);
+}
+
 function showConfigurations(
 	details: HTMLDetailsElement,
 	history: FitHistory | undefined,
@@ -644,48 +664,41 @@ function showConfigurations(
 		return;
 	}
 	list.replaceChildren();
-	const configurations = Object.entries(history?.configurations ?? {});
-	details.hidden = !configurations.length;
-	if (!history || details.hidden) {
+	const report = history && configurationReport(history);
+	if (!report?.rows.length) {
+		details.hidden = true;
 		details.open = false;
 		return;
 	}
+	details.hidden = false;
 	const doc = details.ownerDocument;
-	const add = (name: string | Node, values: string[]) => {
+	const add = (name: string | Node) => {
 		const row = doc.createElement('div');
-		row.className = 'grid gap-x-4 gap-y-1 py-2 @sm:grid-cols-[9rem_1fr]';
 		const term = doc.createElement('dt');
 		term.className = 'font-semibold';
 		term.append(name);
 		const description = doc.createElement('dd');
-		appendConfiguration(description, values.join(' · '));
+		description.className = 'space-y-1 [&_a]:whitespace-normal';
 		row.append(term, description);
 		list.append(row);
+		return description;
 	};
-	const shared =
-		configurations.length > 1
-			? configurations[0][1].filter((value) =>
-					configurations.every(([, settings]) => settings.includes(value))
-				)
-			: [];
-	const runs = groupBy(history.events, (event) => event.configuration);
-	for (const [number, settings] of configurations) {
-		const group = runs.get(Number(number));
-		const current = group?.find(({ status }) => status === 'current');
-		const event = current ?? group?.[0];
-		const values = [configurationName(event)];
-		if (event?.precision) {
-			values.push(event.precision);
+	for (const { number, event, differences, note } of report.rows) {
+		const description = add(event ? configurationLink(doc, event) : `Config ${number}`);
+		const title = doc.createElement('p');
+		title.className = 'font-medium';
+		appendConfiguration(title, configurationName(event));
+		description.append(title);
+		appendSettings(description, differences);
+		if (note) {
+			const message = doc.createElement('p');
+			message.className = 'text-muted-foreground text-pretty';
+			message.textContent = note;
+			description.append(message);
 		}
-		for (const setting of settings) {
-			if (!shared.includes(setting)) {
-				values.push(setting);
-			}
-		}
-		add(event ? configurationLink(doc, event) : `Config ${number}`, values);
 	}
-	if (shared.length) {
-		add('Shared settings', shared);
+	if (report.shared.length) {
+		appendSettings(add('Shared settings'), report.shared);
 	}
 	rememberDisclosure(details, 'configurations', signal);
 }

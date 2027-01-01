@@ -191,7 +191,7 @@ function reveal() {
 	target?.scrollIntoView({ block: 'start' });
 }
 
-for (const fold of document.querySelectorAll<HTMLDetailsElement>('.fold')) {
+for (const fold of document.querySelectorAll<HTMLDetailsElement>('.fold, .run-settings')) {
 	rememberDisclosure(fold, fold.id.replace(/^fit-/u, ''), undefined, fold.open);
 }
 reveal();

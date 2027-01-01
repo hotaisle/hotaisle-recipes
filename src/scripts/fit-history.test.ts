@@ -50,6 +50,13 @@ const history = ({ id, checkpoint, detail, blocked: unavailable }: ModelChoice):
 const localTime = (iso: string) =>
 	new Date(iso).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'medium' });
 
+function configurationFacts(description: Element) {
+	return Array.from(description.querySelectorAll('dt'), (term) => [
+		term.textContent,
+		term.nextElementSibling?.textContent,
+	]);
+}
+
 function fixture(suffix = '') {
 	const site = new TestWindow({
 		url: `https://recipes.hotaisle.app/models/step-3-5-flash-int4${suffix}`,
@@ -434,6 +441,7 @@ describe('Recipe history view', () => {
 				...data.events[0],
 				configuration: 1,
 				gpu: '1 × MI300X',
+				precision: 'INT4',
 				build: '1.0',
 				workload: 'Completion',
 				bareMetal: true,
@@ -497,10 +505,14 @@ describe('Recipe history view', () => {
 				throw new Error('Missing history configurations');
 			}
 			expect(settings.hidden).toBeFalse();
-			const [base, portable, shared] = settings.querySelectorAll('dd');
-			expect(base.textContent).toContain('Sequence limit: 256');
-			expect(portable.textContent).toContain('Portable launcher · Sequence limit: 512');
-			expect(shared.textContent).toBe('1 × MI300X');
+			const [base, portable, shared] = settings.querySelectorAll('dl > div > dd');
+			expect(base.textContent).toContain('Current recipe');
+			expect(configurationFacts(base)).toContainEqual(['Sequence limit', '256']);
+			expect(portable.textContent).toContain('Portable launcher');
+			expect(configurationFacts(portable)).toContainEqual(['Sequence limit', '512']);
+			expect(shared.textContent).toContain('1 × MI300X');
+			expect(shared.textContent).toContain('INT4');
+			expect(settings.textContent.match(/INT4/gu)).toHaveLength(1);
 			expect(
 				Array.from(settings.querySelectorAll('dt a'), (link) => link.getAttribute('href'))
 			).toEqual(['#run-catalog-current', '#run-historical-portable']);
@@ -547,6 +559,38 @@ describe('Recipe history view', () => {
 			await toggle();
 			await reply(1, new Response(null, { status: 503 }));
 			expect(panel.textContent).not.toContain('2 × MI300X');
+		} finally {
+			await site.happyDOM.close();
+		}
+	});
+
+	test('does not apply current launch settings to an experiment with no saved arguments', async () => {
+		const { panel, show, toggle, reply, site } = fixture();
+		try {
+			show(recipe);
+			await toggle();
+			const data = history(recipe);
+			const run = data.events[0];
+			data.events = [
+				{
+					...run,
+					configuration: 1,
+					kind: 'catalog',
+					status: 'current',
+					launchSettings: { 'Prefix caching': 'Enabled' },
+				},
+				{ ...run, at: '2026-12-26T21:28:12Z', configuration: 2, kind: 'experiment' },
+			];
+			await reply(0, data);
+			const [current, experiment] = panel.querySelectorAll(
+				'#fit-history-configurations dl > div > dd'
+			);
+			expect(configurationFacts(current)).toContainEqual(['Prefix caching', 'Enabled']);
+			expect(experiment.textContent).toContain('Experiment');
+			expect(experiment.textContent).not.toContain('Enabled');
+			expect(experiment.querySelector('p:last-child')?.textContent).toMatch(
+				/saved|recorded/iu
+			);
 		} finally {
 			await site.happyDOM.close();
 		}
@@ -664,13 +708,13 @@ describe('Recipe history view', () => {
 			const data = history(recipe);
 			data.configurations = { 1: [label, 'Sequence limit: 512'] };
 			await reply(0, data);
-			const settings = panel.querySelector('#fit-history-configurations dd');
-			const link = settings?.querySelector('a');
+			const [settings] = panel.querySelectorAll('#fit-history-configurations dl > div > dd');
+			const link = settings.querySelector('a');
 			expect(link?.textContent).toBe(label);
 			expect(link?.href).toBe(`https://github.com/${path}`);
 			expect(link?.target).toBe('_blank');
 			expect(link?.rel).toBe('noopener');
-			expect(settings?.textContent).toContain(`${label} · Sequence limit: 512`);
+			expect(configurationFacts(settings)).toContainEqual(['Sequence limit', '512']);
 		} finally {
 			await site.happyDOM.close();
 		}

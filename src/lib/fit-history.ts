@@ -107,6 +107,8 @@ export interface HistoryEvent {
 	indexPatch?: { component: string; project: string; pr: number };
 	kind: 'catalog' | 'experiment' | 'historical';
 	latestExperiment?: true;
+	// Reviewed options from this measurement, never a reconstruction from the current recipe.
+	launchSettings?: Record<string, string>;
 	measuredAt?: string;
 	metrics?: string[];
 	modelScope?: true;
