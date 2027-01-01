@@ -6,7 +6,7 @@ import '@/styles/benchmark-table.css';
 ---
 <div class="results">
   <h2 id="performance">Training performance</h2>
-  <p class="explain">All five setups met the loss target with {whole(trainingTokens)} training tokens and {whole(parameters.validationTokens)} validation tokens.</p>
+  <p class="explain">Our team ran all five setups on Hot Aisle’s MI300X GPUs. Each met the loss target with {whole(trainingTokens)} training tokens and {whole(parameters.validationTokens)} validation tokens.</p>
   <div class="plot" data-benchmark={JSON.stringify(performanceCharts)} data-values-key="training-values">
   <div class="benchmark-table" role="region" aria-labelledby="performance" tabindex="0">
     <table>

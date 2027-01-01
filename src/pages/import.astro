@@ -1,0 +1,30 @@
+---
+import { ArrowLeft } from 'lucide-react';
+import { ModelFit } from '@/components/ModelFit.tsx';
+import Layout from '@/layouts/Layout.astro';
+import '@/styles/tools.css';
+---
+
+<Layout
+	title="Import a model"
+	description="Paste a Hugging Face model ID, vLLM recipe or SGLang Cookbook URL to check GPU memory requirements and hourly costs on AMD MI300X."
+>
+	<section class="wrap import-page">
+		<a class="quiet" data-event="catalog" href="/#models">
+			<ArrowLeft aria-hidden="true" size={16}/> All models
+		</a>
+		<h1>Import a model</h1>
+		<p>Estimate GPU memory and hourly cost for a public model on AMD MI300X.</p>
+		<noscript>Enable JavaScript to load a model or browse the <a class="inline-link" href="/#models">model catalog</a>.</noscript>
+		<ModelFit />
+	</section>
+</Layout>
+
+<style>
+	.import-page {max-width:54rem;padding-top:1.6rem}
+	.quiet {min-height:2.25rem;font-size:.875rem;color:var(--dim)}
+	h1 {margin-top:1.35rem;font-size:clamp(2rem,1rem + 2vw,2.65rem);letter-spacing:-.055em}
+	p {margin:.65rem 0 2rem;color:var(--dim)}
+</style>
+
+<script src="../scripts/model-fit-client.ts"></script>

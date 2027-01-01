@@ -1,13 +1,11 @@
 import { initializeMetrics } from '@/metrics/client.ts';
 import { showCopyFeedback } from '@/scripts/copy-command.ts';
+import { LAUNCH_FIELDS } from '@/scripts/fit-url.ts';
 
-if (location.pathname === '/' || location.pathname.startsWith('/models/')) {
-  if (location.hash.startsWith('#model=') || location.hash === '#serving-recipes' || location.hash.startsWith('#fit-')) {
-    const target = new URL(`/workbench${location.search}${location.hash}`, location.origin);
-    const selected = document.querySelector<HTMLElement>('article[data-selection]')?.dataset.selection;
-    if (selected && !location.hash.startsWith('#model=')) target.searchParams.set('model', selected);
-    location.replace(target);
-  }
+if ((location.pathname === '/' || location.pathname.startsWith('/models/')) && location.hash.startsWith('#model=')) {
+  location.replace(`/import${location.search}${location.hash}`);
+} else if (location.pathname === '/' && (location.hash === '#serving-recipes' || location.hash.startsWith('#fit-'))) {
+  location.replace(`/import${location.search}`);
 }
 initializeMetrics();
 
@@ -21,12 +19,43 @@ document.addEventListener('keydown', event => {
   }
 }, true);
 
+function permalink() {
+  // Share the public view, not tracking parameters or other values from the address bar.
+  const url = new URL(location.href);
+  const options = url.searchParams;
+  const publicSettings = new URLSearchParams();
+  const active = document.querySelector('[data-tabs="view"] [aria-selected=true]')?.getAttribute('aria-controls');
+  if (active) publicSettings.set('tab', active);
+  const prompt = document.querySelector('#details [data-tabs="prompt"] [aria-selected=true]')?.getAttribute('aria-controls');
+  if (active === 'details' && prompt && prompt !== 'prompt-all' && !document.getElementById('published-launch')?.hidden) {
+    publicSettings.set('prompt', prompt.slice('prompt-'.length));
+  }
+  if (document.querySelector('#compare:not([hidden])')) publicSettings.set('compare', '1');
+  const filter = document.querySelector<HTMLSelectElement>('#fit-history-filter');
+  if (filter && filter.selectedIndex > 0) publicSettings.set('historyFilter', filter.value);
+  const disclosures = new Set(Array.from(document.querySelectorAll<HTMLElement>('details[data-disclosure]'), d => d.dataset.disclosure));
+  for (const key of ['open', 'closed']) {
+    for (const value of options.getAll(key)) {
+      if (disclosures.has(value)) publicSettings.append(key, value);
+    }
+  }
+  if (document.querySelector('.detail[data-model]')) {
+    for (const key of ['engine', 'precision', 'context', 'sequences', 'node', 'replay', 'omp', 'strategy',
+      ...LAUNCH_FIELDS, 'historyPage']) {
+      const values = options.getAll(key);
+      if (values.length === 1 && /^[a-z0-9_-]{1,32}$/u.test(values[0])) publicSettings.set(key, values[0]);
+    }
+  }
+  url.search = publicSettings.toString();
+  return url.href;
+}
+
 document.addEventListener('click', async event => {
   const button = event.target instanceof Element && event.target.closest<HTMLButtonElement>('button[data-copy]');
   if (!button) return;
   const id = button.dataset.copy;
   const source = id && document.getElementById(id);
-  const text = id === 'permalink' ? `${location.origin}${location.pathname}${location.hash}` : source && source.textContent;
+  const text = id === 'permalink' ? permalink() : source && source.textContent;
   if (!text) return;
   try {
     await navigator.clipboard.writeText(text);

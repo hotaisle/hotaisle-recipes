@@ -4,11 +4,13 @@ interface Props { steps: { id: string; title: string; prompt: string }[] }
 const { steps } = Astro.props;
 ---
 <div class="prompt-box">
-  {steps.length > 1 && <div class="prompt-tabs" role="tablist" aria-label="AI prompt" data-tabs="prompt">
+  {steps.length > 1 && <div class="prompt-tabs">
+    <div class="tabs" role="tablist" aria-label="AI prompt" data-tabs="prompt">
     {steps.map(step => <button type="button" role="tab" aria-selected={step.id === 'all' ? 'true' : 'false'}
       aria-label={step.id === 'all' ? step.title : undefined} aria-controls={`prompt-${step.id}`} id={`tab-${step.id}`} data-event="configuration">
       {step.id === 'all' ? <><span class="prompt-long">{step.title}</span><span class="prompt-short">All</span></> : step.title}
     </button>)}
+    </div>
   </div>}
   {steps.map(step => <div class="prompt" id={`prompt-${step.id}`} role={steps.length > 1 ? 'tabpanel' : undefined} aria-labelledby={steps.length > 1 ? `tab-${step.id}` : undefined}>
     <pre tabindex="0" id={`text-${step.id}`}>{step.prompt}</pre>

@@ -22,7 +22,8 @@ export async function GET() {
     const url = origin + recipePath(demo);
     lines.push(`- ${link(demo.name, url)}: ${inline(demo.task)}. ${link('Markdown', url + '.md')}`);
   }
-  lines.push('', '## Inference', '', 'Tested means a measurement exists for the listed build. Results depend on hardware and workload. Weight size alone does not establish fit.', '');
+  lines.push('', '## Inference', '', 'Tested means a measurement exists for the listed build. Results depend on hardware and workload. Weight size alone does not establish fit.', '',
+    `For unlisted Hugging Face models, [import a model](${origin}/import) to [estimate memory](${origin}/import.md).`, '');
   for (const { checkpoint, configurations } of models) {
     for (const entry of configurations) {
       const { url, engine, description, status, access, markdown, manifest, sha256 } = entry;

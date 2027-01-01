@@ -159,6 +159,12 @@ export function benchmarkRates(
 	);
 }
 
+export function testAttribution(events: HistoryEvent[]) {
+	return events.some(({ measuredAt, status }) => measuredAt || status === 'passed' || status === 'failed')
+		? 'Our team ran these tests on Hot Aisle’s MI300X GPUs.'
+		: '';
+}
+
 // Publication is metadata for a measured run, not its place in the timeline.
 export function historyDate({ at, measuredAt }: HistoryEvent) {
 	return measuredAt ?? at;

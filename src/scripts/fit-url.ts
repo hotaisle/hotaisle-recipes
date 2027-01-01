@@ -1,3 +1,8 @@
+export const LAUNCH_FIELDS = [
+	'tp', 'cp', 'dp', 'moe', 'ep', 'reasoning', 'tool-call', 'speculative', 'role',
+	'transfer', 'cache', 'storage', 'write', 'concurrency', 'mamba',
+] as const;
+
 export function sharedOption(params: URLSearchParams, key: string) {
 	const values = params.getAll(key);
 	return values.length === 1 ? values[0] : undefined;
@@ -28,9 +33,24 @@ export function rememberDisclosure(
 	if (!site) {
 		return;
 	}
-	const params = new URLSearchParams(site.location.search);
-	let open = params.has('open', key) || (defaultOpen && !params.has('closed', key));
-	details.open = open;
+	details.dataset.disclosure = key;
+	let open: boolean;
+	const implicit = (params: URLSearchParams) => {
+		switch (key) {
+			case 'sizing': return params.has('context') || params.has('sequences');
+			case 'playground': return details.open;
+			case 'replay': return params.has('replay');
+			case 'commands': return params.has('open', 'recipe') || params.has('open', 'replay') || params.has('replay');
+			default: return defaultOpen;
+		}
+	};
+	const restore = () => {
+		const params = new URLSearchParams(site.location.search);
+		open = params.has('open', key) || (implicit(params) && !params.has('closed', key));
+		details.open = open;
+	};
+	restore();
+	site.addEventListener('popstate', restore, { signal });
 	details.addEventListener(
 		'toggle',
 		() => {
@@ -44,9 +64,10 @@ export function rememberDisclosure(
 			query.delete('closed', key);
 			if (open) {
 				query.append('open', key);
-			} else if (defaultOpen || key === 'sizing' || key === 'playground') {
-				// Shared workload and playground settings can expand these on reload.
-				query.append('closed', key);
+			} else {
+				// An explicit collapse takes precedence over shared settings and old anchors.
+				if (key === 'playground' || implicit(query)) query.append('closed', key);
+				if (url.hash && details.contains(details.ownerDocument.getElementById(url.hash.slice(1)))) url.hash = '';
 			}
 			replaceLink(site, url);
 		},

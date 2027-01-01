@@ -33,7 +33,6 @@ import { element } from '@/scripts/fit-element.ts';
 import { appendRevision } from '@/scripts/fit-revision.ts';
 import { rememberDisclosure, replaceLink, setOption, sharedOption } from '@/scripts/fit-url.ts';
 import { showValidation } from '@/scripts/fit-validation.ts';
-import { setupTabs } from '@/scripts/tabs.ts';
 
 const STATUS: Record<HistoryEvent['status'], string> = {
 	current: 'Current recipe',
@@ -536,17 +535,21 @@ function appendConfiguration(target: HTMLElement, label: string) {
 	}
 }
 
+type HistoryChoice = Pick<ModelChoice, 'id' | 'checkpoint' | 'testedVersion'> & {
+	hasTestedLauncher: boolean;
+};
+
 function explainRecipe(
 	target: HTMLElement,
 	current: HistoryEvent | undefined,
 	events: HistoryEvent[],
-	choice?: ModelChoice
+	choice?: HistoryChoice
 ) {
 	target.replaceChildren();
 	if (!current) {
 		return;
 	}
-	if (choice?.benchmarks?.testedLauncher && choice.testedVersion && current.build) {
+	if (choice?.hasTestedLauncher && choice.testedVersion && current.build) {
 		target.textContent = `To reproduce these results, copy the ${current.engine} ${choice.testedVersion} command from Details. The current recipe uses ${current.build} and hasn’t been tested.`;
 		return;
 	}
@@ -875,10 +878,9 @@ function setupTimeline(doc: Document, site: Window) {
 	const restorePage = () => {
 		const query = new URLSearchParams(site.location.search);
 		const saved = sharedOption(query, 'historyFilter');
-		if (saved && Array.from(filter.options).some(({ value }) => value === saved)) {
-			filter.value = saved;
-			applyFilter();
-		}
+		const index = saved ? Array.from(filter.options).findIndex(({ value }) => value === saved) : 0;
+		filter.selectedIndex = Math.max(0, index);
+		applyFilter();
 		const page = Number(sharedOption(query, 'historyPage'));
 		const start = (page - 1) * PAGE_SIZE;
 		render(Number.isInteger(page) && start > 0 && start < visible.length ? start : 0);
@@ -902,7 +904,7 @@ function setupTimeline(doc: Document, site: Window) {
 		applyFilter();
 		navigate(0);
 	});
-	return (history?: FitHistory, choice?: ModelChoice) => {
+	return (history?: FitHistory, choice?: HistoryChoice) => {
 		events = history?.events ?? [];
 		const current = events.find(({ status }) => status === 'current');
 		const testedVersion = choice?.testedVersion;
@@ -949,6 +951,12 @@ function setupTimeline(doc: Document, site: Window) {
 		}
 		if (events.length) {
 			restorePage();
+			site.addEventListener('popstate', () => {
+				const params = new URLSearchParams(site.location.search);
+				const page = Number(sharedOption(params, 'historyPage') ?? 1);
+				const label = sharedOption(params, 'historyFilter') ?? '';
+				if (page !== pageStart / PAGE_SIZE + 1 || label !== (filter.selectedIndex > 0 ? filter.value : '')) restorePage();
+			}, { signal: historyController.signal });
 		} else {
 			pageCharts.abort();
 			trends.replaceChildren();
@@ -993,25 +1001,15 @@ function showComparisons(container: HTMLElement, comparisons: FitHistory['compar
 	}
 }
 
-export function setupRecipeHistory(doc: Document, site: Window) {
-	const tabs = element(doc, 'tabs');
-	const overview = element(doc, 'output');
-	const panel = element(doc, 'history');
-	const overviewTab = element<HTMLButtonElement>(doc, 'overview-tab');
-	const historyTab = element<HTMLButtonElement>(doc, 'history-tab');
-	const selectTab = setupTabs([
-		{ tab: overviewTab, panel: overview },
-		{ tab: historyTab, panel },
-	]);
-	const model = element(doc, 'history-model');
+export function setupHistoryMeasurements(doc: Document, site: Window, retryFocus: HTMLElement) {
 	const comparisons = element(doc, 'history-comparisons');
 	const status = element(doc, 'history-status');
 	const retry = element(doc, 'history-retry');
 	const timeline = setupTimeline(doc, site);
-	let current: ModelChoice | undefined;
+	let current: HistoryChoice | undefined;
 	let request: AbortController | undefined;
 	const load = async () => {
-		if (panel.hidden || !current || request) {
+		if (!current || request) {
 			return;
 		}
 		const { id, checkpoint } = current;
@@ -1044,48 +1042,19 @@ export function setupRecipeHistory(doc: Document, site: Window) {
 			}
 		}
 	};
-	const activate = (showHistory?: boolean) => {
-		const url = new URL(site.location.href);
-		const selected = showHistory ?? sharedOption(url.searchParams, 'tab') === 'history';
-		selectTab(selected ? historyTab : overviewTab);
-		setOption(url.searchParams, 'tab', selected && 'history');
-		replaceLink(site, url);
-		if (!selected) {
-			panel.removeAttribute('tabindex');
-			return;
-		}
-		// Loading and empty histories may not have any focusable content.
-		panel.tabIndex = 0;
-		void load();
-	};
-	overviewTab.addEventListener('click', () => activate(false));
-	historyTab.addEventListener('click', () => activate(true));
 	retry.addEventListener('click', () => {
-		historyTab.focus();
+		retryFocus.focus();
 		void load();
 	});
-	return (choice?: ModelChoice) => {
-		const next = choice && choice.value !== choice.checkpoint ? choice : undefined;
-		if (current && current.id === next?.id) {
-			return;
-		}
+	const select = (choice?: HistoryChoice) => {
 		request?.abort();
 		request = undefined;
-		current = next;
-		tabs.hidden = !current;
-		model.textContent = current ? `${current.checkpoint} · ${current.detail}` : '';
+		current = choice;
 		timeline();
 		comparisons.replaceChildren();
 		retry.hidden = true;
 		status.textContent = '';
-		if (!current) {
-			activate(false);
-			overview.removeAttribute('role');
-			overview.removeAttribute('aria-labelledby');
-			return;
-		}
-		overview.setAttribute('role', 'tabpanel');
-		overview.setAttribute('aria-labelledby', overviewTab.id);
-		activate();
 	};
+	return { select, load };
 }
+

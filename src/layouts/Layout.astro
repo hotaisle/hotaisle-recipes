@@ -1,6 +1,7 @@
 ---
 import { ArrowUpRight, GitPullRequest, MessageSquare, Moon, Sun } from 'lucide-react';
 import { pageSchema, previewImage, siteName } from '@/lib/seo.ts';
+import { LAUNCH_FIELDS } from '@/scripts/fit-url.ts';
 import { consoleUrl, feedback, origin, repository } from '@/site.ts';
 import '@/styles/site.css';
 interface Props {
@@ -17,10 +18,9 @@ const url = origin + canonical;
 const home = canonical === '/';
 const image = noindex ? undefined : previewImage(canonical);
 const links = [
-  { label: 'Models', href: '/#models', event: 'catalog', current: home || canonical.startsWith('/models/') },
+  { label: 'Models', href: '/#models', event: 'catalog', current: home || canonical.startsWith('/models/') || canonical === '/import' },
   { label: 'Training', href: '/training', event: 'training', current: canonical === '/training' || canonical.startsWith('/training/') },
   { label: 'Private inference', href: '/private-inference', event: 'demo', current: canonical.startsWith('/private-inference') },
-  { label: 'Workbench', href: '/workbench', event: 'workbench', current: canonical === '/workbench' },
   { label: 'Security', href: '/security', event: 'security', current: canonical === '/security' },
 ];
 ---
@@ -31,12 +31,13 @@ const links = [
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#ffffff" />
-    <script is:inline src="/theme.js"></script>
+    <script is:inline src="/theme.js" data-recipe={selection && ['strategy', ...LAUNCH_FIELDS].join(' ')}></script>
     <title>{title} · {siteName}</title>
     <meta name="description" content={description} />
     <meta name="robots" content={noindex ? 'noindex' : 'max-image-preview:large'} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="sitemap" href={`${origin}/sitemap-index.xml`} />
     <link rel="alternate" type="text/plain" title="Agent index" href={`${origin}/llms.txt`} />
     <link rel="alternate" type="application/json" title="Model and training catalog" href={`${origin}/catalog.json`} />
@@ -79,7 +80,7 @@ const links = [
       </a>)}</nav>
       <div class="actions">
         <a class="quiet github" href={repository} data-event="source"><GitPullRequest size={16} aria-hidden="true"/> GitHub</a>
-        <button type="button" id="theme-toggle" data-event="theme" hidden>
+        <button type="button" id="theme-toggle" aria-label="Switch theme" data-event="theme">
           <Sun size={18} aria-hidden="true" className="sun"/>
           <Moon size={18} aria-hidden="true" className="moon"/>
         </button>

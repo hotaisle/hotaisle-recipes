@@ -1,17 +1,28 @@
 ---
-import { ChartNoAxesCombined, Link2 } from 'lucide-react';
+import { ArrowLeft, ChartNoAxesCombined, Link2 } from 'lucide-react';
+import { HistoryMeasurements } from '@/components/RecipeHistory.tsx';
 import { runDate } from '@/lib/run-date.ts';
 import type { Configuration } from '@/catalog.ts';
-import { historyDate } from '@/lib/fit-history.ts';
+import { historyDate, testAttribution } from '@/lib/fit-history.ts';
 import { revisionUrl } from '@/scripts/fit-revision.ts';
 import { sha256 } from '@/manifest.ts';
 interface Props { config: Configuration }
 const { config } = Astro.props;
 const events = config.history?.events ?? [];
+const attribution = testAttribution(events);
+const measured = events.filter(event => event.throughput || event.sample || event.streaming).length;
+const { choice } = config;
 ---
 <div class="heading-row"><h2>Execution history</h2>
-  {events.length > 0 && <a class="quiet text-link" href={`/workbench?model=${config.id}&tab=history`} data-event="compare"><ChartNoAxesCombined size={17} aria-hidden="true"/> Compare runs</a>}
+  {measured > 0 && <>
+    <a class="quiet text-link" href="?tab=history&compare=1" data-event="compare" hidden><ChartNoAxesCombined size={17} aria-hidden="true"/> {measured > 1 ? 'Compare runs' : 'Measurement details'}</a>
+    <a class="quiet text-link" href="?tab=history" data-event="history" hidden><ArrowLeft size={16} aria-hidden="true"/> All runs</a>
+  </>}
 </div>
+{attribution && <p class="explain">{attribution}</p>}
+{measured > 0 && <div id="compare" hidden data-path={config.path} data-checkpoint={choice.checkpoint} data-version={choice.testedVersion} data-tested-launcher={!!choice.benchmarks?.testedLauncher}>
+  <div id="fit-history" class="@container text-sm wrap-anywhere"><HistoryMeasurements/></div>
+</div>}
 {!events.length && <p class="explain">No recorded runs for this configuration.</p>}
 <ol class="timeline">
   {events.map(event => {

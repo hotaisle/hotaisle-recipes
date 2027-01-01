@@ -40,7 +40,7 @@ function modelPage({ choice, label, engine, recipe, gpus, status, tested, curren
     if (choice.live) {
       return {
         title: `${checkpoint}: ${setup} live import`,
-        description: `Inspect the publisher’s ${setup} configuration for ${checkpoint} in the workbench before choosing MI300X GPUs. No fixed launch commands.`,
+        description: `Inspect the publisher’s ${setup} configuration for ${checkpoint} before choosing MI300X GPUs. No fixed launch commands.`,
         card: { publisher, headline, accent: setup, detail: 'Live import', evidence: 'No fixed launch commands' },
       };
     }
@@ -56,7 +56,7 @@ function modelPage({ choice, label, engine, recipe, gpus, status, tested, curren
     }
     return {
       title: `${checkpoint}: MI300X memory estimate`,
-      description: `Estimate GPU memory for ${checkpoint} on AMD MI300X in the workbench. This entry has no fixed launch commands.`,
+      description: `Estimate GPU memory for ${checkpoint} on AMD MI300X. This entry has no fixed launch commands.`,
       card: { publisher, headline, accent: 'MI300X memory estimate', detail: 'No fixed launch commands' },
     };
   }
@@ -82,9 +82,9 @@ export const shareCards = new Map<string, ShareCard>([
     headline: trainingPage.title, accent: 'tinygrad on AMD MI300X',
     detail: 'Train modded-NanoGPT', evidence: 'Compare 1, 2, 4 and 8 GPUs',
   }],
-  ['/workbench', {
-    headline: 'MI300X workbench', accent: 'Memory and rental costs',
-    detail: 'Import a Hugging Face model', evidence: 'Customize vLLM and SGLang commands',
+  ['/import', {
+    headline: 'Import a model', accent: 'Hugging Face on AMD MI300X',
+    detail: 'Estimate memory and rental costs', evidence: 'Adjust context length and concurrent requests',
   }],
   ['/private-inference', {
     headline: 'Private inference', accent: 'Qwen and DeepSeek',

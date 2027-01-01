@@ -36,6 +36,29 @@
   }
 
   restore();
+  // The HTML includes every panel for readers without JavaScript. Select the
+  // initial view before the deferred tab and calculator modules arrive.
+  if (document.currentScript.dataset.recipe) {
+    const query = new URLSearchParams(location.search);
+    const history = location.hash
+      ? /^#(?:history$|compare$|run-)/.test(location.hash)
+      : query.get('tab') === 'history' || (!query.has('tab') && query.get('compare') === '1');
+    root.dataset.initialView = history ? 'history' : 'details';
+    if (location.hash === '#compare' || (!location.hash && history && query.get('compare') === '1')) {
+      root.dataset.initialCompare = '';
+    }
+    if (query.has('prompt') || location.hash.startsWith('#prompt-')) root.dataset.initialPrompt = '';
+    if (location.search && document.currentScript.dataset.recipe.split(' ').some(key => query.has(key))) {
+      root.dataset.initialSettings = '';
+    }
+  }
+  document.addEventListener('click', event => {
+    if (!event.target.closest('#theme-toggle')) return;
+    const os = system.matches ? 'dark' : 'light';
+    const current = root.dataset.theme === 'system' ? os : root.dataset.theme;
+    const next = current === 'dark' ? 'light' : 'dark';
+    choose(next === os ? 'system' : next);
+  });
   system.addEventListener('change', () => apply(root.dataset.theme));
   window.addEventListener('storage', event => {
     if (event.key === key || event.key === null) restore();
@@ -45,13 +68,7 @@
     picker = document.getElementById('theme');
     toggle = document.getElementById('theme-toggle');
     apply(root.dataset.theme);
-    toggle.addEventListener('click', () => {
-      const os = system.matches ? 'dark' : 'light';
-      const current = picker.value === 'system' ? os : picker.value;
-      const next = current === 'dark' ? 'light' : 'dark';
-      choose(next === os ? 'system' : next);
-    });
     picker.addEventListener('change', () => choose(picker.value));
-    toggle.hidden = picker.parentElement.hidden = false;
+    picker.parentElement.hidden = false;
   });
 })();

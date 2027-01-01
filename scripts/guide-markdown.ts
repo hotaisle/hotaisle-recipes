@@ -3,7 +3,7 @@ import { Window } from 'happy-dom';
 import { origin } from '../src/site.ts';
 
 // Parse only at build time, in inert template content disconnected from the document.
-export function guideMarkdown(guide: 'security' | 'workbench', html: string) {
+export function guideMarkdown(guide: 'security' | 'import', html: string) {
   const window = new Window({ settings: {
     enableJavaScriptEvaluation: false, disableJavaScriptFileLoading: true,
     enableCSSFileLoading: false, enableImageFileLoading: false,
@@ -34,7 +34,8 @@ export function guideMarkdown(guide: 'security' | 'workbench', html: string) {
       }
     }
     const title = block('main h1');
-    const sections = [`# ${title}`, `[Open ${title} in your browser](${origin}/${guide})`];
+    const action = guide === 'import' ? title : `Open ${title}`;
+    const sections = [`# ${title}`, `[${action} in your browser](${origin}/${guide})`];
     if (guide === 'security') {
       const article = page.querySelector(scope);
       assert(article, 'Missing security article');
@@ -47,7 +48,7 @@ export function guideMarkdown(guide: 'security' | 'workbench', html: string) {
       // The calculator renders hidden templates for different models. Publish only
       // instructions and assumptions, never a default price, command or fit result.
       const description = page.querySelector('meta[name="description"]')?.getAttribute('content');
-      assert(description, 'Missing workbench description');
+      assert(description, 'Missing model import description');
       sections.push(description, block('#fit-wait'), `## ${block('#fit-memory-method summary')}`, block('#fit-estimate-note'),
         `Review [security and verification](${origin}/security) before renting.`);
     }

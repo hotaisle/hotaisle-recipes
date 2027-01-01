@@ -10,7 +10,7 @@ const assets = new Map([
   [recipe, '# DeepSeek R1'], ['/recipes/qwen3-8b.md', '# Inspect only'],
   ['/training.md', '# Training directory'], ['/recipes/tinygrad.md', '# Training'],
   ['/manifest/tinygrad.json', '{}'], ['/recipe-history/tinygrad.json', '{}'], [runner, '#!/bin/bash'],
-  ['/security.md', '# Verification'], ['/workbench.md', '# Calculator'],
+  ['/security.md', '# Verification'], ['/import.md', '# Import a model'],
   ['/private-inference.md', '# Demos'], ['/private-inference/qwen3.md', '# Private Qwen3'],
 ]);
 
@@ -36,7 +36,7 @@ async function visit(path: string, accept = 'text/markdown', method = 'GET', red
 test.each([
   ['/', '# Agent index'], [configuration, '# DeepSeek R1'], ['/models/deepseek-r1-0528?utm_source=test', '# DeepSeek R1'],
   ['/models/qwen3-8b/inspect/qwen3-8b', '# Inspect only'], ['/security', '# Verification'],
-  ['/workbench?recipe=https%3A%2F%2Fexample.org%2Fprivate', '# Calculator'],
+  ['/import?recipe=https%3A%2F%2Fexample.org%2Fprivate', '# Import a model'],
   ['/private-inference', '# Demos'], ['/private-inference/qwen3', '# Private Qwen3'],
   ['/training?utm_source=docs', '# Training directory'],
   ...['', '/1', '/2', '/4', '/4-of-8'].map(suffix => [`/training/tinygrad${suffix}`, '# Training']),
@@ -77,7 +77,10 @@ test.each([
   ['/?model=sglang-deepseek-r1-0528&utm_source=a', `${configuration}?utm_source=a`],
   ['/models/deepseek-r1-0528/4/sglang', configuration],
   ['/tinygrad/4-of-8/?view=history', '/training/tinygrad/4-of-8?view=history'],
-  ['/models/deepseek-r1-0528?context=4096', '/workbench?model=sglang-deepseek-r1-0528&context=4096'],
+  ['/models/deepseek-r1-0528?context=4096', `${configuration}?context=4096`],
+  ['/workbench?model=sglang-deepseek-r1-0528&tab=history', `${configuration}?tab=history`],
+  ['/workbench?model=custom&context=4096', '/import?model=custom&context=4096'],
+  ['/workbench.md', '/import.md'],
 ])('resolves %s before negotiating', async (path, target) => {
   const { response, calls } = await visit(path);
   expect(calls).toHaveLength(0);
@@ -85,7 +88,7 @@ test.each([
   expect(response.headers.get('Location')).toBe(origin + target);
 });
 
-test.each(['/training.md', '/recipes/tinygrad.md', '/manifest/tinygrad.json', '/recipe-history/tinygrad.json', runner])(
+test.each(['/import.md', '/training.md', '/recipes/tinygrad.md', '/manifest/tinygrad.json', '/recipe-history/tinygrad.json', runner])(
   'serves the direct file %s without redirect or negotiation', async path => {
     const { calls, response } = await visit(path);
     expect(response.status).toBe(200);

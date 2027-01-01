@@ -1,8 +1,9 @@
 import type { ServingRecipe } from '@/lib/serving-recipes.ts';
 import type { PlaygroundBase, PlaygroundSettings } from '@/lib/sglang-playground.ts';
 import { playgroundBase, playgroundRecipe } from '@/lib/sglang-playground.ts';
+import { customPrompt, INSPECT_ONLY } from '@/lib/workbench-prompt.ts';
 import { element } from '@/scripts/fit-element.ts';
-import { replaceLink } from '@/scripts/fit-url.ts';
+import { LAUNCH_FIELDS, replaceLink } from '@/scripts/fit-url.ts';
 
 const WIDTHS = ['4', '8'] as const;
 const WIDTHS_WITH_TWO = ['2', ...WIDTHS] as const;
@@ -16,24 +17,7 @@ const PARALLELISM = {
 } as const;
 const TRANSFERS = ['mooncake', 'nixl'] as const;
 const WRITE_POLICIES = ['auto', 'write_through', 'write_back'] as const;
-const FIELDS = [
-	'tp',
-	'cp',
-	'dp',
-	'moe',
-	'ep',
-	'reasoning',
-	'tool-call',
-	'speculative',
-	'role',
-	'transfer',
-	'cache',
-	'storage',
-	'write',
-	'concurrency',
-	'mamba',
-] as const;
-type Field = (typeof FIELDS)[number];
+type Field = (typeof LAUNCH_FIELDS)[number];
 const LABELS: Record<string, string> = {
 	auto: 'Auto',
 	off: 'Off',
@@ -56,7 +40,7 @@ const LABELS: Record<string, string> = {
 
 export function clearSglangParams(params: URLSearchParams) {
 	params.delete('strategy');
-	for (const key of FIELDS) {
+	for (const key of LAUNCH_FIELDS) {
 		params.delete(key);
 	}
 }
@@ -90,6 +74,7 @@ function populate(field: HTMLSelectElement, choices: readonly string[]) {
 // overrides; a hidden control cannot affect a command or survive in the link.
 function controls(doc: Document, input?: URLSearchParams) {
 	const edits = new URLSearchParams();
+	const selectedFields: string[] = [];
 	function pick<const T extends string>(id: Field, choices: readonly T[], initial: T): T {
 		const field = element<HTMLSelectElement>(doc, id);
 		const current = input ? input.get(id) : field.value;
@@ -100,6 +85,7 @@ function controls(doc: Document, input?: URLSearchParams) {
 		if (field.value !== selected) {
 			field.value = selected;
 		}
+		if (choices.length > 1) selectedFields.push(`${id}=${selected}`);
 		if (selected !== fallback) {
 			edits.set(id, selected);
 		}
@@ -112,12 +98,13 @@ function controls(doc: Document, input?: URLSearchParams) {
 			const value = input?.get(id);
 			field.checked = available && (value === 'on' || (value !== 'off' && initial));
 		}
+		if (available) selectedFields.push(`${id}=${field.checked ? 'on' : 'off'}`);
 		if (available && field.checked !== initial) {
 			edits.set(id, field.checked ? 'on' : 'off');
 		}
 		return field.checked;
 	}
-	return { edits, pick, toggle };
+	return { edits, selectedFields, pick, toggle };
 }
 
 type Controls = ReturnType<typeof controls>;
@@ -242,7 +229,7 @@ function settings(doc: Document, base: PlaygroundBase, input?: URLSearchParams) 
 		concurrency,
 		mamba,
 	};
-	return { edits, overrides };
+	return { edits, overrides, selectedFields: fields.selectedFields };
 }
 
 function shareSettings(site: Window, strategy: string | undefined, edits: URLSearchParams) {
@@ -260,7 +247,7 @@ function shareSettings(site: Window, strategy: string | undefined, edits: URLSea
 export function setupSglangPlayground(
 	doc: Document,
 	site: Window,
-	repo: HTMLInputElement,
+	repo: HTMLInputElement | null,
 	select: (recipe: ServingRecipe) => void
 ) {
 	const panel = element(doc, 'sglang-options');
@@ -298,16 +285,42 @@ export function setupSglangPlayground(
 			.filter(Boolean)
 			.join(' · ');
 	}
+	const custom = doc.getElementById('custom-launch');
+	const prompt = doc.getElementById('text-custom');
+	const copy = doc.querySelector<HTMLButtonElement>('[data-copy="text-custom"]');
+	let revision = 0;
+	async function updatePrompt(recipe: ServingRecipe, edits: URLSearchParams, fields: string[]) {
+		const current = ++revision;
+		const summary = [element(doc, 'base').textContent, fields.join(', ')].filter(Boolean).join('\n');
+		if (custom && prompt && copy) {
+			copy.disabled = true;
+			prompt.textContent = '';
+			if (recipe === base?.original) return;
+			const guide = new URL(custom.dataset.guide!);
+			guide.searchParams.set('tab', 'details');
+			if (strategy) guide.searchParams.set('strategy', strategy);
+			for (const [key, value] of edits) guide.searchParams.set(key, value);
+			const text = await customPrompt(recipe, guide, summary);
+			if (current !== revision) return;
+			prompt.textContent = text;
+			prompt.scrollTop = 0;
+			copy.disabled = false;
+		} else if (repo) {
+			const text = `${INSPECT_ONLY.prompt}\n\nSGLang settings: ${summary}`;
+			element(doc, 'prompt').textContent = text;
+			element(doc, 'prompt-copy').dataset.copyCommandText = text;
+		}
+	}
 	function apply(next: PlaygroundBase, input?: URLSearchParams) {
 		if (input) {
 			base = next;
 			showBase(next);
-			if (strategy) {
+			if (strategy && repo) {
 				repo.value = next.source;
 			}
 		}
-		const { edits, overrides } = details.hidden
-			? { edits: new URLSearchParams(), overrides: undefined }
+		const { edits, overrides, selectedFields } = details.hidden
+			? { edits: new URLSearchParams(), overrides: undefined, selectedFields: [] }
 			: settings(doc, next, input);
 		if (input && edits.size) {
 			details.open = true;
@@ -315,7 +328,9 @@ export function setupSglangPlayground(
 		if (share) {
 			shareSettings(site, strategy, edits);
 		}
-		return playgroundRecipe(next, edits.size ? overrides : undefined);
+		const recipe = playgroundRecipe(next, edits.size ? overrides : undefined);
+		void updatePrompt(recipe, edits, selectedFields);
+		return recipe;
 	}
 	group.addEventListener('change', () => {
 		const radio = group.querySelector<HTMLInputElement>('input:checked');
@@ -333,7 +348,7 @@ export function setupSglangPlayground(
 	return (recipe: ServingRecipe | undefined, known: boolean) => {
 		share = known;
 		const input = new URLSearchParams(known ? site.location.search : '');
-		for (const key of ['strategy', ...FIELDS]) {
+		for (const key of ['strategy', ...LAUNCH_FIELDS]) {
 			if (input.getAll(key).length > 1) {
 				input.delete(key);
 			}
@@ -341,8 +356,13 @@ export function setupSglangPlayground(
 		const requested = input.get('strategy');
 		base = recipe && playgroundBase(recipe, requested);
 		panel.hidden = !base;
+		panel.removeAttribute('inert');
 		details.open = false;
 		if (!base) {
+			if (repo) {
+				element(doc, 'prompt').textContent = INSPECT_ONLY.prompt;
+				element(doc, 'prompt-copy').dataset.copyCommandText = INSPECT_ONLY.prompt;
+			}
 			if (recipe && known) {
 				shareSettings(site, undefined, new URLSearchParams());
 			}

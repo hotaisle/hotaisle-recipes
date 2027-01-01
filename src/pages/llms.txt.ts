@@ -26,8 +26,8 @@ Check current team offers and SSH host keys in Console. Get fresh approval befor
 
 ## Optional
 
-- [Recipe browser](${origin}/): Filter the catalog and compare configurations.
-- [Workbench](${origin}/workbench): Inspect live imports, settings, memory estimates and run history. Weight size alone does not establish fit.
+- [Recipe browser](${origin}/): Choose a configuration to adjust settings and review run history on its model page.
+- [Import a model](${origin}/import): For public Hugging Face models outside the catalog. [How memory is estimated](${origin}/import.md). Weight size alone does not establish fit.
 - [Source and feedback](${repository})
 `, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 }

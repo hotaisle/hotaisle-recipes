@@ -1,11 +1,10 @@
 import launchers from '@/data/recipes/launchers.json';
 import vllm from '@/data/recipes/vllm.json';
-import { LAUNCH_BLOCKED, launchBlocked, recipeBlocked } from '@/lib/fit-launch.ts';
+import { LAUNCH_BLOCKED, recipeBlocked } from '@/lib/fit-launch.ts';
 import type { ParameterModel } from '@/lib/fit-models.ts';
 import { FIT_MODELS } from '@/lib/fit-models.ts';
 import { DEFAULT_FIT_SETTINGS, estimateFit } from '@/lib/model-fit.ts';
 import { adapterNotice, OPEN_UNCENSORED } from '@/lib/open-uncensored.ts';
-import { PENANCE_BASE, PENANCE_MODEL } from '@/lib/penance.ts';
 import type { ServingRecipe } from '@/lib/serving-recipes.ts';
 import {
 	DEEPSEEK_MODEL,
@@ -18,8 +17,7 @@ import {
 	WORLDFLOW_TEMPLATE,
 } from '@/lib/serving-recipes.ts';
 import { SGLANG_EXAMPLES } from '@/lib/sglang-examples.ts';
-import { checkpointLabel, GGUF_EXAMPLES, GGUF_UNAVAILABLE, ggufVariant } from '@/lib/step-gguf.ts';
-import { LIVE_VLLM_RECIPES } from '@/lib/vllm-catalog.ts';
+import { checkpointLabel, GGUF_EXAMPLES } from '@/lib/step-gguf.ts';
 import { fitExample } from '@/worker/fit-examples.ts';
 import { INFERENCEX, inferenceXSource } from '@/worker/inferencex.ts';
 import { loadSglangRecipe } from '@/worker/sglang-recipes.ts';
@@ -200,7 +198,7 @@ export const MODEL_LOOKUPS = OPEN_UNCENSORED.filter(
 			? `LoRA adapter for ${adapterBase} · ${license}`
 			: `${precision} · Published weights only · ${license}`,
 		id,
-		url: `/workbench?model=${id}`,
+		url: `/models/${id}/inspect/${id}`,
 	};
 });
 
@@ -212,69 +210,3 @@ export function fitSelectionId(selection: string) {
 	return id;
 }
 
-interface SearchResult {
-	alias?: string;
-	blocked?: true;
-	category: 'Recipe';
-	description: string;
-	searchText: string;
-	title: string;
-	type: 'Model';
-	url: string;
-}
-
-export const MODEL_SEARCH_PAGES: SearchResult[] = MODEL_PAGES.map(
-	({ checkpoint, name, title, description, url }) => {
-		const alias =
-			checkpoint === PENANCE_MODEL
-				? `LoRA ${PENANCE_BASE}`
-				: ggufVariant(checkpoint)?.repository;
-		return {
-			alias,
-			category: 'Recipe',
-			description,
-			searchText: (alias ? checkpoint : name).replaceAll('-', ' '),
-			title,
-			type: 'Model',
-			url,
-		};
-	}
-);
-
-for (const { checkpoint, detail, blockedReason, url } of MODEL_LOOKUPS) {
-	MODEL_SEARCH_PAGES.push({
-		category: 'Recipe',
-		description: blockedReason
-			? 'LoRA adapter only. Requires a separate base model; not a standalone checkpoint.'
-			: `${detail}. No verified MI300X launch.`,
-		searchText: checkpoint.replaceAll('-', ' '),
-		title: modelLabel(checkpoint),
-		type: 'Model',
-		url,
-	});
-}
-
-for (const { checkpoint, label, model } of LIVE_VLLM_RECIPES) {
-	const title = modelLabel(checkpoint, label);
-	const experimental = experiments.has(model);
-	const blocked =
-		!experimental &&
-		(ggufVariant(checkpoint)
-			? GGUF_UNAVAILABLE
-			: launchBlocked(checkpoint, 'vLLM') && LAUNCH_BLOCKED);
-	let description = `Load the vLLM recipe for ${checkpoint} on MI300X.`;
-	if (experimental) {
-		description = experimentalDescription(checkpoint);
-	} else if (blocked) {
-		description = `${checkpoint}: ${blocked}`;
-	}
-	MODEL_SEARCH_PAGES.push({
-		blocked: blocked ? true : undefined,
-		category: 'Recipe',
-		description,
-		searchText: title.replaceAll('-', ' '),
-		title,
-		type: 'Model',
-		url: `/workbench?model=${model}`,
-	});
-}

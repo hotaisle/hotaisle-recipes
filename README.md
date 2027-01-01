@@ -4,7 +4,7 @@
 
 [![Hot Aisle Recipes model catalog showing GPU counts, inference engines, test results and hourly rates for Qwen, DeepSeek and GLM](docs/catalog.webp)](https://recipes.hotaisle.app/)
 
-- [Workbench](https://recipes.hotaisle.app/workbench): try a Hugging Face model and see how context length and concurrent requests affect memory use.
+- [Import a model](https://recipes.hotaisle.app/import): try a Hugging Face model outside the catalog and see how context length and concurrent requests affect memory use.
 - [Private inference](https://recipes.hotaisle.app/private-inference): run a model on a rented VM and reach it over SSH without opening a public API port.
 - [Training](https://recipes.hotaisle.app/training): compare tinygrad runs by time, validation loss and rental cost.
 
