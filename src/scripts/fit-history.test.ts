@@ -385,7 +385,8 @@ describe('Recipe history view', () => {
 			await toggle();
 			await reply(0, data);
 			const note = panel.querySelector('#fit-history-recipe');
-			expect(note?.textContent).toContain('llama.cpp b1234 command from Details');
+			expect(note?.textContent).toContain('We tested llama.cpp b1234');
+			expect(note?.textContent).toContain('published settings and the b1234 command');
 			expect(note?.textContent).toContain('current recipe uses b1235 and hasn’t been tested');
 			expect(testAttribution(data.events)).toContain('Hot Aisle’s MI300X GPUs');
 			show(blocked);
@@ -776,7 +777,7 @@ describe('Recipe history view', () => {
 			await reply(0, data);
 			const intro = panel.querySelector('#fit-history-recipe');
 			expect(intro?.textContent).toContain('Current recipe (Configuration 1)');
-			expect(intro?.textContent).toContain('command you can copy from Details');
+			expect(intro?.textContent).toContain('published configuration');
 			expect(intro?.textContent).toContain('Configuration 3 replaced vLLM’s key indexer');
 			expect(intro?.querySelector('a')?.href).toBe(
 				'https://github.com/vllm-project/vllm/pull/70294'

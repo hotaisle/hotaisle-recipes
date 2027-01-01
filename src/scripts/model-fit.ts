@@ -1000,6 +1000,10 @@ function renderCustomHardware(doc: Document, recipe: ServingRecipe, edited: bool
 		return;
 	}
 	hardware.hidden = !edited;
+	const historyNote = doc.querySelector<HTMLElement>('#custom-history');
+	if (historyNote) {
+		historyNote.hidden = !edited;
+	}
 	if (!edited) {
 		return;
 	}

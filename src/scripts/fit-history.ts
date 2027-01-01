@@ -582,7 +582,7 @@ function explainRecipe(
 		return;
 	}
 	if (choice?.hasTestedLauncher && choice.testedVersion && current.build) {
-		target.textContent = `To reproduce these results, copy the ${current.engine} ${choice.testedVersion} command from Details. The current recipe uses ${current.build} and hasn’t been tested.`;
+		target.textContent = `We tested ${current.engine} ${choice.testedVersion}. To repeat the test, use the published settings and the ${choice.testedVersion} command in Details. The current recipe uses ${current.build} and hasn’t been tested.`;
 		return;
 	}
 	const experiment = events.find(({ latestExperiment }) => latestExperiment);
@@ -598,7 +598,7 @@ function explainRecipe(
 	}
 	intro.append(
 		title,
-		' is the command you can copy from Details, not necessarily the latest passing test.'
+		' is the published configuration. A newer experiment may have passed without replacing it.'
 	);
 	target.append(intro);
 	const change = doc.createElement('p');

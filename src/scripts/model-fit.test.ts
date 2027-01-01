@@ -709,6 +709,7 @@ function page(hubFetch: HubFetch = hub, suffix = '', configId?: string) {
 		<div class="published-setting" id="published-hardware"></div>
 		<div class="published-setting" id="engine-options"><a href="/models/other">vLLM</a></div>
 		<div id="custom-hardware" hidden><span class="fixed-choice"></span></div>
+		<p id="custom-history" hidden>We haven’t tested your custom settings.</p>
 		${controls && config ? `<div id="custom-launch" data-guide="${ORIGIN}${config.path}" hidden><p id="custom-price"></p><pre id="text-custom"></pre><button data-copy="text-custom"></button></div>` : ''}
 		${renderToStaticMarkup(createElement(ModelFit, { config }))}<details id="commands"><div class="model-controls">${commands}</div></details>`;
 	initializeCopyCommandScript(doc);
@@ -915,11 +916,18 @@ describe('Model details and imports', () => {
 			expect(get('#published-hardware').hidden).toBeFalse();
 			expect(get('#engine-options').hidden).toBeFalse();
 			expect(get('#custom-hardware').hidden).toBeTrue();
+			expect(get('#custom-history').hidden).toBeTrue();
 			expect(get('#custom-launch').hasAttribute('hidden')).toBeTrue();
-			site.history.replaceState(null, '', '?tab=history&strategy=tp&dp=8&ep=8');
+			for (const compare of ['', '&compare=1']) {
+				site.history.replaceState(null, '', `?tab=history&strategy=tp&dp=8&ep=8${compare}`);
+				site.dispatchEvent(new site.PopStateEvent('popstate'));
+				expect(await ready()).toBe(initial);
+				expect(get('#published-launch').hasAttribute('hidden')).toBeTrue();
+				expect(get('#custom-history').hidden).toBeFalse();
+			}
+			site.history.replaceState(null, '', '?tab=history&compare=1');
 			site.dispatchEvent(new site.PopStateEvent('popstate'));
-			expect(await ready()).toBe(initial);
-			expect(get('#published-launch').hasAttribute('hidden')).toBeTrue();
+			expect(get('#custom-history').hidden).toBeTrue();
 		} finally {
 			await site.happyDOM.close();
 		}

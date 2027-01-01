@@ -32,6 +32,7 @@ function runId(event: HistoryEvent) {
   </>}
 </div>
 {attribution && <p class="explain">{attribution}</p>}
+<p id="custom-history" class="caution" hidden>We haven’t tested your custom settings. These results are for the published recipe and the experiments listed here.</p>
 {measured > 0 && <div id="compare" hidden data-path={config.path} data-checkpoint={choice.checkpoint} data-version={choice.testedVersion} data-tested-launcher={!!choice.benchmarks?.testedLauncher}>
   <div id="fit-history" class="@container text-sm wrap-anywhere"><HistoryMeasurements/></div>
 </div>}
