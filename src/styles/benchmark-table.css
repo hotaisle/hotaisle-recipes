@@ -53,13 +53,27 @@
 	border: 1px solid var(--border);
 	border-radius: 0.6rem;
 }
-.benchmark-batches thead {color:var(--muted-foreground)}
-.benchmark-batches td:first-of-type {font-weight:600;color:var(--accent-foreground)}
+.benchmark-batches thead {
+	color: var(--muted-foreground);
+}
+.benchmark-batches td:first-of-type {
+	font-weight: 600;
+	color: var(--accent-foreground);
+}
 @container (inline-size < 27rem) {
-	.benchmark-batches table {font-size:.78rem;line-height:1.35}
-	.benchmark-batches :is(th,td) {padding:.65rem 1cqi}
-	.benchmark-batches :is(th,td):first-child {padding-inline-start:2cqi}
-	.benchmark-batches :is(th,td):last-child {padding-inline-end:2cqi}
+	.benchmark-batches table {
+		font-size: 0.78rem;
+		line-height: 1.35;
+	}
+	.benchmark-batches :is(th, td) {
+		padding: 0.65rem 1cqi;
+	}
+	.benchmark-batches :is(th, td):first-child {
+		padding-inline-start: 2cqi;
+	}
+	.benchmark-batches :is(th, td):last-child {
+		padding-inline-end: 2cqi;
+	}
 }
 /* On narrow screens, put the three percentiles below the metric and sample count. */
 @container (inline-size < 30rem) {

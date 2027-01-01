@@ -1,23 +1,33 @@
 ---
 import { ArrowLeft, ArrowUpRight, Check, Link2 } from 'lucide-react';
-import Configurator from '@/components/Configurator.astro';
 import Command from '@/components/Command.astro';
+import Configurator from '@/components/Configurator.astro';
 import Prompts from '@/components/Prompts.astro';
 import Publisher from '@/components/Publisher.astro';
 import Layout from '@/layouts/Layout.astro';
-import { type DemoRecipe, MACHINE_SETUP, PRIVATE_INFERENCE, RECIPES, recipeCost, recipePage, recipePath } from '@/lib/inference-recipes.ts';
+import type { DemoRecipe } from '@/lib/inference-recipes.ts';
+import {
+	MACHINE_SETUP,
+	PRIVATE_INFERENCE,
+	RECIPES,
+	recipeCost,
+	recipePage,
+	recipePath,
+} from '@/lib/inference-recipes.ts';
 import { agentInstructions, demoGuide, demoReview, overview, release } from '@/lib/private-demo.ts';
 import { consoleUrl } from '@/site.ts';
 import '@/styles/detail.css';
 
 export function getStaticPaths() {
-  return RECIPES.map(recipe => ({ params: { slug: recipe.slug }, props: { recipe } }));
+	return RECIPES.map((demo) => ({ params: { slug: demo.slug }, props: { recipe: demo } }));
 }
-interface Props { recipe: DemoRecipe }
+interface Props {
+	recipe: DemoRecipe;
+}
 const { recipe } = Astro.props;
 const { title, description, url } = recipePage(recipe);
 const guide = demoGuide(recipe);
-const publisher = recipe.model.split('/')[0];
+const [publisher] = recipe.model.split('/');
 ---
 <Layout title={title} description={description} canonical={url} article>
   <article class="wrap detail">

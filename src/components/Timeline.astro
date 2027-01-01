@@ -1,16 +1,21 @@
 ---
 import { ArrowLeft, ChartNoAxesCombined, Link2 } from 'lucide-react';
-import { HistoryMeasurements } from '@/components/RecipeHistory.tsx';
-import { runDate } from '@/lib/run-date.ts';
 import type { Configuration } from '@/catalog.ts';
+import { HistoryMeasurements } from '@/components/RecipeHistory.tsx';
 import { historyDate, testAttribution } from '@/lib/fit-history.ts';
-import { revisionUrl } from '@/scripts/fit-revision.ts';
+import { runDate } from '@/lib/run-date.ts';
 import { sha256 } from '@/manifest.ts';
-interface Props { config: Configuration }
+import { revisionUrl } from '@/scripts/fit-revision.ts';
+
+interface Props {
+	config: Configuration;
+}
 const { config } = Astro.props;
 const events = config.history?.events ?? [];
 const attribution = testAttribution(events);
-const measured = events.filter(event => event.throughput || event.sample || event.streaming).length;
+const measured = events.filter(
+	(event) => event.throughput || event.sample || event.streaming
+).length;
 const { choice } = config;
 ---
 <div class="heading-row"><h2>Execution history</h2>

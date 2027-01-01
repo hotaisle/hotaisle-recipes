@@ -2,7 +2,8 @@ import { trainingIndex } from '@/recipe-index.ts';
 import { origin, repository } from '@/site.ts';
 
 export function GET() {
-  return new Response(`# Hot Aisle Recipes
+	return new Response(
+		`# Hot Aisle Recipes
 
 > Inference and training on AMD Instinct MI300X. Choose a checkpoint, GPU count and engine, then use the exact configuration URL.
 
@@ -29,5 +30,7 @@ Check current team offers and SSH host keys in Console. Get fresh approval befor
 - [Recipe browser](${origin}/): Choose a configuration to adjust settings and review run history on its model page.
 - [Import a model](${origin}/import): For public Hugging Face models outside the catalog. [How memory is estimated](${origin}/import.md). Weight size alone does not establish fit.
 - [Source and feedback](${repository})
-`, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+`,
+		{ headers: { 'Content-Type': 'text/plain; charset=utf-8' } }
+	);
 }

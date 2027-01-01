@@ -1,6 +1,9 @@
 ---
 import { Copy } from 'lucide-react';
-interface Props { steps: { id: string; title: string; prompt: string }[] }
+
+interface Props {
+	steps: { id: string; title: string; prompt: string }[];
+}
 const { steps } = Astro.props;
 ---
 <div class="prompt-box">

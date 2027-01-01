@@ -3,13 +3,19 @@ import { Cpu } from 'lucide-react';
 import Publisher from '@/components/Publisher.astro';
 
 interface Props {
-  name: string;
-  publisher?: string;
-  hardware?: string;
-  memory?: string;
-  headingId?: string;
+	hardware?: string;
+	headingId?: string;
+	memory?: string;
+	name: string;
+	publisher?: string;
 }
-const { name, publisher, hardware = 'AMD MI300X', memory = '192 GB per GPU', headingId = 'configure-title' } = Astro.props;
+const {
+	name,
+	publisher,
+	hardware = 'AMD MI300X',
+	memory = '192 GB per GPU',
+	headingId = 'configure-title',
+} = Astro.props;
 ---
 <aside class="configurator" aria-labelledby={headingId}>
   <header class="config-head">

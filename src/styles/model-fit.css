@@ -217,7 +217,7 @@ li:is(:last-child, :has(+ li > h3)) > .fit-run::before {
 		border-color: currentColor;
 	}
 
-	:root:not([data-focus=pointer]) & fieldset label:has(:focus-visible) {
+	:root:not([data-focus="pointer"]) & fieldset label:has(:focus-visible) {
 		z-index: 2;
 		outline: 2px solid var(--foreground);
 		outline-offset: 2px;

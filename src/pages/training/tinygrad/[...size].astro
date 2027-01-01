@@ -1,27 +1,42 @@
 ---
 import { ArrowLeft, ArrowUpRight, History, Link2, ListChecks, Terminal } from 'lucide-react';
-import Configurator from '@/components/Configurator.astro';
-import Layout from '@/layouts/Layout.astro';
-import Prompts from '@/components/Prompts.astro';
-import Integrity from '@/components/Integrity.astro';
 import Command from '@/components/Command.astro';
+import Configurator from '@/components/Configurator.astro';
+import Integrity from '@/components/Integrity.astro';
+import Prompts from '@/components/Prompts.astro';
 import TrainingResults from '@/components/TrainingResults.astro';
+import Layout from '@/layouts/Layout.astro';
 import { trainingSteps } from '@/lifecycle/training.ts';
-import { attempts, datasetHref, download, info, parameters, revision, rows, trainingPage, verify, whole } from '@/training.ts';
 import { consoleUrl } from '@/site.ts';
+import {
+	attempts,
+	datasetHref,
+	download,
+	info,
+	parameters,
+	revision,
+	rows,
+	trainingPage,
+	verify,
+	whole,
+} from '@/training.ts';
 import '@/styles/detail.css';
 
 export function getStaticPaths() {
-  return rows.map(row => ({ params: { size: row.size }, props: { row } }));
+	return rows.map((entry) => ({ params: { size: entry.size }, props: { row: entry } }));
 }
-interface Props { row: (typeof rows)[number] }
+interface Props {
+	row: (typeof rows)[number];
+}
 const { row } = Astro.props;
-const variants = rows.filter(item => item.bareMetal);
+const variants = rows.filter((item) => item.bareMetal);
 const steps = trainingSteps(row);
 const loss = parameters.canonicalLossTarget.toFixed(4);
 const active = row.gpus === row.allocated ? row.gpus : `${row.gpus} of ${row.allocated}`;
 const hardware = `${active} MI300X ${row.gpus === 1 ? 'GPU' : 'GPUs'}`;
-const billing = row.bareMetal ? `Billing covers all ${row.allocated} GPUs on the server.` : `VM minimum: ${row.minimum}.`;
+const billing = row.bareMetal
+	? `Billing covers all ${row.allocated} GPUs on the server.`
+	: `VM minimum: ${row.minimum}.`;
 ---
 <Layout
   title={`Train modded-NanoGPT with tinygrad on ${hardware}`}
