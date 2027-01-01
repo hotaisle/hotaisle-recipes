@@ -37,6 +37,6 @@ Start in [inference data](src/data/recipes/) or [training data](src/data/trainin
 
 Use `bun run lint` to check formatting and lint rules with Ultracite and Biome. Run `bun run fix` to apply automatic fixes.
 
-Run `bun run ci` before opening a pull request. It audits dependencies, checks formatting, lint rules and types, runs the tests, builds the site and verifies the published files. Cloudflare deploys merged changes from `main`.
+Run `bun run ci` before opening a pull request. It audits dependencies, checks formatting, lint rules and types, runs the tests, builds the site and verifies the published files. GitHub also runs the [native code checks](docs/native-code-validation.md) on Ubuntu with `bun run test:native`. Cloudflare deploys merged changes from `main`.
 
 [Report a problem](https://github.com/hotaisle/hotaisle-recipes/issues/new) · [Report a vulnerability privately](https://github.com/hotaisle/hotaisle-recipes/security/advisories/new) · [MIT license](LICENSE)

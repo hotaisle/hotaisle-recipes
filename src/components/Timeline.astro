@@ -4,10 +4,12 @@ import type { Configuration } from '@/catalog.ts';
 import { HistoryMeasurements } from '@/components/RecipeHistory.tsx';
 import type { HistoryEvent } from '@/lib/fit-history.ts';
 import { historyDate, testAttribution } from '@/lib/fit-history.ts';
+import { patchText } from '@/lib/recipe-patches.ts';
 import { runDate } from '@/lib/run-date.ts';
 import { runReport } from '@/lib/run-settings.ts';
 import { sha256 } from '@/manifest.ts';
 import { revisionUrl } from '@/scripts/fit-revision.ts';
+import { originalPublications } from '../../scripts/recipe_history_site.ts';
 
 interface Props {
 	config: Configuration;
@@ -21,8 +23,9 @@ const measured = events.filter(
 const { choice } = config;
 const report = config.history && runReport(config.history);
 function runId(event: HistoryEvent) {
-	const { kind, engine, build, revision, gpu } = event;
-	return `run-${kind}-${sha256(JSON.stringify([event.at, engine, build, revision, event.configuration, event.workloadId, gpu])).slice(0, 16)}`;
+	const original = event.status === 'current' ? originalPublications.get(config.id) : undefined;
+	const { kind, engine, build, revision, gpu, at, configuration, workloadId } = original ?? event;
+	return `run-${kind}-${sha256(JSON.stringify([at, engine, build, revision, configuration, workloadId, gpu])).slice(0, 16)}`;
 }
 ---
 <div class="heading-row"><h2>Execution history</h2>
@@ -44,6 +47,7 @@ function runId(event: HistoryEvent) {
     const source = revisionUrl(event);
     const id = runId(event);
     const settings = report?.(event);
+    const setting = (text: string, field?: string) => patchText(text, (label, href) => <a class="inline-link" data-event="source" href={href} target="_blank" rel="noopener">{label}</a>, field);
     const success = status === 'passed' || !!measuredAt;
     const context = event.context && `${event.context.toLocaleString('en-US')} tokens of context`;
     const hardware = [gpu, event.bareMetal == null ? '' : event.bareMetal ? 'bare metal' : 'VM', event.precision, context].filter(Boolean).join(', ');
@@ -51,12 +55,12 @@ function runId(event: HistoryEvent) {
     return <li id={id} data-configuration={event.configuration} class:list={{ success, failed: status === 'failed' }}>
       <div class="line-meta"><strong>{kind === 'catalog' ? 'Recipe' : kind === 'experiment' ? 'Experiment' : 'Earlier build'}: {status}</strong><a href={`#${id}`} data-event="history"><time datetime={when}>{runDate(when)}</time><Link2 size={14} aria-hidden="true"/></a></div>
       <h3>{engine} {build}</h3>
-      <p>{hardware}{hardware && configuration && ', '}{configuration && <span class="run-config">{configuration}</span>}</p>
+      <p>{hardware}{hardware && configuration && ', '}{configuration && <span class="run-config">{setting(configuration)}</span>}</p>
       {settings?.reference && !!settings.changes?.length && (
         <div class="run-delta">
           <span>Compared with <a class="inline-link" data-event="history" href={`#${runId(settings.reference)}`}>Config {settings.reference.configuration}</a></span>
           <dl class="run-facts">
-            {settings.changes.map(({label, from, to}) => <div><dt>{label}</dt><dd>{from} → <strong>{to}</strong></dd></div>)}
+            {settings.changes.map(({label, from, to}) => <div><dt>{label}</dt><dd>{setting(from, label)} → <strong>{setting(to, label)}</strong></dd></div>)}
           </dl>
         </div>
       )}
@@ -65,11 +69,11 @@ function runId(event: HistoryEvent) {
         <details class="run-settings" id={`settings-${id}`}>
           <summary>Launch settings</summary>
           <dl class="run-facts">
-            {settings.options.map(([label, value]) => <div><dt>{label}</dt><dd>{value}</dd></div>)}
+            {settings.options.map(([label, value]) => <div><dt>{label}</dt><dd>{setting(value, label)}</dd></div>)}
           </dl>
         </details>
       )}
-      {event.status === 'current' && !measuredAt && <p>Published configuration. No measurement recorded for this build.</p>}
+      {event.status === 'current' && !measuredAt && <p>{config.nightly ? 'Published release image. The nightly runs used a different image.' : 'Published configuration. No measurement recorded for this build.'}</p>}
       {detail && <p>{detail}</p>}
       {workload && <p>{workload}</p>}
       {throughput && <div class="measurements">{throughput.map(([batch, rate]) => <div><small>{batch} {batch === 1 ? 'request' : 'requests'}</small><strong>{rate} <span>tok/s</span></strong>{energy?.[batch] && <small>{energy[batch].watts} W, {energy[batch].joulesPerToken} J/token</small>}</div>)}</div>}

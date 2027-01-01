@@ -36,8 +36,10 @@ const selected = configurations.find((c) => c.tested);
     </section>
     <section>
       <h2><ShieldCheck aria-hidden="true"/> What we tested</h2>
-      <p>We measured {testedCount} of the {configurations.length} inference configurations on the builds listed here. Open <strong>History</strong> to see which hardware we used, what we ran and which attempts failed. For training, the <a href="/manifest/tinygrad.json" data-event="manifest">tinygrad manifest</a> lists the files and settings for each run.</p>
+      <p>We measured {testedCount} of the {configurations.length} inference configurations on our MI300X GPUs. <strong>Tested</strong> means we ran the listed build. <strong>Nightly tested</strong> means we ran a development build of the same version, not the release image in the command.</p>
+      <p>Open <strong>History</strong> to see which hardware we used, what we ran and which attempts failed. For training, the <a href="/manifest/tinygrad.json" data-event="manifest">tinygrad manifest</a> lists the files and settings for each run.</p>
       <p>Our <a href={`${repository}/actions/workflows/ci.yml`} data-event="source">build checks</a> look for known dependency vulnerabilities and verify the published files against their manifests. A passing test doesn’t tell you whether to trust the model publisher’s code.</p>
+      <p>We ran Daybreak on the Recipes code and addressed the known issues from that review. We added a bounds check to the Bailing GPU code and tested it on the CPU. We haven’t rerun that build on an MI300X yet. <a href={`${repository}/blob/main/docs/native-code-validation.md`} data-event="source">See what we changed and how we tested it</a>.</p>
       <p><a href={`${repository}/security/advisories/new`} data-event="feedback">Report a security issue privately</a> on GitHub. Leave out passwords, API keys and private logs.</p>
     </section>
     <section id="publisher-code">

@@ -16,6 +16,7 @@
     "preview": "vite build --mode development && vite preview --port 4188",
     "routes": "bun scripts/routes.ts",
     "test": "bun run routes && bun test",
+    "test:native": "python3 -I -B scripts/native_contracts.py",
     "typecheck": "bun run routes && astro sync && tsc -p tsconfig.json"
   },
   "overrides": {

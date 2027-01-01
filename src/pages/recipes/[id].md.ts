@@ -76,6 +76,10 @@ async function inferenceMarkdown(config: Configuration) {
 		sections.push(
 			`Measured ${inline(current.measuredAt)}${device}. Results apply to that build, hardware and workload only.`
 		);
+	} else if (config.nightly) {
+		sections.push(
+			`${inline(config.nightly.description)} ${link('See results', `${entry.url}?tab=history`)}`
+		);
 	} else {
 		sections.push(
 			'No measurement for this build. Older runs and published weight sizes do not establish fit or performance.'
@@ -103,7 +107,7 @@ async function inferenceMarkdown(config: Configuration) {
 		pins.push(`- Image: ${inline(image)}`);
 	}
 	sections.push(pins.join('\n'));
-	const warning = launchWarning(recipe);
+	const warning = !config.nightly && launchWarning(recipe);
 	if (warning) {
 		sections.push(`Warning: ${inline(warning)}`);
 	}

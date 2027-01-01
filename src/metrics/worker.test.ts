@@ -427,6 +427,24 @@ test.each([configuration, '/models/deepseek-r1-0528', '/models/qwen3-8b/inspect/
 	}
 );
 
+test('an untested replacement launcher does not attribute demand to an earlier test', async () => {
+	const { submit, events } = capture();
+	const selection = 'vllm-inclusionai-ling-3.2-air-default';
+	const page = `/models/inclusionai-ling-3-2-air/1/vllm/${selection}`;
+	await submit({ type: 'view', page, id: 'configuration' });
+	await submit({ type: 'copy', page, id: 'copy-command', selection, visit });
+	for (const action of ['loaded', 'launch_copy']) {
+		expect(events).toContainEqual(
+			expect.objectContaining({
+				kind: 'recipe_count',
+				action,
+				recipe: selection,
+				testedAt: null,
+			})
+		);
+	}
+});
+
 test('initializing embedded launch tools does not double-count a model view as a second recipe load', async () => {
 	const { submit, events } = capture();
 	const selection = 'sglang-deepseek-r1-0528';

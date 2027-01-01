@@ -161,6 +161,50 @@ export function benchmarkRates(
 	);
 }
 
+const VLLM_NIGHTLY = /^(?<release>\d+\.\d+\.\d+)rc\d+\.dev\d+\+g[a-f\d]+(?:\.rocm\d+)?$/u;
+const ZERO_PATCH = /\.0$/u;
+
+// A matching stock nightly is evidence for the release series, not the pinned image.
+export function testedNightly(current: HistoryEvent, events: HistoryEvent[]) {
+	if (
+		current.engine !== 'vLLM' ||
+		current.measuredAt ||
+		!current.build ||
+		!current.revision ||
+		!current.gpu
+	) {
+		return;
+	}
+	const runs = events.filter(
+		(event) =>
+			event.kind === 'experiment' &&
+			event.status === 'passed' &&
+			event.engine === current.engine &&
+			event.checkpoint === current.checkpoint &&
+			event.revision === current.revision &&
+			event.throughput?.length &&
+			event.build &&
+			VLLM_NIGHTLY.exec(event.build)?.groups?.release === current.build
+	);
+	const run = runs.find((event) => event.gpu === current.gpu);
+	if (!run) {
+		return;
+	}
+	const devices = new Set<string>();
+	for (const event of runs) {
+		if (event.build === run.build && event.gpu) {
+			devices.add(event.gpu);
+		}
+	}
+	const hardware = new Intl.ListFormat('en-US').format([...devices].sort());
+	const label = `vLLM ${current.build.replace(ZERO_PATCH, '')} nightly`;
+	return {
+		run,
+		label,
+		description: `We tested ${label} on ${hardware}. The upstream command uses the ${current.build} release image instead.`,
+	};
+}
+
 export function testAttribution(events: HistoryEvent[]) {
 	return events.some(
 		({ measuredAt, status }) => measuredAt || status === 'passed' || status === 'failed'

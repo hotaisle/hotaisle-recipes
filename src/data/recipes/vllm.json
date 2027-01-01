@@ -6618,7 +6618,7 @@
 		},
 		"soumyarupsarkar/DeepSeek-V4.1-Flash-1214-DERISKED-Penance": {
 			"precision": "FP8 + BF16 LoRA",
-			"launchVersion": "0.36.0+rocm101",
+			"launchVersion": "0.36.0+rocm101 (patched)",
 			"image": "vllm/vllm-openai-rocm@sha256:84d624a56f77ef63dbe36063550838b510e7e7f088a00643669f1b4b56a044f1",
 			"note": "Penance is a rank-32 LoRA, not a standalone model. The Hot Aisle launcher verifies both downloads and patches vLLM inside the container to apply the adapter. This configuration limits context to 8,192 tokens and offloads Engram to host RAM. Use the Penance name in requests; the Blackfrost name serves the base alone.",
 			"env": {

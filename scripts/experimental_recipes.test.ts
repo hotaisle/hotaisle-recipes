@@ -19,15 +19,9 @@ const current = new Map(
 
 describe('reviewed recipe publication', () => {
 	test.each(Array.from(experimentalRecipes))(
-		'%s matches the measured launch, not an upstream default',
+		'%s preserves measured configuration and verifies its launcher pins',
 		(id, { recipe, script }) => {
 			const events = current.get(id);
-			expect(events).toHaveLength(1);
-			expect(events?.[0]).toMatchObject({
-				measuredAt: recipe.testedAt,
-				checkpoint: recipe.checkpoint,
-				gpu: `${recipe.gpus} × MI300X`,
-			});
 			expect(launchWarning(recipe)).toBe('');
 			const [command] = recipe.commands;
 			expect(command).toContain(`https://recipes.hotaisle.app/recipe-launch/${id}.sh`);
@@ -37,6 +31,18 @@ describe('reviewed recipe publication', () => {
 			expect(choice?.blocked).toBeUndefined();
 			expect(choice?.live).toBeUndefined();
 			expect(choice?.testedAt).toBe(recipe.testedAt);
+			if (!recipe.testedAt) {
+				expect(events).toEqual([]);
+				expect(choice?.benchmarks).toBeUndefined();
+				expect(recipe.benchmark).toBeUndefined();
+				return;
+			}
+			expect(events).toHaveLength(1);
+			expect(events?.[0]).toMatchObject({
+				measuredAt: recipe.testedAt,
+				checkpoint: recipe.checkpoint,
+				gpu: `${recipe.gpus} × MI300X`,
+			});
 			if (recipe.benchmark) {
 				const rates = Object.entries(recipe.benchmark.outputTokensPerSecond).map(
 					([batch, value]) => [batch, formatThroughput(value)]
@@ -71,25 +77,30 @@ describe('reviewed recipe publication', () => {
 	});
 
 	test.each(Array.from(historicalRecipes))(
-		'%s keeps its earlier tested build reproducible without endorsing the current build',
+		'%s keeps the earlier launcher reproducible and prefers a measured current build',
 		(id, { recipe, script }) => {
 			const choice = calculatorChoices.find((item) => item.id === id);
 			const { testedLauncher, retest } = choice?.benchmarks ?? {};
-			expect(testedLauncher?.path).toBe(`/recipe-launch/${id}.sh`);
-			expect(testedLauncher?.command).toContain(
-				`https://recipes.hotaisle.app/recipe-launch/${id}.sh`
-			);
-			expect(testedLauncher?.command).toContain(
-				createHash('sha256').update(script).digest('hex')
-			);
+			const path = `/recipe-launch/${id}.sh`;
+			expect(recipe.launcher).toBe(path);
+			expect(recipe.commands[0]).toContain(`https://recipes.hotaisle.app${path}`);
+			expect(recipe.commands[0]).toContain(createHash('sha256').update(script).digest('hex'));
 			expect(script).not.toMatch(BASH_DATA);
-			expect(retest?.at).toBe(recipe.testedAt);
-			expect(choice?.testedVersion).toBe(recipe.launchVersion);
 			const events = current.get(id);
 			expect(events).toHaveLength(1);
-			expect(events?.[0].build).not.toBe(recipe.launchVersion);
-			expect(events?.[0].measuredAt).toBeUndefined();
-			expect(events?.[0].throughput).toBeUndefined();
+			const published = events?.[0];
+			if (published?.measuredAt) {
+				expect(testedLauncher).toBeUndefined();
+				expect(choice?.testedVersion).toBe(published.build);
+				expect(choice?.testedAt).toBe(published.measuredAt);
+				expect(published.throughput).toBeDefined();
+				return;
+			}
+			expect(testedLauncher).toEqual({ path, command: recipe.commands[0] });
+			expect(retest?.at).toBe(recipe.testedAt);
+			expect(choice?.testedVersion).toBe(recipe.launchVersion);
+			expect(published?.build).not.toBe(recipe.launchVersion);
+			expect(published?.throughput).toBeUndefined();
 		}
 	);
 

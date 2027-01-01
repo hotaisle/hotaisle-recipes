@@ -322,7 +322,7 @@ export function recipeSummary(recipe: ServingRecipe) {
 			gpus,
 		},
 		startLabel: untestedBuild(recipe)
-			? `Start ${recipeName(recipe)} ${recipe.launchVersion} · Untested`
+			? `Start ${recipeName(recipe)} ${recipe.launchVersion} · Upstream command`
 			: `Start ${recipeName(recipe)}`,
 		...recipeRental(recipe),
 		checkLabel:

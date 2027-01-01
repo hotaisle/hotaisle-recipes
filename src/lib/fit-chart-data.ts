@@ -309,7 +309,7 @@ export function comparisonPlot(samples: ComparisonPoint[], includeEarlier: boole
 	// Dots encode position, not length. Leave room for ties and small differences.
 	const padding = Math.max((high - low) * 0.1, high * 0.02, 0.01);
 	const axis = scaleLinear([Math.max(0, low - padding), high + padding], [0, 100]).nice(4);
-	const ticks = [0, 25, 50, 75, 100].map((percent) => TICK.format(axis.invert(percent)));
+	const ticks = [0, 100].map((percent) => TICK.format(axis.invert(percent)));
 	const reference = comparable ? baseline : undefined;
 	return {
 		ticks,

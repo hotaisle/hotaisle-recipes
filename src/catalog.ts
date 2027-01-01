@@ -1,7 +1,9 @@
 import { fitSelectionId, MODEL_PAGES } from '@/lib/fit-catalog.ts';
 import type { ModelChoice } from '@/lib/fit-directory.ts';
 import type { FitHistory, HistoryEvent } from '@/lib/fit-history.ts';
+import { testedNightly } from '@/lib/fit-history.ts';
 import { LAUNCH_BLOCKED, recipeBlocked } from '@/lib/fit-launch.ts';
+import { isTestedStatus } from '@/lib/fit-search.ts';
 import { withRecipeMemory } from '@/lib/recipe-snapshots.ts';
 import type { ServingRecipe } from '@/lib/serving-recipes.ts';
 import {
@@ -41,6 +43,7 @@ export interface Configuration {
 	history?: FitHistory;
 	id: string;
 	label: string;
+	nightly?: ReturnType<typeof testedNightly>;
 	nodePath: string;
 	path: string;
 	recipe?: ServingRecipe;
@@ -69,6 +72,20 @@ function configurationStatus(
 	return choice.lookup ? 'Weights only' : 'Estimate';
 }
 
+function buildEvidence(recipe?: ServingRecipe, history?: FitHistory) {
+	const current = history?.events.find((event) => event.status === 'current');
+	const tested = Boolean(
+		recipe &&
+			current?.measuredAt &&
+			(!recipe.launchVersion || current.build === recipe.launchVersion)
+	);
+	const nightly =
+		recipe && current && history && current.build === recipe.launchVersion
+			? testedNightly(current, history.events)
+			: undefined;
+	return { current, tested, nightly };
+}
+
 function configuration(base: string, choice: ModelChoice): Configuration {
 	const { id } = choice;
 	// Only a reviewed launcher can supersede a blocked stock configuration.
@@ -78,12 +95,7 @@ function configuration(base: string, choice: ModelChoice): Configuration {
 	const blockedReason = blocked ? (choice.blockedReason ?? LAUNCH_BLOCKED) : undefined;
 	const recipe = experiment ?? (!blocked && stock ? withRecipeMemory(stock) : undefined);
 	const history = evidence.get(id);
-	const current = history?.events.find((event) => event.status === 'current');
-	const tested = Boolean(
-		recipe &&
-			current?.measuredAt &&
-			(!recipe.launchVersion || current.build === recipe.launchVersion)
-	);
+	const { current, tested, nightly } = buildEvidence(recipe, history);
 	const gpus = recipe?.gpus ? recipe.gpus / recipe.commands.length : null;
 	if (gpus && ![1, 2, 4, 8].includes(gpus)) {
 		throw new Error(`Unsupported node shape: ${id}`);
@@ -92,7 +104,9 @@ function configuration(base: string, choice: ModelChoice): Configuration {
 	const nodePath = gpus ? `${base}/${gpus}` : `${base}/inspect`;
 	const enginePath = gpus && engine ? `${nodePath}/${engine.toLowerCase()}` : nodePath;
 	const path = `${enginePath}/${id}`;
-	const status = configurationStatus(choice, tested, Boolean(blocked), Boolean(recipe));
+	const status = nightly
+		? 'Nightly tested'
+		: configurationStatus(choice, tested, Boolean(blocked), Boolean(recipe));
 	const label = choice.live
 		? `${choice.detail} · ${new URL(choice.value).searchParams.get('variant') ?? 'Live'}`
 		: choice.detail;
@@ -107,6 +121,7 @@ function configuration(base: string, choice: ModelChoice): Configuration {
 		recipe,
 		history,
 		current,
+		nightly,
 		tested,
 		status,
 		blockedReason,
@@ -163,7 +178,7 @@ models.sort(
 		a.name.localeCompare(b.name, 'en', { numeric: true })
 );
 export const configurations = models.flatMap((entry) => entry.configs);
-export const testedCount = configurations.filter((config) => config.tested).length;
+export const testedCount = configurations.filter((config) => isTestedStatus(config.status)).length;
 
 // Keep the original guide default when following a saved link without ?model=.
 export function defaultConfig(entry: Model) {

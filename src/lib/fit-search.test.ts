@@ -11,6 +11,15 @@ test('TRELLIS.3 is searchable but never presented as a launchable configuration'
 	expect(catalogFilter('trellis', '', '', true)(trellisSearch)).toBeFalse();
 });
 
+test('Tested only includes verified nightlies but not superseded or untested builds', () => {
+	const matches = catalogFilter('', '', '', true);
+	const statuses = ['Tested', 'Nightly tested', 'Earlier build', 'Untested', 'Blocked'];
+	expect(statuses.filter((status) => matches({ ...trellisSearch, status }))).toEqual([
+		'Tested',
+		'Nightly tested',
+	]);
+});
+
 test('directory groups generations, specializations and third-party checkpoints by family', () => {
 	const families = {
 		Qwen: [

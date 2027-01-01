@@ -60,6 +60,24 @@ describe('run-specific launch evidence', () => {
 		expect(configurationReport(history).shared).not.toContainEqual(['Sequence limit', '4']);
 	});
 
+	test('compares a patched run to its stock GPU count when the recipe is unmeasured', () => {
+		const stock = { ...earlier, kind: 'experiment' as const, bareMetal: true };
+		const patch = { ...stock, configuration: 2, launchSettings: { Kernel: 'Patched' } };
+		const larger = { ...patch, configuration: 3, gpu: '8 × MI300X' };
+		const report = runReport({
+			...history,
+			events: [
+				larger,
+				patch,
+				stock,
+				{ ...current, configuration: undefined, measuredAt: undefined },
+			],
+		});
+		expect(report(patch).reference).toBe(stock);
+		expect(report(stock).reference).toBe(patch);
+		expect(report(larger).reference).toBe(patch);
+	});
+
 	test('uses the linked run’s values, not a later repeat of the same configuration', () => {
 		const repeat = {
 			...current,

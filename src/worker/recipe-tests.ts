@@ -33,8 +33,9 @@ function matchesLaunch(run: TestRun, recipe: TestedRecipe) {
 			run.testedVersion === recipe.launchVersion
 		);
 	}
-	// The paired command pins both repositories, the patched launcher and the ROCm image.
-	if (recipe.engine !== 'llama.cpp' && recipe.checkpoint !== PENANCE_MODEL) {
+	// New retests pin the entire command, including the image and launch flags.
+	// Older records only have a source and revision, except for paired launches.
+	if (!run.command && recipe.engine !== 'llama.cpp' && recipe.checkpoint !== PENANCE_MODEL) {
 		return true;
 	}
 	return (

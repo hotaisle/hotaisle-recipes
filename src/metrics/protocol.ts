@@ -39,6 +39,7 @@ export const controls = [
 	'import',
 	'security',
 	'theme',
+	'build',
 	'console',
 	'feedback',
 	'improve',

@@ -280,6 +280,17 @@
 	flex-wrap: wrap;
 	gap: 0.5rem;
 }
+#published-launch .status {
+	padding: 0.2rem 0.65rem;
+	border-radius: 999px;
+	background: var(--raised);
+	font-size: 0.78rem;
+	font-weight: 550;
+	white-space: nowrap;
+}
+#published-launch .status[data-tested="true"] {
+	background: var(--positive-bg);
+}
 .pane[hidden],
 .prompt[hidden] {
 	margin: 0;

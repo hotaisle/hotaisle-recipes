@@ -46,6 +46,20 @@ describe('MI300X test history', () => {
 		expect(latestRecipeTest(history, original, original.revision)).toBe(original);
 	});
 
+	test('a release retest does not certify changed arguments or a different engine build', () => {
+		const run = {
+			...retest,
+			command: 'vllm serve openai/gpt-oss-20b --block-size=64',
+			workload: 'random-512-in-128-out-v1',
+		};
+		const recipe = { ...original, commands: [run.command], launchVersion: run.testedVersion };
+		const latest = (change: Partial<typeof recipe>) =>
+			latestRecipeTest([original, run], { ...recipe, ...change }, run.revision);
+		expect(latest({})).toBe(run);
+		expect(latest({ commands: [run.command.replace('64', '32')] })).toBe(original);
+		expect(latest({ launchVersion: '0.37.0' })).toBe(original);
+	});
+
 	test('limits llama.cpp results to the measured launch and workload', () => {
 		const recipe = MODEL_PAGES.find(({ slug }) => slug === 'step-3-5-flash-int4')?.recipes[0]
 			.recipe;

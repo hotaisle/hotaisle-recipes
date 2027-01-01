@@ -931,17 +931,21 @@ function RouterSetup({ command }: { command?: string }) {
 function ThroughputTable({
 	rates,
 	energy,
-	workload,
+	context,
+	build,
 }: {
 	rates?: ThroughputUpdate['throughput'];
 	energy?: ThroughputUpdate['energy'];
-	workload?: string;
+	context: string;
+	build?: string;
 }) {
 	return (
 		<section aria-label="Measured performance" className="min-w-0">
-			<h3 className="text-base font-semibold">Measured throughput</h3>
+			<h3 className="text-base font-semibold">
+				{build ? `Measured throughput · ${build}` : 'Measured throughput'}
+			</h3>
 			<p className="text-muted-foreground mb-2 text-sm" id="fit-benchmark-context">
-				{benchmarkContext(workload)}
+				{context}
 			</p>
 			<div className="mb-4">
 				<p className="mb-3 text-sm text-pretty empty:hidden" id="fit-benchmark-summary">
@@ -991,11 +995,16 @@ function ThroughputTable({
 function RecipeBenchmark({
 	recipe,
 	updates,
+	nightly,
 }: {
 	recipe?: ServingRecipe;
 	updates?: BenchmarkUpdates;
+	nightly?: Configuration['nightly'];
 }) {
 	const benchmark = recipe?.benchmark;
+	const run = nightly?.run;
+	const energy = run ? run.energy : updates?.retest.energy;
+	const host = run?.gpu ?? (benchmark && benchmarkHost(benchmark, updates?.retest.bareMetal));
 	return (
 		<div
 			className="border-border @container border-t pt-4"
@@ -1003,9 +1012,10 @@ function RecipeBenchmark({
 			id="fit-benchmark"
 		>
 			<ThroughputTable
-				energy={updates?.retest.energy}
-				rates={benchmark && benchmarkRates(benchmark, updates)}
-				workload={benchmark?.workload}
+				build={nightly?.label}
+				context={run ? (run.workload ?? '') : benchmarkContext(benchmark?.workload)}
+				energy={energy}
+				rates={run ? run.throughput : benchmark && benchmarkRates(benchmark, updates)}
 			/>
 			<details className="tool-row" id="fit-throughput-method">
 				<summary>
@@ -1021,35 +1031,35 @@ function RecipeBenchmark({
 						<dd>
 							We ran the full model with{' '}
 							<span id="fit-benchmark-build">
-								{benchmark ? testedBuild(recipe) : null}
+								{run ? `${run.engine} ${run.build}` : testedBuild(recipe)}
 							</span>{' '}
 							on{' '}
 							<span id="fit-benchmark-host">
-								{benchmark
-									? benchmarkHost(benchmark, updates?.retest.bareMetal)
-									: null}
+								{host}
+								{run?.bareMetal !== undefined &&
+									(run.bareMetal ? ' (bare metal)' : ' (VM)')}
 							</span>
 							.
 						</dd>
 					</div>
-					<div>
-						<dt>Workload</dt>
-						<dd>
-							<span id="fit-benchmark-details">
-								{benchmark ? benchmarkMethod(benchmark) : null}
-							</span>{' '}
-							Input counts exclude any start token added by the tokenizer.
-						</dd>
-					</div>
+					{!run && (
+						<div>
+							<dt>Workload</dt>
+							<dd>
+								<span id="fit-benchmark-details">
+									{benchmark ? benchmarkMethod(benchmark) : null}
+								</span>{' '}
+								Input counts exclude any start token added by the tokenizer.
+							</dd>
+						</div>
+					)}
 					<div>
 						<dt>Batching</dt>
 						<dd>{BATCH_METHOD}</dd>
 					</div>
 					<div className="has-[dd:empty]:hidden">
 						<dt>Energy</dt>
-						<dd id="fit-energy-method">
-							{updates?.retest.energy ? ENERGY_METHOD : null}
-						</dd>
+						<dd id="fit-energy-method">{energy ? ENERGY_METHOD : null}</dd>
 					</div>
 				</dl>
 			</details>
@@ -1097,7 +1107,7 @@ export function LaunchCommands({
 			{tested ? (
 				<div className="mt-3" id="fit-tested-launch">
 					<p className="text-sm">
-						To reproduce the benchmark, use the{' '}
+						To repeat the {testedBuild(recipe)} benchmark, use the{' '}
 						<a
 							className="underline"
 							href={tested.path}
@@ -1328,7 +1338,11 @@ function PublishedRecipe({ config, recipe }: { config: Configuration; recipe: Se
 					<RecipeMemory recipe={recipe} />
 				)}
 				{recipe.benchmark ? (
-					<RecipeBenchmark recipe={recipe} updates={choice.benchmarks} />
+					<RecipeBenchmark
+						nightly={config.nightly}
+						recipe={recipe}
+						updates={choice.benchmarks}
+					/>
 				) : null}
 				<RecipeValidation validation={validation} />
 				<NodePicker recipe={recipe} />

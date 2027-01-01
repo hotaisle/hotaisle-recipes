@@ -14,7 +14,7 @@ import { configurations, models, testedCount } from '@/catalog.ts';
 import { trellis, trellisSearch } from '@/compatibility.ts';
 import Publisher from '@/components/Publisher.astro';
 import Layout from '@/layouts/Layout.astro';
-import { catalogFamily, modelSearchText } from '@/lib/fit-search.ts';
+import { catalogFamily, isTestedStatus, modelSearchText } from '@/lib/fit-search.ts';
 import { mi300xRental } from '@/lib/model-fit.ts';
 import '@/styles/catalog.css';
 
@@ -92,7 +92,7 @@ const columns = ['MI300X GPUs', 'Engine', 'Test status', 'Hourly rate'];
               <span class="identity"><Publisher publisher={publisher}/><span><strong>{name}</strong><small>{publisher}</small></span></span>
               <span class="gpu-value">{counts.length ? counts.map(g => `${g}×`).join(', ') : 'N/A'}{counts.length === 1 && <small>{config.recipe?.commands.length === 2 ? '2 nodes' : config.gpus === 8 ? 'Bare metal' : 'VM'}</small>}</span>
               <span class="engine-value">{labels.join(', ') || 'N/A'}</span>
-              <span class="status" data-tested={config.tested}><CircleCheck aria-hidden="true" size={15}/><span>{config.status}</span></span>
+              <span class="status" data-tested={isTestedStatus(config.status)}><CircleCheck aria-hidden="true" size={15}/><span>{config.status}</span></span>
               <span class="rate">{config.recipe?.commands.length === 1 ? mi300xRental(config.gpus)?.rate : 'N/A'}</span>
               <ChevronRight className="go" size={18} aria-hidden="true"/>
             </a>

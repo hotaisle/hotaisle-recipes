@@ -1,4 +1,4 @@
-import { elementById } from '@/interface/dom.ts';
+import { elementById, requiredElement } from '@/interface/dom.ts';
 import { initializeMetrics } from '@/metrics/client.ts';
 import { showCopyFeedback } from '@/scripts/copy-command.ts';
 import { LAUNCH_FIELDS } from '@/scripts/fit-url.ts';
@@ -15,6 +15,22 @@ if (
 	location.replace(`/import${location.search}`);
 }
 initializeMetrics();
+
+const buildButton = requiredElement<HTMLButtonElement>(document, '#build-history');
+const built = requiredElement<HTMLTimeElement>(buildButton, 'time');
+built.textContent = new Intl.DateTimeFormat(undefined, {
+	month: 'short',
+	day: 'numeric',
+	year: 'numeric',
+	hour: 'numeric',
+	minute: '2-digit',
+	timeZoneName: 'short',
+}).format(new Date(built.dateTime));
+if (!('commandForElement' in HTMLButtonElement.prototype)) {
+	buildButton.addEventListener('click', () => {
+		requiredElement<HTMLDialogElement>(document, '#changes').showModal();
+	});
+}
 
 // Text inputs and script-focused hash targets can match :focus-visible even after a click.
 const root = document.documentElement;

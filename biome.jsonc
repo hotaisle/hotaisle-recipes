@@ -5,7 +5,7 @@
   "extends": ["ultracite/biome/core", "ultracite/biome/react"],
   "files": {
     "maxSize": 4194304,
-    "includes": ["!!public/assets", "!!**/*.svg"]
+    "includes": ["!!public/assets", "!!scripts/fixtures/native", "!!**/*.svg"]
   },
   "formatter": { "indentStyle": "tab", "indentWidth": 4, "lineWidth": 100 },
   "javascript": {

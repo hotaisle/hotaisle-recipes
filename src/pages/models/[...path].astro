@@ -20,6 +20,7 @@ import Prompts from '@/components/Prompts.astro';
 import Publisher from '@/components/Publisher.astro';
 import Timeline from '@/components/Timeline.astro';
 import Layout from '@/layouts/Layout.astro';
+import { isTestedStatus } from '@/lib/fit-search.ts';
 import { TOOL_LABELS } from '@/lib/fit-tools.ts';
 import { mi300xRental } from '@/lib/model-fit.ts';
 import { checkpointUrl, weightFiles } from '@/lib/recipe-memory.ts';
@@ -49,7 +50,8 @@ interface Props {
 }
 const { model, config } = Astro.props;
 const { checkpoint, configs } = model;
-const { choice, id, gpus, engine, recipe, tested, path, history, current } = config;
+const { choice, id, gpus, engine, recipe, tested, path, history, current, nightly } = config;
+const warning = !nightly && launchWarning(recipe);
 const info = await manifest(config);
 const steps = lifecycle({
 	checkpoint,
@@ -162,11 +164,12 @@ const runLabel = steps.length > 1 ? 'Run with an agent' : 'Inspect with an agent
             </div>
           </>}
           <div id="published-launch">
-          <div class="heading-row"><h2>{runLabel}</h2><span class="status" data-tested={tested}><CircleCheck size={16} aria-hidden="true"/>{config.status}</span></div>
+          <div class="heading-row"><h2>{runLabel}</h2><span class="status" data-tested={isTestedStatus(config.status)}><CircleCheck size={16} aria-hidden="true"/>{config.status}</span></div>
           {tested && current && <p class="evidence">We tested this build on {current.gpu}{current.bareMetal == null ? '' : current.bareMetal ? ' (bare metal)' : ' (VM)'}{current.measuredAt && ` on ${runDate(current.measuredAt)}`}. <a href="?tab=history" data-event="history">See results</a></p>}
+          {nightly && <p class="evidence">{nightly.description} <a href="?tab=history" data-event="history">See results</a></p>}
           {config.blockedReason && <p class="caution">{config.blockedReason}</p>}
           {!recipe && !config.blockedReason && <p class="explain">{choice.live ? 'The commands below come from the publisher. Review them before renting a machine.' : choice.lookup ? 'We check the published weight files. File size alone doesn’t tell us how much GPU memory you’ll need.' : 'Choose an engine and a workload below to estimate memory use and rental cost.'}</p>}
-          {recipe && launchWarning(recipe) && <p class="caution">{launchWarning(recipe)}</p>}
+          {warning && <p class="caution">{warning}</p>}
           {recipe?.trustRemoteCode && <p class="caution">
             {PUBLISHER_CODE} <a class="inline-link" href={info.revisionHref} data-event="source">Review the files for this version</a> before you rent or start the model. <a class="inline-link" href="/security#publisher-code" data-event="inspect">What to check</a>
           </p>}

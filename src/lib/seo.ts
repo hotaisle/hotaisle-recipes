@@ -66,6 +66,7 @@ function modelPage({
 	status,
 	tested,
 	current,
+	nightly,
 	blockedReason,
 }: Configuration) {
 	const { checkpoint } = choice;
@@ -114,9 +115,13 @@ function modelPage({
 	const nodes = recipe.commands.length;
 	const hardware = nodes > 1 ? `${nodes} nodes with ${gpus}× MI300X each` : `${gpus}× MI300X`;
 	const measuredAt = tested && current?.measuredAt;
-	const untested =
+	let evidence =
 		status === 'Earlier build' ? 'Only an earlier build was tested' : 'Untested build';
-	const evidence = measuredAt ? `Build tested ${date.format(new Date(measuredAt))}` : untested;
+	if (nightly) {
+		evidence = `Tested with ${nightly.label}`;
+	} else if (measuredAt) {
+		evidence = `Build tested ${date.format(new Date(measuredAt))}`;
+	}
 	const manual = manualLaunch(recipe);
 	return {
 		title: `${checkpoint}: ${setup} on ${hardware}`,

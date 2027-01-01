@@ -76,6 +76,14 @@ def _validate_bailing_positions(
 
 
 @triton.jit
+def _bailing_cache_row(position, cache_rows: tl.constexpr):
+    # Compare before abs: abs(INT64_MIN) cannot be represented in int64.
+    in_range = (position > -cache_rows) & (position < cache_rows)
+    safe_position = tl.where(in_range, position, 0)
+    return tl.abs(safe_position), in_range
+
+
+@triton.jit
 def _triton_bailing_mrope_forward(
     q_ptr,
     k_ptr,
@@ -91,6 +99,7 @@ def _triton_bailing_mrope_forward(
     positions_stride_token,
     cache_stride_position,
     cache_stride_dim,
+    cache_rows: tl.constexpr,
     n_qh: tl.constexpr,
     n_kh: tl.constexpr,
     rotary_dim: tl.constexpr,
@@ -122,19 +131,24 @@ def _triton_bailing_mrope_forward(
         spatial_position,
         temporal_position,
     )
+    cache_row, position_in_range = _bailing_cache_row(selected_position, cache_rows)
+    cache_mask = frequency_mask & position_in_range
     cache_offsets = (
-        tl.abs(selected_position) * cache_stride_position
-        + frequency_offsets * cache_stride_dim
+        cache_row * cache_stride_position
+        + tl.where(frequency_mask, frequency_offsets, 0) * cache_stride_dim
     )
+    # Invalid coordinates never address a cache row. Poison only the affected
+    # rotary lanes instead of silently applying a valid row to invalid input.
+    # This guard requires no device-to-host synchronization during graph replay.
     cos_row = tl.load(
         cos_sin_cache_ptr + cache_offsets,
-        mask=frequency_mask,
-        other=0.0,
+        mask=cache_mask,
+        other=float("nan"),
     ).to(tl.float32)
     sin_row = tl.load(
         cos_sin_cache_ptr + cache_offsets + (rotary_dim // 2) * cache_stride_dim,
-        mask=frequency_mask,
-        other=0.0,
+        mask=cache_mask,
+        other=float("nan"),
     ).to(tl.float32)
     sin_row = tl.where(selected_position < 0, -sin_row, sin_row)
 
@@ -199,6 +213,12 @@ def triton_bailing_mrope(
     num_tokens = positions.shape[-1]
     if num_tokens == 0:
         return query, key
+    if (
+        cos_sin_cache.ndim != 2
+        or cos_sin_cache.shape[0] == 0
+        or cos_sin_cache.shape[1] != rotary_dim
+    ):
+        raise ValueError("Bailing M-RoPE requires a nonempty [rows, rotary_dim] cache")
 
     query_3d = query.view(num_tokens, -1, head_size)
     key_3d = key.view(num_tokens, -1, head_size)
@@ -222,6 +242,7 @@ def triton_bailing_mrope(
         positions.stride(1),
         cos_sin_cache.stride(0),
         cos_sin_cache.stride(1),
+        cos_sin_cache.shape[0],
         n_q_heads,
         n_k_heads,
         rotary_dim,

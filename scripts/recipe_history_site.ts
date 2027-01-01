@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs';
 import type { ModelChoice } from '@/lib/fit-directory.ts';
 import { groupDirectory, MODEL_CHOICES, MODEL_DIRECTORY } from '@/lib/fit-directory.ts';
-import type { FitHistory } from '@/lib/fit-history.ts';
+import type { FitHistory, HistoryEvent } from '@/lib/fit-history.ts';
+import { historyDate } from '@/lib/fit-history.ts';
 import { recipeTools } from '@/lib/fit-tools.ts';
 import type { ServingRecipe } from '@/lib/serving-recipes.ts';
 import { ajaxRecipes } from '@/worker/ajax.ts';
 import { ajaxLauncher } from './ajax/launcher.ts';
+import { withRecipeSecurity } from './recipe_security.ts';
 
 interface PublishedLaunch {
 	recipe: ServingRecipe;
@@ -40,7 +42,87 @@ const ajaxHistory: FitHistory[] = JSON.parse(
 	readFileSync('src/data/recipes/ajax-history.json', 'utf8')
 );
 export const histories = publication.histories.concat(ajaxHistory);
-export const experimentalRecipes = new Map(publication.experimentalRecipes);
+export const historicalRecipes = new Map(publication.historicalRecipes);
+// A catalog entry gains a configuration number and workload on its first test.
+// Keep the identity that its existing History links point to.
+export const originalPublications = new Map<string, HistoryEvent>();
+const retests: Record<string, HistoryEvent> = JSON.parse(
+	readFileSync('src/data/recipes/retests.json', 'utf8')
+);
+for (const [selection, run] of Object.entries(retests)) {
+	const history = histories.find((row) => row.selection === selection);
+	const current = history?.events.find((event) => event.status === 'current');
+	const choice = MODEL_CHOICES.find((entry) => entry.id === selection);
+	// The worker matches the full command, revision and hardware before exposing
+	// testedAt. Never apply the measurement to a replacement recipe.
+	if (
+		!(history && current && choice && run.measuredAt && run.throughput?.length) ||
+		run.kind !== 'catalog' ||
+		run.status !== 'current' ||
+		run.checkpoint !== choice.checkpoint ||
+		run.revision !== current.revision ||
+		run.engine !== current.engine ||
+		run.gpu !== current.gpu ||
+		run.at !== current.at ||
+		run.build !== choice.testedVersion ||
+		run.measuredAt !== choice.testedAt ||
+		run.configuration === undefined ||
+		history.configurations?.[run.configuration] ||
+		history.events.some((event) => event.configuration === run.configuration)
+	) {
+		throw new Error(`Review retest for ${selection}`);
+	}
+	if (current.measuredAt) {
+		current.status = 'previous';
+	} else {
+		originalPublications.set(selection, current);
+		history.events.splice(history.events.indexOf(current), 1);
+	}
+	history.events.unshift(run);
+	if (historicalRecipes.has(selection)) {
+		publication.coverage.historical -= 1;
+		publication.coverage.standard += 1;
+	}
+}
+const experiments: Record<string, HistoryEvent[]> = JSON.parse(
+	readFileSync('src/data/recipes/experiments.json', 'utf8')
+);
+for (const [selection, runs] of Object.entries(experiments)) {
+	const history = histories.find((row) => row.selection === selection);
+	if (!history) {
+		throw new Error(`No published history for ${selection}`);
+	}
+	// Config numbers are part of run permalinks. Never reuse an imported number
+	// or let an experiment certify the published launcher.
+	for (const run of runs) {
+		if (
+			run.kind !== 'experiment' ||
+			run.status === 'current' ||
+			run.checkpoint !== history.checkpoint ||
+			run.configuration === undefined ||
+			history.configurations?.[run.configuration] ||
+			history.events.some((event) => event.configuration === run.configuration)
+		) {
+			throw new Error(`Review experiment ${selection} at ${run.at}`);
+		}
+	}
+	history.events.push(...runs);
+	history.events.sort((a, b) => Date.parse(historyDate(b)) - Date.parse(historyDate(a)));
+}
+export const experimentalRecipes = new Map<string, PublishedLaunch>();
+for (const [id, launch] of publication.experimentalRecipes) {
+	const published = withRecipeSecurity(id, launch);
+	if (launch.recipe.testedAt && !published.recipe.testedAt) {
+		const measured = histories
+			.find((row) => row.selection === id)
+			?.events.find((event) => event.status === 'current');
+		if (measured?.measuredAt !== launch.recipe.testedAt) {
+			throw new Error(`Review the superseded measurement for ${id}`);
+		}
+		measured.status = 'previous';
+	}
+	experimentalRecipes.set(id, published);
+}
 for (const [id, recipe] of ajaxRecipes) {
 	const { checkpoint, precision, memory } = recipe;
 	const measured = ajaxHistory
@@ -62,7 +144,6 @@ for (const [id, recipe] of ajaxRecipes) {
 	});
 }
 export const coverage = { ...publication.coverage, experimental: experimentalRecipes.size };
-export const historicalRecipes = new Map(publication.historicalRecipes);
 const bySelection = new Map(histories.map(({ selection, events }) => [selection, events]));
 
 function publishedChoice(choice: ModelChoice): ModelChoice {
@@ -99,12 +180,12 @@ function withResults(choice: ModelChoice): ModelChoice {
 	const events = bySelection.get(choice.id);
 	const current = events?.find(({ status }) => status === 'current');
 	const earlier = historicalRecipes.get(choice.id);
-	if (earlier) {
+	if (earlier && !current?.measuredAt) {
 		const { recipe } = earlier;
 		const test = events?.find(
 			(event) => event.kind === 'historical' && event.at === recipe.testedAt
 		);
-		if (!(test?.throughput && recipe.launcher) || current?.measuredAt) {
+		if (!(test?.throughput && recipe.launcher)) {
 			throw new Error(`Review the tested build for ${choice.id}`);
 		}
 		const { at, throughput, energy, bareMetal } = test;

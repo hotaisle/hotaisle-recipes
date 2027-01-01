@@ -161,9 +161,9 @@ export const MODEL_PAGES = Array.from(collectModels(), modelPage).sort((a, b) =>
 export type ModelPage = (typeof MODEL_PAGES)[number];
 
 // Only published experimental selections override the stock recipe's metadata.
-export const experiments = new Map<string, { detail: string; testedAt: string }>();
+export const experiments = new Map<string, { detail: string; testedAt?: string }>();
 for (const [id, pin] of Object.entries(launchers)) {
-	if ('testedAt' in pin) {
+	if ('detail' in pin) {
 		experiments.set(id, pin);
 	}
 }
@@ -183,7 +183,7 @@ for (const page of MODEL_PAGES) {
 			const suffix = recipe.variant ? `-${recipe.variant.toLowerCase()}` : '';
 			selectionIds.set(selection, `${recipe.engine.toLowerCase()}-${slug}${suffix}`);
 		}
-		if (!estimate && experiments.has(fitSelectionId(selection))) {
+		if (!estimate && experiments.get(fitSelectionId(selection))?.testedAt) {
 			page.description = experimentalDescription(checkpoint);
 		}
 	}

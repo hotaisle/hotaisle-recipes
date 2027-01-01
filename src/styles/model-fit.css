@@ -254,8 +254,13 @@ li:is(:last-child, :has(+ li > h3)) > .fit-run::before {
 	}
 
 	.fit-plot-head {
-		padding: 0 var(--inset) 0.5rem;
-		color: var(--muted-foreground);
+		padding: 0.625rem var(--inset);
+		background: var(--muted);
+		font-weight: 600;
+	}
+
+	.fit-plot-point + p {
+		margin-block-start: 0.75rem;
 	}
 
 	.fit-plot-head > :first-child,
@@ -301,22 +306,45 @@ li:is(:last-child, :has(+ li > h3)) > .fit-run::before {
 
 	.fit-dot-axis,
 	.fit-dot-track {
-		display: grid;
-		grid-template-columns: repeat(5, 0);
-		justify-content: space-between;
-		margin-inline: 1rem;
+		margin-inline: 1.5rem;
+	}
+
+	.fit-dot-axis {
+		display: flex;
+		align-items: center;
+		color: var(--muted-foreground);
+		font-size: 0.8125rem;
+		font-weight: 500;
+	}
+
+	.fit-dot-axis::before {
+		flex: 1;
+		block-size: 0.5rem;
+		border-inline: 1px solid currentColor;
+		background:
+			linear-gradient(currentColor 0 0) center / 100% 1px no-repeat;
+		content: "";
 	}
 
 	.fit-dot-axis span {
-		justify-self: center;
 		white-space: nowrap;
+		inline-size: 0;
+		display: grid;
+		justify-content: center;
+	}
+
+	.fit-dot-axis span:first-child {
+		order: -1;
+		margin-inline-end: 1.75rem;
+	}
+
+	.fit-dot-axis span:last-child {
+		margin-inline-start: 1.75rem;
 	}
 
 	.fit-dot-track {
 		position: relative;
-		align-self: stretch;
-		min-block-size: 1.25rem;
-		margin-block: -0.25rem;
+		block-size: 1.75rem;
 		background:
 			linear-gradient(var(--border) 0 0) center / 100% 1px no-repeat,
 			linear-gradient(to right, var(--border) 1px, transparent 1px) 0 0 /
@@ -364,12 +392,6 @@ li:is(:last-child, :has(+ li > h3)) > .fit-run::before {
 	font-size: 0.875rem;
 	color: var(--hot-orange-contrast);
 	border: 0;
-}
-
-/* Label only the endpoints in the narrower plot beside the energy readings. */
-.fit-comparison .fit-dot-axis span:nth-child(even),
-.fit-comparison[data-energy] .fit-dot-axis span:nth-child(3) {
-	visibility: hidden;
 }
 
 @container (inline-size < 46rem) {
