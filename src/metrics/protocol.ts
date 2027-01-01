@@ -18,13 +18,13 @@ export const copyOptions: Record<string, string[]> = {
   'copy-prompt': ['text-all', 'text-provision', 'text-run', 'text-verify', 'text-release'],
 };
 export const controls = [
-  'catalog', 'training', 'demo', 'assistant', 'manual', 'workbench', 'security', 'theme', 'console', 'feedback', 'improve', 'search', 'gpu',
-  'engine', 'tested', 'sort', 'family', 'model', 'configuration', 'details', 'history', 'copy-prompt',
+  'catalog', 'training', 'demo', 'assistant', 'manual', 'import', 'security', 'theme', 'console', 'feedback', 'improve', 'search', 'gpu',
+  'engine', 'tested', 'sort', 'family', 'pagination', 'model', 'configuration', 'details', 'history', 'copy-prompt',
   'copy-command', 'copy-hash', 'copy-link', 'copy-cloud', 'source', 'manifest', 'download',
   'inspect', 'compare', 'link', 'button', 'input', 'select', 'textarea', 'copy',
   'precision', 'sequences', 'context', 'node', 'replay', 'omp', 'quick-start', 'cloud-init',
 ];
-export const workbenchSteps = [
+export const fitSteps = [
   'search', 'loaded', 'failed', 'preset', 'recipe', 'invalid', 'model_started', 'model_success',
   'model_error', 'model_rate_limited', 'recipe_started', 'recipe_success', 'recipe_error',
   'recipe_rate_limited', 'fit_1', 'fit_2', 'fit_4', 'fit_8', 'no_fit',
@@ -45,7 +45,7 @@ export function pageType(path: string) {
   switch (path) {
     case '/': return 'catalog';
     case '/training': return 'training-directory';
-    case '/workbench': return 'workbench';
+    case '/import': return 'import';
     case '/security': return 'security';
     case '/private-inference': return 'demo';
     default: {
@@ -59,10 +59,15 @@ export function pageType(path: string) {
   }
 }
 
-// Navigating to a directory clears the previous recipe's dimensions.
+// Call only after validating the page against the public routes.
+export function hasFitTools(page: string) {
+  return page === '/import' || page.startsWith('/models/');
+}
+
+// Navigating to a directory or the importer clears the previous recipe's dimensions.
 export function changesRecipe(kind: string | null) {
   return kind === 'configuration' || kind === 'training' || kind === 'training-directory' ||
-    kind === 'demo' || kind === 'model' || kind === 'inspect';
+    kind === 'demo' || kind === 'model' || kind === 'inspect' || kind === 'import';
 }
 
 export interface Interaction {
@@ -84,6 +89,12 @@ export interface Metric extends Interaction {
   visit?: string;
   start?: '1';
   counted?: string;
+}
+
+// A calculation can differ from the published configuration, including no fit.
+export function measuredGpu(event: Interaction, routeGpu?: string) {
+  if (event.type !== 'fit' || !event.engine) return event.gpu ?? routeGpu;
+  return event.id === 'no_fit' ? undefined : event.id.slice('fit_'.length);
 }
 
 export function demoAction({ page, type, id }: Metric) {

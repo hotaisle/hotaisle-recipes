@@ -54,6 +54,20 @@ test('a GPU or engine switch is attributed to the destination, not the previous 
   expect(estimate.parameters.gpu_count).toBeUndefined();
 });
 
+test('import navigation drops prior recipe dimensions and fit results reflect the selected engine and size', () => {
+  const enter = googleEvent({ page, type: 'click', id: 'import', target: '/import', selection: 'sglang-deepseek-r1-0528' }, 'DeepSeek');
+  expect(enter.parameters.destination).toBe('import');
+  expect(enter.parameters.recipe_selection).toBeUndefined();
+  expect(enter.parameters.recipe_model).toBeUndefined();
+  for (const path of ['/import', page, '/models/qwen3-8b/inspect/qwen3-8b']) {
+    const fit = googleEvent({ page: path, id: 'fit_2', type: 'fit', engine: 'vllm', visit }, 'Fit');
+    expect(fit.parameters).toMatchObject({ gpu_count: '2', inference_engine: 'vllm' });
+    expect(JSON.stringify(fit)).not.toContain(visit);
+    const none = googleEvent({ page: path, id: 'no_fit', type: 'fit', engine: 'vllm' }, 'Fit');
+    expect(none.parameters.gpu_count).toBeUndefined();
+  }
+});
+
 test('a private inference selection keeps the demo distinct from the standard model recipe', () => {
   const click = { page, id: 'demo', type: 'click', target: '/private-inference/qwen3', visit } as const;
   expect(googleEvent(click, 'DeepSeek').parameters).toMatchObject({

@@ -1,13 +1,13 @@
 import { consoleUrl, origin } from '@/site.ts';
 import { measureGoogle, stopGoogle } from './google.ts';
-import { actionFor, controls, copyOptions, demoAction, endpoint, filterOptions, pageMarks, pageType, publicId, visitId } from './protocol.ts';
+import { actionFor, controls, copyOptions, demoAction, endpoint, filterOptions, hasFitTools, pageMarks, pageType, publicId, visitId } from './protocol.ts';
 import type { Interaction, Metric } from './protocol.ts';
 
 const visitKey = 'hotaisle:recipes-visit';
 type Recorder = (event: Interaction) => string | undefined;
 const handlers = new WeakMap<Document, Recorder>();
 const consoleLink = /^https:\/\/console\.hotaisle\.app\/(?:\?gpus=([1248]))?$/u;
-const workbenchIds: Record<string, string> = {
+const fitIds: Record<string, string> = {
   'fit-command-copy': 'copy-command', 'fit-serve-copy': 'copy-command',
   'fit-tested-serve-copy': 'copy-command', 'fit-router-copy': 'copy-command',
   'fit-cloud-copy': 'copy-cloud', 'fit-cloud-download': 'download', 'fit-cloud-view': 'cloud-init',
@@ -109,7 +109,7 @@ function recorder(site: Site, page: string) {
 function control(element: Element, fallback: string) {
   const id = element.getAttribute('data-event');
   if (id && controls.includes(id)) return id;
-  if (Object.hasOwn(workbenchIds, element.id)) return workbenchIds[element.id];
+  if (Object.hasOwn(fitIds, element.id)) return fitIds[element.id];
   if (element.hasAttribute('data-copy-command-button')) return 'copy';
   return fallback;
 }
@@ -120,6 +120,8 @@ function copyOption(element: Element, id: string) {
 }
 
 function context(element: Element) {
+  // Imported repositories have no public model or selection dimensions.
+  if (element.ownerDocument.location.pathname === '/import') return {};
   const selection = element.closest('[data-selection]')?.getAttribute('data-selection');
   const model = element.closest('[data-model]')?.getAttribute('data-model');
   return {
@@ -133,7 +135,7 @@ function destination(link: HTMLAnchorElement, metric: Interaction, page: string)
   if (match) {
     if (match[1]) {
       metric.gpu = match[1];
-      if (link.dataset.resultType === 'estimate') metric.estimate = '1';
+      if (hasFitTools(page) && link.dataset.resultType === 'estimate') metric.estimate = '1';
     }
     return 'console';
   }
@@ -256,7 +258,7 @@ export function initializeMetrics(doc: Document = document) {
   }
 }
 
-export function workbenchRecorder(doc: Document) {
+export function fitRecorder(doc: Document) {
   initializeMetrics(doc);
-  return handlers.get(doc);
+  return hasFitTools(doc.location.pathname) ? handlers.get(doc) : undefined;
 }

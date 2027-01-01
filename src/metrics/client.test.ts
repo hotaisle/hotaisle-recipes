@@ -70,6 +70,19 @@ test('a dynamic Console link carries the same anonymous reference on modified an
   } finally { await close(); }
 });
 
+test('catalog links to import omit queries and fragments without starting a lookup', async () => {
+  const { doc, calls, click, close } = page();
+  try {
+    const link = doc.createElement('a');
+    link.dataset.event = 'import';
+    link.href = '/import?model=private#private';
+    doc.body.append(link);
+    initializeMetrics(doc);
+    click(link);
+    expect(calls[1]).toEqual({ page: '/', type: 'click', id: 'import', target: '/import' });
+  } finally { await close(); }
+});
+
 test('records one training directory view and only starts a recipe when a configuration is chosen', async () => {
   const { doc, calls, click, close } = page('/training?token=private#private');
   try {
@@ -115,10 +128,10 @@ test('suppresses tracking and forgets the reference on denied storage, GPC, DNT,
 });
 
 test('distinguishes successful copy from a button press, ignores clipboard and form contents, and classifies disclosures', async () => {
-  const { doc, site, calls, click, close } = page('/workbench?model=private');
+  const { doc, site, calls, click, close } = page('/import?model=private');
   try {
     initializeMetrics(doc);
-    doc.body.innerHTML = `<section data-selection="private/path" data-model="private/path">
+    doc.body.innerHTML = `<section data-selection="private/path" data-model="private-slug">
       <button data-event="copy-prompt">private command</button><input data-event="search" value="private text">
       <details data-event="history"><summary>private details</summary></details>
       <a data-event="private-name" href="https://private.example/?token=private">private</a>
@@ -192,26 +205,28 @@ test('falls back from deferred quota failure and permits only predefined filter 
 });
 
 test('calculator resets the public selection before custom lookup, keeping private inputs out of milestones', async () => {
-  const { doc, site, calls, click, close } = page('/workbench');
+  const { doc, site, calls, click, close } = page('/import');
   try {
     const calculator = doc.createElement('section');
     doc.body.append(calculator);
     if (!doc.defaultView) throw new Error('Fixture is detached');
     const analytics = initializeFitAnalytics(calculator, doc.defaultView);
     initializeMetrics(doc);
-    analytics.recipe('vllm-qwen');
+    analytics.recipe('sglang-deepseek-r1-0528');
     analytics.recipe();
     analytics.lookup('hugging_face', 'started');
     analytics.recipe('private/weights');
+    analytics.search('private-weights');
     const button = doc.createElement('button');
     button.id = 'fit-command-copy';
     calculator.append(button);
     click(button);
     const copied = new site.Event('hotaisle:command-copied', { bubbles: true });
     button.dispatchEvent(copied as unknown as Event);
-    expect(calls[1]).toMatchObject({ id: 'loaded', selection: 'vllm-qwen' });
+    expect(calls[0]).toMatchObject({ type: 'view', page: '/import', id: 'import' });
+    expect(calls[1]).toMatchObject({ id: 'loaded', selection: 'sglang-deepseek-r1-0528' });
     expect(calls[2]).toMatchObject({ id: 'model_started', visit: calls[0].visit, start: '1' });
     expect(calls.at(-1)).toMatchObject({ type: 'copy', id: 'copy-command', visit: calls[0].visit });
-    expect(JSON.stringify(calls.slice(2))).not.toMatch(/private|vllm-qwen/u);
+    expect(JSON.stringify(calls.slice(2))).not.toMatch(/private|sglang-deepseek-r1-0528/u);
   } finally { await close(); }
 });

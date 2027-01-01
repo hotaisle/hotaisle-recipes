@@ -1,12 +1,12 @@
 import { origin } from '@/site.ts';
-import { changesRecipe, pageType, trainingRoute, type Metric } from './protocol.ts';
+import { changesRecipe, measuredGpu, pageType, trainingRoute, type Metric } from './protocol.ts';
 
 export const framePath = '/api/measurement';
 
 // This is a separate projection, not a copy of the hotOS event. No attribution
 // identifiers, form values, URL parameters, fragments or external link URLs.
 export function googleEvent(metric: Metric, title: string) {
-  const { type, page, id, target, gpu, selection, model, option, engine, modified } = metric;
+  const { type, page, id, target, selection, model, option, engine, modified } = metric;
   const name = type === 'view' ? 'page_view'
     : type === 'click' && target === 'console' ? 'recipes_console_click' : `recipes_${type}`;
   const destination = target ? pageType(target) : null;
@@ -18,15 +18,16 @@ export function googleEvent(metric: Metric, title: string) {
   const inspect = width === 'inspect';
   const routeGpu = training ? String(training.gpu) : demo ? '1' : inspect ? undefined : width;
   const routeSelection = training?.selection ?? (demo ? `demo-${slug}` : inspect ? runtime : variant);
+  const routeEngine = training?.engine ?? (demo ? 'vllm' : inspect ? undefined : runtime);
   return {
     name,
     parameters: {
       page_location: origin + page, page_title: title, page_referrer: '',
       page_kind: pageType(page), control: id, destination: destination || target,
-      gpu_count: routeOnly ? routeGpu : gpu ?? routeGpu,
+      gpu_count: routeOnly ? routeGpu : measuredGpu(metric, routeGpu),
       recipe_model: routeOnly ? training?.model ?? slug : model ?? slug,
       recipe_selection: routeOnly ? routeSelection : selection ?? routeSelection,
-      inference_engine: demo ? 'vllm' : inspect ? undefined : routeOnly ? training?.engine ?? runtime : engine ?? runtime,
+      inference_engine: routeOnly ? routeEngine : engine ?? routeEngine,
       control_option: option, modified,
     },
   };

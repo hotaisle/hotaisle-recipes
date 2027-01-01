@@ -1,7 +1,8 @@
+import selections from '@/generated/selections.json';
 import type { FitEstimate, FitSettings } from '@/lib/model-fit.ts';
 import { consoleUrl } from '@/site.ts';
-import { workbenchRecorder } from './client.ts';
-import { gpus, publicId } from './protocol.ts';
+import { fitRecorder } from './client.ts';
+import { gpus } from './protocol.ts';
 
 export type FitSelection = 'preset' | 'hugging_face' | 'recipe';
 export const RENTAL_OPTIONS = gpus.map(count => ({ count, href: `${consoleUrl}?gpus=${count}` }));
@@ -9,10 +10,10 @@ export const RENTAL_OPTIONS = gpus.map(count => ({ count, href: `${consoleUrl}?g
 // Only the calculator knows if a lookup worked, or an estimate actually fit.
 // Controls and copy events are handled once by the document listener instead.
 export function initializeFitAnalytics(calculator: HTMLElement, site: Window) {
-  const record = workbenchRecorder(site.document);
+  const record = fitRecorder(site.document);
   const seen = new Set<string>();
   const catalog = (id: string, selection?: string) => {
-    if (!selection || !publicId.test(selection)) return;
+    if (!selection || !Object.hasOwn(selections, selection)) return;
     const key = `${id}:${selection}`;
     if (seen.has(key)) return;
     seen.add(key);
@@ -23,7 +24,7 @@ export function initializeFitAnalytics(calculator: HTMLElement, site: Window) {
       catalog('search', selection);
     },
     recipe(selection?: string, failed = false) {
-      if (!failed && selection && publicId.test(selection)) calculator.dataset.selection = selection;
+      if (!failed && selection && Object.hasOwn(selections, selection)) calculator.dataset.selection = selection;
       else delete calculator.dataset.selection;
       catalog(failed ? 'failed' : 'loaded', selection);
     },
