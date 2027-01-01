@@ -570,7 +570,7 @@ describe('Recipe history view', () => {
 			show(recipe);
 			await toggle();
 			const data = history(recipe);
-			const run = data.events[0];
+			const [run] = data.events;
 			data.events = [
 				{
 					...run,
@@ -588,9 +588,7 @@ describe('Recipe history view', () => {
 			expect(configurationFacts(current)).toContainEqual(['Prefix caching', 'Enabled']);
 			expect(experiment.textContent).toContain('Experiment');
 			expect(experiment.textContent).not.toContain('Enabled');
-			expect(experiment.querySelector('p:last-child')?.textContent).toMatch(
-				/saved|recorded/iu
-			);
+			expect(experiment.textContent).toContain('weren’t recorded');
 		} finally {
 			await site.happyDOM.close();
 		}

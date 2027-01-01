@@ -24,7 +24,7 @@ function recordedOptions(settings: string[], event?: HistoryEvent) {
 		const colon = setting.indexOf(': ');
 		if (colon > 0) {
 			options.set(setting.slice(0, colon), setting.slice(colon + 2));
-		} else if (setting.includes(' PR #')) {
+		} else if (setting.includes('#')) {
 			options.set('Patch', setting);
 		}
 	}
@@ -157,10 +157,14 @@ export function configurationReport(history: FitHistory) {
 			}
 		}
 	}
-	const rows: ConfigurationRow[] = entries.map(({ facts, ...row }) => ({
-		...row,
-		differences: Array.from(facts),
-	}));
+	const fields = new Set(entries.flatMap(({ facts }) => Array.from(facts.keys())));
+	const rows: ConfigurationRow[] = entries.map(({ facts, ...row }) => {
+		if (!row.note && facts.size < fields.size) {
+			const missing = Array.from(fields).filter((key) => !facts.has(key));
+			row.note = `Not recorded: ${missing.join(', ')}.`;
+		}
+		return { ...row, differences: Array.from(facts) };
+	});
 	return { shared, rows };
 }
 

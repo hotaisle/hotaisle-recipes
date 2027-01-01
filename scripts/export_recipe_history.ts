@@ -6,27 +6,28 @@ import type { FitHistory, HistoryEvent } from '@/lib/fit-history.ts';
 import type { ServingRecipe } from '@/lib/serving-recipes.ts';
 import { origin } from '@/site.ts';
 import evidence from './recipe_launch_evidence.json' with { type: 'json' };
-import { type ArchivedLaunch, launchSettings } from './recipe_launch_settings.ts';
+import type { ArchivedLaunch } from './recipe_launch_settings.ts';
+import { launchSettings } from './recipe_launch_settings.ts';
 
 interface Run {
+	evidence?: Record<string, unknown>;
+	metrics: { name: string }[];
 	revisionId: string;
-	testedAt: string;
-	workloadId: string;
 	status: string;
 	supplemental?: boolean;
 	system: { bareMetal?: boolean; accelerator?: { model: string; count: number } };
-	metrics: { name: string }[];
-	evidence?: Record<string, unknown>;
+	testedAt: string;
+	workloadId: string;
 }
 interface Revision {
-	recipeId: string;
 	engine: { id: string };
-	model: { checkpoint: string; revision: string };
 	launch?: ArchivedLaunch;
+	model: { checkpoint: string; revision: string };
+	recipeId: string;
 }
 interface Archive {
-	runs: ReadonlyMap<string, Run>;
 	revisions: ReadonlyMap<string, Revision>;
+	runs: ReadonlyMap<string, Run>;
 }
 
 type Identity = Pick<
@@ -62,8 +63,7 @@ function measurementKey(recipe: string, event: Identity) {
 // never just the shared plan hash or a revision reused by a later measurement.
 const reviewed: Record<string, Record<string, string>> = evidence;
 
-export function addLaunchSettings(
-	histories: FitHistory[],
+function measurementIndex(
 	archive: Archive,
 	fingerprint: (value: unknown) => string,
 	publicConfiguration: (revision: Revision) => { build?: string }
@@ -95,9 +95,19 @@ export function addLaunchSettings(
 		// The public projection intentionally omits private run IDs. Never break ties.
 		matches.set(key, matches.has(key) ? undefined : { run, revision });
 	}
+	return matches;
+}
+
+export function addLaunchSettings(
+	histories: FitHistory[],
+	archive: Archive,
+	fingerprint: (value: unknown) => string,
+	publicConfiguration: (revision: Revision) => { build?: string }
+) {
+	const matches = measurementIndex(archive, fingerprint, publicConfiguration);
 	for (const { selection, events } of histories) {
 		for (const event of events) {
-			if (!event.configuration || !event.workloadId || event.supplemental) {
+			if (!(event.configuration && event.workloadId) || event.supplemental) {
 				continue;
 			}
 			const match = matches.get(measurementKey(`wif:${selection}`, event));

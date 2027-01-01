@@ -264,7 +264,7 @@ function dockerLaunch(words: string[]) {
 		return;
 	}
 	const environment: Record<string, string> = {};
-	for (let i = 2; i < start; i++) {
+	for (let i = 2; i < start; i += 1) {
 		if (words[i] !== '-e' && words[i] !== '--env') {
 			continue;
 		}
