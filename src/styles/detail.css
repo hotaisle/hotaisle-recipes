@@ -499,6 +499,9 @@
 .failed .line-meta strong {
 	color: var(--error);
 }
+.timeline li:target .line-meta a {
+	color: var(--warm);
+}
 .line-meta a:hover {
 	color: var(--ink);
 }
@@ -512,9 +515,6 @@
 }
 .timeline .revision {
 	font-size: 0.79rem;
-}
-.timeline li:target {
-	background: var(--tint);
 }
 .revision code a {
 	display: inline;
