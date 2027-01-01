@@ -43,6 +43,9 @@ const ajaxHistory: FitHistory[] = JSON.parse(
 );
 export const histories = publication.histories.concat(ajaxHistory);
 export const historicalRecipes = new Map(publication.historicalRecipes);
+// A catalog entry gains a configuration number and workload on its first test.
+// Keep the identity that its existing History links point to.
+export const originalPublications = new Map<string, HistoryEvent>();
 const retests: Record<string, HistoryEvent> = JSON.parse(
 	readFileSync('src/data/recipes/retests.json', 'utf8')
 );
@@ -72,6 +75,7 @@ for (const [selection, run] of Object.entries(retests)) {
 	if (current.measuredAt) {
 		current.status = 'previous';
 	} else {
+		originalPublications.set(selection, current);
 		history.events.splice(history.events.indexOf(current), 1);
 	}
 	history.events.unshift(run);
@@ -105,9 +109,20 @@ for (const [selection, runs] of Object.entries(experiments)) {
 	history.events.push(...runs);
 	history.events.sort((a, b) => Date.parse(historyDate(b)) - Date.parse(historyDate(a)));
 }
-export const experimentalRecipes = new Map(
-	publication.experimentalRecipes.map(([id, launch]) => [id, withRecipeSecurity(id, launch)])
-);
+export const experimentalRecipes = new Map<string, PublishedLaunch>();
+for (const [id, launch] of publication.experimentalRecipes) {
+	const published = withRecipeSecurity(id, launch);
+	if (launch.recipe.testedAt && !published.recipe.testedAt) {
+		const measured = histories
+			.find((row) => row.selection === id)
+			?.events.find((event) => event.status === 'current');
+		if (measured?.measuredAt !== launch.recipe.testedAt) {
+			throw new Error(`Review the superseded measurement for ${id}`);
+		}
+		measured.status = 'previous';
+	}
+	experimentalRecipes.set(id, published);
+}
 for (const [id, recipe] of ajaxRecipes) {
 	const { checkpoint, precision, memory } = recipe;
 	const measured = ajaxHistory

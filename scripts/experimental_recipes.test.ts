@@ -22,12 +22,6 @@ describe('reviewed recipe publication', () => {
 		'%s preserves measured configuration and verifies its launcher pins',
 		(id, { recipe, script }) => {
 			const events = current.get(id);
-			expect(events).toHaveLength(1);
-			expect(events?.[0]).toMatchObject({
-				measuredAt: recipe.testedAt,
-				checkpoint: recipe.checkpoint,
-				gpu: `${recipe.gpus} × MI300X`,
-			});
 			expect(launchWarning(recipe)).toBe('');
 			const [command] = recipe.commands;
 			expect(command).toContain(`https://recipes.hotaisle.app/recipe-launch/${id}.sh`);
@@ -37,6 +31,18 @@ describe('reviewed recipe publication', () => {
 			expect(choice?.blocked).toBeUndefined();
 			expect(choice?.live).toBeUndefined();
 			expect(choice?.testedAt).toBe(recipe.testedAt);
+			if (!recipe.testedAt) {
+				expect(events).toEqual([]);
+				expect(choice?.benchmarks).toBeUndefined();
+				expect(recipe.benchmark).toBeUndefined();
+				return;
+			}
+			expect(events).toHaveLength(1);
+			expect(events?.[0]).toMatchObject({
+				measuredAt: recipe.testedAt,
+				checkpoint: recipe.checkpoint,
+				gpu: `${recipe.gpus} × MI300X`,
+			});
 			if (recipe.benchmark) {
 				const rates = Object.entries(recipe.benchmark.outputTokensPerSecond).map(
 					([batch, value]) => [batch, formatThroughput(value)]

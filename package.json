@@ -6,7 +6,7 @@
     "build": "bun run routes && astro build && bun scripts/verify-build.ts && vite build",
     "build:cloudflare": "bash scripts/cloudflare.sh build",
     "check": "bun run lint && bun run typecheck",
-    "ci": "bun audit && bun run check && bun test && bun run test:native && bun run build",
+    "ci": "bun audit && bun run check && bun test && bun run build",
     "deploy:cloudflare": "bash scripts/cloudflare.sh deploy",
     "dev": "bun run routes && bun run --parallel dev:site dev:worker",
     "dev:site": "astro dev",

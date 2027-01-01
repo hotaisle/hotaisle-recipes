@@ -824,7 +824,7 @@
 	"vllm-deepseek-v4-1-flash-1214-derisked-penance": {
 		"kind": "catalog",
 		"engine": "vLLM",
-		"build": "0.36.0+rocm101",
+		"build": "0.36.0+rocm101 (patched)",
 		"checkpoint": "soumyarupsarkar/DeepSeek-V4.1-Flash-1214-DERISKED-Penance",
 		"revision": "0b5b32567a62bcf755906af3f7cfb772323ecfef",
 		"gpu": "4 × MI300X",

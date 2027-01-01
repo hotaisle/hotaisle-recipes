@@ -5905,7 +5905,7 @@
 		"gpus": 4,
 		"testedAt": "2026-12-31T00:58:45Z",
 		"timeSource": "measurement-log",
-		"testedVersion": "0.36.0+rocm101",
+		"testedVersion": "0.36.0+rocm101 (patched)",
 		"workload": "random-512-in-128-out-v1",
 		"benchmark": {
 			"bareMetal": true,
@@ -6283,7 +6283,7 @@
 		"gpus": 4,
 		"testedAt": "2027-01-01T23:26:31Z",
 		"timeSource": "measurement-log",
-		"testedVersion": "0.36.0+rocm101",
+		"testedVersion": "0.36.0+rocm101 (patched)",
 		"workload": "random-512-in-128-out-v1",
 		"benchmark": {
 			"bareMetal": true,

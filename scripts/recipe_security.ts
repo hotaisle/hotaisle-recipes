@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { ServingRecipe } from '@/lib/serving-recipes.ts';
+import { origin } from '@/site.ts';
 
 const BAILING_ASSET = 'public/assets/recipes/experiments/model/bailing_mrope.py';
 const MEASURED_ASSET = 'b76ee70f00452347da7a845be99506e4ed972aebf8af915acf1f4bb315f2101a';
@@ -26,6 +27,7 @@ export function withRecipeSecurity(
 		throw new Error('Review the Bailing cache guard and its launcher pins');
 	}
 	const script = launch.script
+		.replaceAll('https://hotaisle.xyz/assets/will-it-fit/', `${origin}/assets/recipes/`)
 		.replaceAll(MEASURED_ASSET, GUARDED_ASSET)
 		.replace(
 			'set -euo pipefail',
@@ -36,6 +38,9 @@ export function withRecipeSecurity(
 		script,
 		recipe: {
 			...launch.recipe,
+			benchmark: undefined,
+			testedAt: undefined,
+			testedVersion: undefined,
 			commands: launch.recipe.commands.map((command) =>
 				command.replaceAll(MEASURED_LAUNCH, pin)
 			),
