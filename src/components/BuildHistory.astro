@@ -1,0 +1,26 @@
+---
+import { ArrowUpRight, History, X } from 'lucide-react';
+import { builtAt, changes } from '@/lib/build-info.ts';
+import { runDate } from '@/lib/run-date.ts';
+import { repository } from '@/site.ts';
+
+const merged = `${repository}/pulls?q=is%3Apr+is%3Amerged+base%3Amain`;
+---
+<button type="button" class="quiet" id="build-history" commandfor="changes" command="show-modal" aria-haspopup="dialog" aria-controls="changes" data-event="build">
+  <History size={15} aria-hidden="true"/>
+  <span>Built <time datetime={builtAt}>{runDate(builtAt)}</time><span class="sr-only"> — View recent changes</span></span>
+</button>
+<dialog id="changes" aria-labelledby="changes-title" closedby="any">
+  <header>
+    <h2 id="changes-title">Recent changes</h2>
+    <form method="dialog"><button aria-label="Close recent changes" type="submit"><X size={19} aria-hidden="true"/></button></form>
+  </header>
+  {changes.length > 0 ? <ol aria-label="Merged pull requests, newest first">
+    {changes.map(({number, title}) => <li>
+      <a href={`${repository}/pull/${number}`} data-event="source">
+        <span class="pr-number">#{number}</span><span>{title}</span><ArrowUpRight size={16} aria-hidden="true"/>
+      </a>
+    </li>)}
+  </ol> : <p>Pull request titles weren’t available when this site was built.</p>}
+  <a href={merged} class="quiet" data-event="source">All merged pull requests on GitHub <ArrowUpRight size={15} aria-hidden="true"/></a>
+</dialog>

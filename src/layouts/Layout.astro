@@ -1,5 +1,6 @@
 ---
 import { ArrowUpRight, GitPullRequest, MessageSquare, Moon, Sun } from 'lucide-react';
+import BuildHistory from '@/components/BuildHistory.astro';
 import { pageSchema, previewImage, siteName } from '@/lib/seo.ts';
 import { LAUNCH_FIELDS } from '@/scripts/fit-url.ts';
 import { consoleUrl, feedback, origin, repository } from '@/site.ts';
@@ -105,8 +106,11 @@ const links = [
     </div></header>
     <main id="main" tabindex="-1"><slot /></main>
     <footer class="foot"><div class="wrap footbar">
-      <a href="https://hotaisle.xyz" class="quiet">Hot Aisle <ArrowUpRight aria-hidden="true" size={15}/></a>
-      <label class="theme-preference" hidden>Theme
+      <div class="foot-identity">
+        <a href="https://hotaisle.xyz" class="quiet">Hot Aisle <ArrowUpRight aria-hidden="true" size={15}/></a>
+        <BuildHistory/>
+      </div>
+      <label hidden><span class="sr-only">Theme</span>
         <select id="theme" data-event="theme">
           <option value="system">System</option>
           <option value="light">Light</option>

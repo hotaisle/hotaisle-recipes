@@ -47,6 +47,7 @@
 	line-height: 1.55;
 	font-synthesis: none;
 	scroll-padding-top: 1rem;
+	scrollbar-gutter: stable;
 	accent-color: var(--hot);
 	scrollbar-color: var(--control) transparent;
 }
@@ -422,9 +423,104 @@ main {
 	gap: 1.25rem 1.8rem;
 	font-size: 0.83rem;
 }
-.footbar a:first-child {
+.foot-identity {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.75rem 1.5rem;
 	margin-right: auto;
+}
+.foot-identity > a:first-child {
 	color: var(--ink);
+}
+#build-history {
+	text-align: start;
+}
+html:has(#changes:modal) {
+	overflow: hidden;
+}
+#changes {
+	width: min(37rem, 100% - 2rem);
+	max-height: calc(100dvh - 3rem);
+	margin: auto;
+	padding: 0;
+	background: var(--bg);
+	color: var(--ink);
+	border: 1px solid var(--edge);
+	border-radius: 1rem;
+	font-size: 0.93rem;
+	line-height: 1.45;
+	overscroll-behavior: contain;
+}
+#changes[open] {
+	display: flex;
+	flex-direction: column;
+}
+#changes::backdrop {
+	background: rgb(0 0 0 / 55%);
+}
+#changes header,
+#changes > a,
+#changes p,
+#changes li a {
+	padding: 1rem clamp(1rem, 4vw, 1.5rem);
+}
+#changes header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	border-bottom: 1px solid var(--rule);
+}
+#changes h2 {
+	font-size: 1.45rem;
+}
+#changes button {
+	display: grid;
+	place-items: center;
+	width: 2.5rem;
+	height: 2.5rem;
+	margin: -0.25rem -0.625rem -0.25rem 0;
+	border-radius: 0.5rem;
+	color: var(--dim);
+}
+#changes ol {
+	margin: 0;
+	padding: 0;
+	overflow-y: auto;
+	list-style: none;
+}
+#changes li + li {
+	border-top: 1px solid var(--rule);
+}
+#changes li a {
+	display: grid;
+	grid-template-columns: 3.5rem 1fr auto;
+	align-items: baseline;
+	gap: 0.5rem;
+	overflow-wrap: anywhere;
+	outline-offset: -3px;
+}
+#changes .pr-number {
+	font: 500 0.84rem var(--mono);
+	color: var(--warm);
+}
+#changes li svg {
+	align-self: center;
+	color: var(--dim);
+}
+#changes button:hover,
+#changes li a:hover {
+	color: var(--ink);
+	background: var(--hover);
+}
+#changes > a {
+	border-top: 1px solid var(--rule);
+	font-size: 0.86rem;
+	color: var(--dim);
+	outline-offset: -3px;
+}
+#changes > a:hover {
+	color: var(--warm);
 }
 [data-copy] {
 	position: relative;
@@ -488,11 +584,6 @@ main {
 #theme-toggle:hover {
 	color: var(--ink);
 	background: var(--hover);
-}
-.theme-preference:not([hidden]) {
-	display: flex;
-	align-items: center;
-	gap: 0.45rem;
 }
 #theme {
 	color: var(--ink);
@@ -591,9 +682,9 @@ main {
 		padding: 0.36rem 0.6rem;
 		min-height: 2.15rem;
 	}
-	.footbar a:first-child {
+	.foot-identity {
 		width: 100%;
-		justify-content: start;
+		justify-content: space-between;
 	}
 	.footbar {
 		gap: 1.1rem;
