@@ -142,7 +142,7 @@
 }
 @media (any-hover: hover) and (prefers-reduced-motion: reduce) {
 	.hardware:hover img {
-		transform: translateY(-5px);
+		transform: none;
 	}
 }
 .directory {
