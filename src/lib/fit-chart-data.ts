@@ -73,7 +73,9 @@ export function batchSummary(
 	energy?: HistoryEvent['energy']
 ) {
 	const baseline = reading(rates.find(([count]) => count === 1)?.[1]);
-	if (!baseline || baseline.value <= 0 || rates.length < 2) return '';
+	if (!baseline || baseline.value <= 0 || rates.length < 2) {
+		return '';
+	}
 	let best = baseline;
 	let size = 1;
 	for (const [count, rate] of rates) {
@@ -83,14 +85,17 @@ export function batchSummary(
 			size = count;
 		}
 	}
-	if (size === 1) return 'A single request matched or beat every larger batch in this test.';
+	if (size === 1) {
+		return 'A single request matched or beat every larger batch in this test.';
+	}
 	const factor = VALUE.format(best.value / baseline.value);
 	const baseEnergy = reading(energy?.[1]?.joulesPerToken)?.value;
 	const bestEnergy = reading(energy?.[size]?.joulesPerToken)?.value;
 	const difference = baseEnergy && bestEnergy ? (bestEnergy - baseEnergy) / baseEnergy : 0;
-	const efficiency = Math.abs(difference) >= 0.001
-		? `, using ${PERCENT.format(Math.abs(difference))} ${difference < 0 ? 'less' : 'more'} GPU energy per output token`
-		: '';
+	const efficiency =
+		Math.abs(difference) >= 0.001
+			? `, using ${PERCENT.format(Math.abs(difference))} ${difference < 0 ? 'less' : 'more'} GPU energy per output token`
+			: '';
 	return `With ${size} requests together, the model generated ${factor}× as many tokens per second as with one request${efficiency}.`;
 }
 
@@ -187,7 +192,9 @@ function trendLabel({ status, configurationLabel, build }: HistoryEvent) {
 	if (status === 'current') {
 		return configurationLabel ? `Current recipe · ${configurationLabel}` : 'Current recipe';
 	}
-	return configurationLabel ?? (build?.endsWith(' (patched)') ? 'Patched build' : 'Earlier tests');
+	return (
+		configurationLabel ?? (build?.endsWith(' (patched)') ? 'Patched build' : 'Earlier tests')
+	);
 }
 
 export function trendInfo(event: HistoryEvent) {

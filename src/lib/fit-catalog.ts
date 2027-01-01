@@ -209,4 +209,3 @@ export function fitSelectionId(selection: string) {
 	}
 	return id;
 }
-

@@ -8,7 +8,10 @@ export function formRequestError(request: Request, devOrigin?: string): number |
 	if (request.method !== 'POST') {
 		return 405;
 	}
-	if ((origin !== siteOrigin && origin !== devOrigin) || request.headers.get('Origin') !== origin) {
+	if (
+		(origin !== siteOrigin && origin !== devOrigin) ||
+		request.headers.get('Origin') !== origin
+	) {
 		return 403;
 	}
 	if (

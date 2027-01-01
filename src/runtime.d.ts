@@ -2,5 +2,5 @@
 declare module 'interestfor' {}
 
 interface FetcherLike {
-  fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
+	fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 }

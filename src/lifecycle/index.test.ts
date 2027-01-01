@@ -1,10 +1,15 @@
 import { describe, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
 import type { ServingRecipe } from '@/lib/serving-recipes.ts';
-import { lifecycle, type LifecycleInput } from './index.ts';
+import type { LifecycleInput } from './index.ts';
+import { lifecycle } from './index.ts';
 
 const selection = 'vllm-gpt-oss-120b';
 const checkpoint = 'openai/gpt-oss-120b';
+const launchCommand = /hotaisle --json|docker run|vm provision|bm reserve/u;
+const untrustedContent = /leak|https:/u;
+const deletionSequence = /deployment ID.*fresh, explicit deletion consent.*vm delete/su;
+const activeRentalCommand = /^\s*hotaisle --json (?:vm|bm) (?:provision|reserve|delete)/mu;
 const recipe: ServingRecipe = {
 	checkpoint,
 	engine: 'vLLM',
@@ -55,7 +60,7 @@ ${steps().all.manual} || echo rejected`;
 			const result = lifecycle({ ...input, ...change });
 			expect(result.map((step) => step.id)).toEqual(['all']);
 			expect(result[0].manual).toContain('shasum -a 256 -c');
-			expect(JSON.stringify(result)).not.toMatch(/hotaisle --json|docker run|vm provision|bm reserve/u);
+			expect(JSON.stringify(result)).not.toMatch(launchCommand);
 		}
 	});
 
@@ -69,7 +74,7 @@ ${steps().all.manual} || echo rejected`;
 		]) {
 			const result = lifecycle({ ...input, ...change });
 			expect(result.map((step) => step.manual)).toEqual(['']);
-			expect(result[0].prompt).not.toMatch(/leak|https:/u);
+			expect(result[0].prompt).not.toMatch(untrustedContent);
 		}
 	});
 
@@ -88,11 +93,11 @@ ${steps().all.manual} || echo rejected`;
 		expect(result.verify.prompt).not.toContain('vm delete');
 		expect(result.release.prompt).toContain('Never rely on a name alone');
 		for (const step of [result.all, result.provision, result.release]) {
-			expect(step.prompt).toMatch(/deployment ID[^]*fresh, explicit deletion consent[^]*vm delete/u);
+			expect(step.prompt).toMatch(deletionSequence);
 		}
 		expect(result.release.prompt).toContain('vm list');
 		for (const step of Object.values(result)) {
-			expect(step.manual).not.toMatch(/^\s*hotaisle --json (?:vm|bm) (?:provision|reserve|delete)/mu);
+			expect(step.manual).not.toMatch(activeRentalCommand);
 		}
 	});
 
@@ -116,8 +121,12 @@ ${steps().all.manual} || echo rejected`;
 	});
 
 	test('publisher code and manual recipes require human startup', () => {
-		for (const recipe of [{ trustRemoteCode: true }, { manualOnly: true }, { launcher: '/review.sh' }]) {
-			const { all, run } = steps(recipe);
+		for (const change of [
+			{ trustRemoteCode: true },
+			{ manualOnly: true },
+			{ launcher: '/review.sh' },
+		]) {
+			const { all, run } = steps(change);
 			expect(all.prompt).toContain('Manual launch only');
 			expect(run.prompt).toContain('do not run them for me');
 			expect(run.prompt).not.toContain('--user-data-url');
@@ -126,12 +135,20 @@ ${steps().all.manual} || echo rejected`;
 
 	test('offline workflows do not get HTTP probes or generic VM boot instructions', () => {
 		const video = steps({ checkpoint: 'TianxingWu/WorldFlow', engine: 'PyTorch', port: null });
-		const river = steps({ checkpoint: 'riverai-org/River-1-Base', engine: 'PyTorch', port: null, manualOnly: true, gpus: 8 });
+		const river = steps({
+			checkpoint: 'riverai-org/River-1-Base',
+			engine: 'PyTorch',
+			port: null,
+			manualOnly: true,
+			gpus: 8,
+		});
 		expect(video.provision.prompt).toContain('cloud-init');
 		expect(video.provision.prompt).not.toContain('vm provision');
 		expect(video.verify.prompt).toContain('scp');
 		expect(river.provision.prompt).toContain('5.4 TB');
 		expect(river.verify.prompt).toContain('offline');
-		for (const { verify } of [video, river]) expect(verify.prompt).not.toContain('/v1/models');
+		for (const { verify } of [video, river]) {
+			expect(verify.prompt).not.toContain('/v1/models');
+		}
 	});
 });

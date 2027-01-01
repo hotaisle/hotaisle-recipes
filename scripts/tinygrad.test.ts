@@ -8,6 +8,7 @@ import { trainingSteps } from '../src/lifecycle/training.ts';
 import { digest, info, rows, runner as runnerPath } from '../src/training.ts';
 
 const runner = join(import.meta.dirname, '../public', runnerPath);
+const rentalOrTrainingCommand = /--json (?:vm|bm) (?:delete|provision|reserve)|bash train\.sh \d/u;
 const plan = `=== Modded-NanoGPT tinygrad on 8x AMD (gfx942) ===
 Total steps=1200, total_tokens=330.6M, D=768
   s0_main   :  322 steps | gbs= 131072 (ga=1) | P=10240
@@ -17,10 +18,21 @@ Total steps=1200, total_tokens=330.6M, D=768
   s3_taper  :   68 steps | gbs= 327680 (ga=1) | P=    0
   s3_full   :   20 steps | gbs= 131072 (ga=1) | P=    0`;
 const progress = [
-	's0_main', 's0_main', 's0_main', 's1_main', 's1_main', 's1_main',
-	's2_p14k', 's2_p14k', 's2_p14k', 's2_p24k', 's2_p24k', 's3_full',
-].map((stage, i) =>
-	`step ${String((i + 1) * 100).padStart(4)}/1200 (${stage.padEnd(8)}) | loss=3.3010 | train_time=  57.4s ( 47.8ms/step)`
+	's0_main',
+	's0_main',
+	's0_main',
+	's1_main',
+	's1_main',
+	's1_main',
+	's2_p14k',
+	's2_p14k',
+	's2_p14k',
+	's2_p24k',
+	's2_p24k',
+	's3_full',
+].map(
+	(stage, i) =>
+		`step ${String((i + 1) * 100).padStart(4)}/1200 (${stage.padEnd(8)}) | loss=3.3010 | train_time=  57.4s ( 47.8ms/step)`
 );
 const schedule = [plan, ...progress].join('\n');
 const validation = '=== FINAL EVALUATION (10,485,760 FineWeb val tokens) ===';
@@ -118,9 +130,21 @@ describe('tinygrad benchmark validation', () => {
 	test.each([
 		['target', [schedule, validation, final('3.2800')], true],
 		['schedule without progress', [plan, validation, final('3.2776')], false],
-		['missing last report', [plan, ...progress.slice(0, -1), validation, final('3.2776')], false],
-		['missing earlier report', [plan, ...progress.slice(1), validation, final('3.2776')], false],
-		['wrong final stage', [schedule.replace('(s3_full )', '(s2_p24k )'), validation, final('3.2776')], false],
+		[
+			'missing last report',
+			[plan, ...progress.slice(0, -1), validation, final('3.2776')],
+			false,
+		],
+		[
+			'missing earlier report',
+			[plan, ...progress.slice(1), validation, final('3.2776')],
+			false,
+		],
+		[
+			'wrong final stage',
+			[schedule.replace('(s3_full )', '(s2_p24k )'), validation, final('3.2776')],
+			false,
+		],
 		['out-of-order evaluation', [plan, validation, ...progress, final('3.2776')], false],
 		['duplicate evaluation', [schedule, validation, validation, final('3.2776')], false],
 		['wrong GPU count', [schedule.replace('8x', '4x'), validation, final('3.2776')], false],
@@ -171,15 +195,17 @@ describe('tinygrad benchmark validation', () => {
 
 	test('only verifies a complete successful receipt paired with its exact log', () => {
 		const cwd = mkdtempSync(join(tmpdir(), 'tinygrad-'));
-		const verify = () => spawnSync('bash', [runner, '--verify', '8'], { cwd, encoding: 'utf8' });
+		const verify = () =>
+			spawnSync('bash', [runner, '--verify', '8'], { cwd, encoding: 'utf8' });
 		const log = [schedule, validation, final('3.2776'), ''].join('\n');
-		const receipt = (body: string) => [
-			'Runner exit status: 0',
-			'GPT-2 mask SHA-256: f3907ea6a993a1edfe5806ed0391b0af23865d9bd7e227398a251a355832c8a1 OK',
-			`${createHash('sha256').update(body).digest('hex')}  run.log`,
-			'Canonical validation target met.',
-			'',
-		].join('\n');
+		const receipt = (body: string) =>
+			[
+				'Runner exit status: 0',
+				'GPT-2 mask SHA-256: f3907ea6a993a1edfe5806ed0391b0af23865d9bd7e227398a251a355832c8a1 OK',
+				`${createHash('sha256').update(body).digest('hex')}  run.log`,
+				'Canonical validation target met.',
+				'',
+			].join('\n');
 		try {
 			writeFileSync(join(cwd, 'run.log'), log);
 			expect(verify().status).toBe(1);
@@ -213,7 +239,11 @@ describe('tinygrad benchmark validation', () => {
 			writeFileSync(log, 'partial attempt\n');
 			mkdirSync(join(cwd, 'data'));
 			writeFileSync(join(cwd, 'data/.canon_mask_50304.npy'), 'bad mask');
-			const result = spawnSync('bash', ['-c', 'source "$1"; finish "$2"', 'bash', runner, String(exit)], { cwd });
+			const result = spawnSync(
+				'bash',
+				['-c', 'source "$1"; finish "$2"', 'bash', runner, String(exit)],
+				{ cwd }
+			);
 			expect(result.status).toBe(exit || 1);
 			expect(readFileSync(log, 'utf8')).toBe('partial attempt\n');
 			const status = readFileSync(join(cwd, 'run.status'), 'utf8');
@@ -227,7 +257,9 @@ describe('tinygrad benchmark validation', () => {
 
 	test('keeps cleanup with the renter until explicit handoff and limits existing-run verification', () => {
 		for (const row of rows) {
-			const prompts = Object.fromEntries(trainingSteps(row).map(step => [step.id, step.prompt]));
+			const prompts = Object.fromEntries(
+				trainingSteps(row).map((step) => [step.id, step.prompt])
+			);
 			expect(prompts.provision).toContain('until I explicitly accept the handoff');
 			for (const prompt of [prompts.provision, prompts.all]) {
 				expect(prompt).toContain('release deadline');
@@ -241,7 +273,7 @@ describe('tinygrad benchmark validation', () => {
 			expect(prompts.verify).toContain(`runner SHA-256 ${digest}`);
 			expect(prompts.verify).toContain(`--verify ${row.gpus}`);
 			expect(prompts.verify).toContain('run.status');
-			expect(prompts.verify).not.toMatch(/--json (?:vm|bm) (?:delete|provision|reserve)|bash train\.sh \d/u);
+			expect(prompts.verify).not.toMatch(rentalOrTrainingCommand);
 		}
 	});
 });

@@ -4,11 +4,11 @@ import images from '@/data/recipes/images.json';
 import worldflow from '@/data/recipes/worldflow.yaml?raw' with { type: 'text' };
 import { CONTAINER_RUNTIME_SETUP } from '@/lib/container-runtime.ts';
 import { cloudInitScript, demoCloudInit } from '@/lib/demo-cloud-init.ts';
-import { RECIPES, recipePath } from '@/lib/inference-recipes.ts';
 import { cloudInitPin, REMOTE_CODE_START, supportsCloudInit } from '@/lib/fit-cloud-init.ts';
 import { LAUNCH_BLOCKED, recipeBlocked } from '@/lib/fit-launch.ts';
 import { presetModel } from '@/lib/fit-models.ts';
 import { AUTO_TOOLS, TOOL_PARSER, toolParsers } from '@/lib/fit-tools.ts';
+import { RECIPES, recipePath } from '@/lib/inference-recipes.ts';
 import { plainText } from '@/lib/inline-code.ts';
 import { ENGINES, estimateFit, parseSettings } from '@/lib/model-fit.ts';
 import type { ServingRecipe } from '@/lib/serving-recipes.ts';
@@ -279,20 +279,32 @@ function refusal(request: Request, status: number, message: string) {
 	});
 }
 
-export function handleFitCloudInit(request: Request, params: URLSearchParams, demoPath?: string): Response {
+function demoResponse(request: Request, demoPath: string, params: URLSearchParams, pin?: string) {
+	const demo = RECIPES.find((entry) => `${recipePath(entry)}.yaml` === demoPath);
+	if (!demo) {
+		return refusal(request, 404, 'Unknown private inference recipe.');
+	}
+	if (params.size && (params.size !== 1 || !pin)) {
+		return refusal(request, 400, 'Invalid SHA-256 pin.');
+	}
+	return yamlResponse(request, demoCloudInit(demo), pin);
+}
+
+export function handleFitCloudInit(
+	request: Request,
+	params: URLSearchParams,
+	demoPath?: string
+): Response {
 	if (request.method !== 'GET' && request.method !== 'HEAD') {
 		return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
 	}
-	const omp = params.get('omp') === '1';
-	const recipe = params.has('recipe');
 	const pinned = params.has('sha256');
 	const pin = pinned ? cloudInitPin(params) : undefined;
 	if (demoPath) {
-		const demo = RECIPES.find(entry => `${recipePath(entry)}.yaml` === demoPath);
-		if (!demo) return refusal(request, 404, 'Unknown private inference recipe.');
-		if (params.size && (params.size !== 1 || !pin)) return refusal(request, 400, 'Invalid SHA-256 pin.');
-		return yamlResponse(request, demoCloudInit(demo), pin);
+		return demoResponse(request, demoPath, params, pin);
 	}
+	const omp = params.get('omp') === '1';
+	const recipe = params.has('recipe');
 	const expected = (recipe ? 2 : 5) + Number(omp) + Number(pinned);
 	const parse = recipe ? recipeLaunch : modelLaunch;
 	const launch = params.size === expected && (!pinned || pin) ? parse(params) : undefined;
@@ -309,7 +321,11 @@ function yamlResponse(request: Request, yaml: string, pin?: string) {
 	// HEAD must check the same UTF-8 bytes as GET, even when no body is returned.
 	const digest = createHash('sha256').update(yaml).digest('hex');
 	if (pin && digest !== pin) {
-		return refusal(request, 412, 'Cloud-init has changed. Review the new file before provisioning.');
+		return refusal(
+			request,
+			412,
+			'Cloud-init has changed. Review the new file before provisioning.'
+		);
 	}
 	return new Response(request.method === 'HEAD' ? null : yaml, {
 		headers: {

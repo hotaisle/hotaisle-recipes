@@ -1,59 +1,84 @@
-import { strict as assert } from 'node:assert';
+import { strict as assert } from 'node:assert/strict';
+import type { Element } from 'happy-dom';
 import { Window } from 'happy-dom';
 import { origin } from '../src/site.ts';
 
+function text(value: string) {
+	return value.replace(/\s+/gu, ' ').trim();
+}
+
+function inlineMarkdown(guide: string, node: Element) {
+	const label = text(node.textContent);
+	if (node.localName === 'a') {
+		const href = node.getAttribute('href');
+		assert(href, `Missing ${guide} link: ${label}`);
+		const url = new URL(href, origin);
+		assert.equal(url.protocol, 'https:');
+		return `[${label}](${url.href})`;
+	}
+	const mark = node.localName === 'code' ? '`' : '**';
+	return `${mark}${label}${mark}`;
+}
+
 // Parse only at build time, in inert template content disconnected from the document.
 export function guideMarkdown(guide: 'security' | 'import', html: string) {
-  const window = new Window({ settings: {
-    enableJavaScriptEvaluation: false, disableJavaScriptFileLoading: true,
-    enableCSSFileLoading: false, enableImageFileLoading: false,
-  } });
-  try {
-    const template = window.document.createElement('template');
-    template.innerHTML = html;
-    const page = template.content;
-    const text = (value: string) => value.replace(/\s+/gu, ' ').trim();
-    function block(selector: string) {
-      const value = page.querySelector(selector)?.textContent.trim();
-      assert(value, `Missing ${guide} content: ${selector}`);
-      return text(value);
-    }
-    const scope = guide === 'security' ? 'main article' : '#fit-wait';
-    for (const item of page.querySelectorAll(`${scope} .sr-only, ${scope} svg`)) item.remove();
-    for (const node of page.querySelectorAll(`${scope} a, ${scope} code, ${scope} strong`)) {
-      const label = text(node.textContent);
-      if (node.localName === 'a') {
-        const href = node.getAttribute('href');
-        assert(href, `Missing ${guide} link: ${label}`);
-        const url = new URL(href, origin);
-        assert.equal(url.protocol, 'https:');
-        node.textContent = `[${label}](${url.href})`;
-      } else {
-        const mark = node.localName === 'code' ? '`' : '**';
-        node.textContent = `${mark}${label}${mark}`;
-      }
-    }
-    const title = block('main h1');
-    const action = guide === 'import' ? title : `Open ${title}`;
-    const sections = [`# ${title}`, `[${action} in your browser](${origin}/${guide})`];
-    if (guide === 'security') {
-      const article = page.querySelector(scope);
-      assert(article, 'Missing security article');
-      assert(article.querySelector('#end-rental p') && article.querySelector('#privacy p'), 'Missing security guidance');
-      for (const element of article.querySelectorAll('h2, p, .links a')) {
-        const label = text(element.textContent);
-        if (label) sections.push(element.localName === 'h2' ? `## ${label}` : label);
-      }
-    } else {
-      // The calculator renders hidden templates for different models. Publish only
-      // instructions and assumptions, never a default price, command or fit result.
-      const description = page.querySelector('meta[name="description"]')?.getAttribute('content');
-      assert(description, 'Missing model import description');
-      sections.push(description, block('#fit-wait'), `## ${block('#fit-memory-method summary')}`, block('#fit-estimate-note'),
-        `Review [security and verification](${origin}/security) before renting.`);
-    }
-    return `${sections.join('\n\n')}\n`;
-  } finally {
-    window.close();
-  }
+	const window = new Window({
+		settings: {
+			enableJavaScriptEvaluation: false,
+			disableJavaScriptFileLoading: true,
+			enableCSSFileLoading: false,
+			enableImageFileLoading: false,
+		},
+	});
+	try {
+		const template = window.document.createElement('template');
+		template.innerHTML = html;
+		const page = template.content;
+		function block(selector: string) {
+			const value = page.querySelector(selector)?.textContent.trim();
+			assert(value, `Missing ${guide} content: ${selector}`);
+			return text(value);
+		}
+		const scope = guide === 'security' ? 'main article' : '#fit-wait';
+		for (const item of page.querySelectorAll(`${scope} .sr-only, ${scope} svg`)) {
+			item.remove();
+		}
+		for (const node of page.querySelectorAll(`${scope} a, ${scope} code, ${scope} strong`)) {
+			node.textContent = inlineMarkdown(guide, node);
+		}
+		const title = block('main h1');
+		const action = guide === 'import' ? title : `Open ${title}`;
+		const sections = [`# ${title}`, `[${action} in your browser](${origin}/${guide})`];
+		if (guide === 'security') {
+			const article = page.querySelector(scope);
+			assert(article, 'Missing security article');
+			assert(
+				article.querySelector('#end-rental p') && article.querySelector('#privacy p'),
+				'Missing security guidance'
+			);
+			for (const element of article.querySelectorAll('h2, p, .links a')) {
+				const label = text(element.textContent);
+				if (label) {
+					sections.push(element.localName === 'h2' ? `## ${label}` : label);
+				}
+			}
+		} else {
+			// The calculator renders hidden templates for different models. Publish only
+			// instructions and assumptions, never a default price, command or fit result.
+			const description = page
+				.querySelector('meta[name="description"]')
+				?.getAttribute('content');
+			assert(description, 'Missing model import description');
+			sections.push(
+				description,
+				block('#fit-wait'),
+				`## ${block('#fit-memory-method summary')}`,
+				block('#fit-estimate-note'),
+				`Review [security and verification](${origin}/security) before renting.`
+			);
+		}
+		return `${sections.join('\n\n')}\n`;
+	} finally {
+		window.close();
+	}
 }

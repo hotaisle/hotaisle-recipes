@@ -299,7 +299,8 @@ export function recipeSummary(recipe: ServingRecipe) {
 			title: { label: `${task}:`, gpus },
 			...recipeRental(recipe),
 			startLabel: 'Render another video over SSH',
-			checkLabel: 'Copy the video locally (set SSH_HOST, SSH_PORT and PINS to the verified host, port and known_hosts file)',
+			checkLabel:
+				'Copy the video locally (set SSH_HOST, SSH_PORT and PINS to the verified host, port and known_hosts file)',
 		};
 	}
 	return {

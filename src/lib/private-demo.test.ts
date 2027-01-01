@@ -1,13 +1,14 @@
 /// <reference types="bun-types" />
 
 import { describe, expect, test } from 'bun:test';
-import { spawnSync, YAML } from 'bun';
-import type { APIContext } from 'astro';
 import { createHash } from 'node:crypto';
+import type { APIContext } from 'astro';
+import { spawnSync, YAML } from 'bun';
 import images from '@/data/recipes/images.json';
 import { demoCloudInit } from '@/lib/demo-cloud-init.ts';
 import { presetModel } from '@/lib/fit-models.ts';
-import { type DemoRecipe, RECIPES, recipeCost } from '@/lib/inference-recipes.ts';
+import type { DemoRecipe } from '@/lib/inference-recipes.ts';
+import { RECIPES, recipeCost } from '@/lib/inference-recipes.ts';
 import { estimateFit } from '@/lib/model-fit.ts';
 import { DEMO_CHECK, DEMO_INSPECT, demoGuide } from '@/lib/private-demo.ts';
 import { GET as markdown } from '@/pages/private-inference/[slug].md.ts';
@@ -139,7 +140,9 @@ ${DEMO_INSPECT}`;
 			expect(page).toContain(prompt);
 			expect(page).toContain(recipe.sample);
 			expect(page).toContain(`[Cloud-init YAML](${url})`);
-			expect(page).toContain(`https://huggingface.co/${recipe.model}/tree/${recipe.revision}`);
+			expect(page).toContain(
+				`https://huggingface.co/${recipe.model}/tree/${recipe.revision}`
+			);
 			expect(page).toContain(DEMO_INSPECT);
 			expect(page).toContain('sudo hotaisle-demo chat');
 			expect(page).toContain('https://recipes.hotaisle.app/security#end-rental');

@@ -7,14 +7,16 @@ import { origin } from '@/site.ts';
 
 // Run with Bun against the trusted publishing checkout. Its build-time projection
 // enforces the review pins and strips machine identifiers, raw runs and logs.
-const source = process.argv[2];
+const [, , source] = process.argv;
 if (!source) {
 	throw new Error('Usage: bun scripts/export_recipe_history.ts <publisher-checkout>');
 }
 const output = resolve(import.meta.dirname, '../src/data/recipes/public-history.json');
 process.chdir(source);
 const publisher = pathToFileURL(resolve('scripts/recipe_history_site.ts'));
-const { histories, coverage, experimentalRecipes, historicalRecipes } = await import(publisher.href);
+const { histories, coverage, experimentalRecipes, historicalRecipes } = await import(
+	publisher.href
+);
 
 function launches(entries: Map<string, { recipe: ServingRecipe; script: string }>) {
 	return Array.from(entries, ([id, { recipe, script }]) => {
@@ -28,7 +30,8 @@ function launches(entries: Map<string, { recipe: ServingRecipe; script: string }
 		}
 		const commands = [command.replace(`https://hotaisle.xyz${path}`, origin + path)];
 		const checkCommand = recipe.checkCommand.replaceAll(
-			'https://hotaisle.xyz/assets/will-it-fit/', `${origin}/assets/recipes/`
+			'https://hotaisle.xyz/assets/will-it-fit/',
+			`${origin}/assets/recipes/`
 		);
 		return [id, { recipe: { ...recipe, commands, checkCommand }, script }];
 	});
@@ -39,9 +42,12 @@ function launches(entries: Map<string, { recipe: ServingRecipe; script: string }
 function rows(values: unknown[]) {
 	return `[\n${values.map((value) => JSON.stringify(value)).join(',\n')}\n]`;
 }
-await writeFile(output, `{
+await writeFile(
+	output,
+	`{
 "coverage": ${JSON.stringify(coverage)},
 "experimentalRecipes": ${rows(launches(experimentalRecipes))},
 "historicalRecipes": ${rows(launches(historicalRecipes))},
 "histories": ${rows(histories)}
-}\n`);
+}\n`
+);

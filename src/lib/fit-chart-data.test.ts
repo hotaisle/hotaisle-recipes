@@ -62,9 +62,17 @@ describe('Benchmark chart measurements', () => {
 	});
 
 	test('reports the energy tradeoff at peak output, not the biggest batch', () => {
-		const result = batchSummary([[1, '100'], [16, '1,000.00'], [64, '990']], {
-			...energy, 1: { watts: '120', joulesPerToken: '1.20' },
-		});
+		const result = batchSummary(
+			[
+				[1, '100'],
+				[16, '1,000.00'],
+				[64, '990'],
+			],
+			{
+				...energy,
+				1: { watts: '120', joulesPerToken: '1.20' },
+			}
+		);
 		expect(result).toContain('16 requests');
 		expect(result).toContain('10×');
 		expect(result).toContain('25% more GPU energy per output token');
