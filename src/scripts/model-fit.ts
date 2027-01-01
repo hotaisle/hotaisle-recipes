@@ -50,6 +50,7 @@ import {
 } from '@/lib/recipe-memory.ts';
 import type { RecipeLink, ServingRecipe } from '@/lib/serving-recipes.ts';
 import {
+	AJAX_ROUTER,
 	benchmarkHost,
 	benchmarkMethod,
 	formatThroughput,
@@ -367,6 +368,13 @@ function renderCloudInit(
 	updateLinks();
 	element(doc, 'cloud-use').textContent = cloudInitUsage();
 	const start = element(doc, 'cloud-start');
+	if (checkpoint === AJAX_ROUTER) {
+		renderInstruction(
+			start,
+			'The VM routes four sample requests once at first boot. No API server starts. Over SSH, run `timeout 15m cloud-init status --wait --long`. If setup fails or times out, check `/var/log/cloud-init-output.log`. Once setup finishes without errors, run `cd /var/lib/hotaisle-fit` before the verification command.'
+		);
+		return;
+	}
 	if (node === undefined) {
 		const instructions =
 			checkpoint === WORLDFLOW_MODEL
@@ -590,6 +598,19 @@ function pastedChoice(choices: ModelChoice[], id: string, recipe?: RecipeLink) {
 
 type ImportTarget = ModelChoice & { path?: string };
 
+function importSelection(input: string, choices?: ImportTarget[]) {
+	// Only catalogued snapshots and files can bypass the bare Hub repository parser.
+	const snapshot = input.startsWith('https://huggingface.co/')
+		? choices?.find(({ value }) => value === input)
+		: undefined;
+	const recipe = parseRecipeURL(input);
+	const id =
+		snapshot?.checkpoint ?? recipe?.id ?? ggufVariant(input)?.checkpoint ?? repositoryId(input);
+	const match: ImportTarget | undefined =
+		snapshot ?? (id && choices ? pastedChoice(choices, id, recipe) : undefined);
+	return { id, recipe, match };
+}
+
 function rememberSections(root: HTMLElement, signal: AbortSignal) {
 	for (const section of root.querySelectorAll<HTMLDetailsElement>('details[id^="fit-"]')) {
 		const key = section.id.slice(4);
@@ -698,17 +719,13 @@ function setupSelection(
 		}
 	};
 	const load = async (input: string, submitted: boolean) => {
-		const recipe = parseRecipeURL(input);
-		const id = recipe?.id ?? ggufVariant(input)?.checkpoint ?? repositoryId(input);
+		const { id, recipe, match } = importSelection(input, submitted ? choices : undefined);
 		if (!id) {
 			analytics.lookup('unknown', 'invalid');
 			invalid(lookupHelp(input));
 			repo?.focus();
 			return;
 		}
-		const match: ImportTarget | undefined = submitted
-			? pastedChoice(choices, id, recipe)
-			: undefined;
 		if (match?.path) {
 			analytics.search(match.id);
 			site.location.assign(match.path);
@@ -1163,7 +1180,8 @@ function showCheckpoint(doc: Document, model?: Selection, blockedId?: string) {
 	const display = checkpoint && checkpointLabel(checkpoint);
 	showSample(doc, element(doc, 'sample'), worldflow);
 	const hideOmp =
-		worldflow || !!blockedId || !!(model && 'commands' in model && model.manualOnly);
+		!!blockedId ||
+		!!(model && 'commands' in model && (model.manualOnly || model.port === null));
 	element(doc, 'cloud-omp-option').hidden = hideOmp;
 	if (hideOmp) {
 		element<HTMLInputElement>(doc, 'cloud-omp').checked = false;
@@ -1239,7 +1257,7 @@ function setupPublished(calculator: HTMLElement, site: Window, published: Servin
 		const anchor = START_ANCHOR.exec(site.location.hash)?.groups?.node;
 		const rank = anchor ?? sharedOption(query, 'node');
 		element(doc, 'node-picker').hidden = recipe.commands.length <= 1;
-		const hideOmp = !!recipe.manualOnly || recipe.checkpoint === WORLDFLOW_MODEL;
+		const hideOmp = !!recipe.manualOnly || recipe.port === null;
 		element(doc, 'cloud-omp-option').hidden = hideOmp;
 		omp.checked = !hideOmp && sharedOption(query, 'omp') === '1';
 		renderRecipe(doc, recipe, rank, published);

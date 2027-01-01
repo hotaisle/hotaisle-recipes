@@ -7,6 +7,7 @@ import { withRecipeMemory } from '@/lib/recipe-snapshots.ts';
 import type { RecipeLink, ServingRecipe } from '@/lib/serving-recipes.ts';
 import { parseRecipeURL, SGLANG_ROOT } from '@/lib/serving-recipes.ts';
 import { GGUF_UNAVAILABLE, ggufVariant, STEP_FLASH, STEP_GGUF } from '@/lib/step-gguf.ts';
+import { ajaxRecipes } from '@/worker/ajax.ts';
 import { fitExample, VLLM_EXAMPLE_IDS } from '@/worker/fit-examples.ts';
 import { formRequestError, isRecord, readBoundedJson } from '@/worker/form-request.ts';
 import type { HubFetch } from '@/worker/hugging-face.ts';
@@ -65,6 +66,10 @@ function checkStockLaunch(link: RecipeLink) {
 }
 
 async function lookupRecipe(body: Record<string, unknown>, hubFetch: HubFetch) {
+	const snapshot = ajaxRecipes.values().find(({ source }) => source === body.recipe);
+	if (snapshot) {
+		return snapshot;
+	}
 	const link = parseRecipeURL(body.recipe);
 	if (!link) {
 		throw new ModelLookupError(

@@ -1,0 +1,102 @@
+[
+	{
+		"id": "vllm-ajax-9b",
+		"checkpoint": "pewdsiepie/Ajax-9B",
+		"revision": "9a1334a670f868d8015d774ce9f326c943dd561a",
+		"precision": "BF16",
+		"weightBytes": 19652607448,
+		"version": "0.36.0+rocm101",
+		"at": "2027-01-01T10:10:05Z",
+		"rates": {
+			"1": 15.43,
+			"16": 209.24,
+			"64": 709.44
+		},
+		"sha256": "44c8b2967b3d3f4fa8ba2c918a8b7b086dbf7a02d5845e13ed2ab997adaeeb83"
+	},
+	{
+		"id": "llama-cpp-ajax-9b-q4-k-m",
+		"checkpoint": "pewdsiepie/Ajax-9B-GGUF",
+		"revision": "9b5d7f1e836ebf8c3d1061264aedfb482ced73ed",
+		"precision": "Q4_K_M",
+		"weightBytes": 6126359616,
+		"version": "1.2.0-dev (b13741, 96585a55b)",
+		"at": "2027-01-01T10:09:10Z",
+		"rates": {
+			"1": 87.28,
+			"16": 238.21,
+			"64": 167.43
+		},
+		"sha256": "cd83621ff7573bfcc3212c95973b2ad237dbfbdabdda0e3fa4b4fa4e3a20b38a"
+	},
+	{
+		"id": "llama-cpp-ajax-9b-q8-0",
+		"checkpoint": "pewdsiepie/Ajax-9B-GGUF",
+		"revision": "9b5d7f1e836ebf8c3d1061264aedfb482ced73ed",
+		"precision": "Q8_0",
+		"weightBytes": 10132329536,
+		"version": "1.2.0-dev (b13741, 96585a55b)",
+		"at": "2027-01-01T10:09:09Z",
+		"rates": {
+			"1": 82.27,
+			"16": 237.89,
+			"64": 170.14
+		},
+		"sha256": "ed493c03e2517dfb6d37435e03740295200e1dad719c533190b1223d32788556"
+	},
+	{
+		"id": "vllm-ajax-9b-gptq-int4",
+		"checkpoint": "pewdsiepie/Ajax-9B-GPTQ-Int4",
+		"revision": "db4330074843a636e01941cec43a5184274e7570",
+		"precision": "GPTQ INT4",
+		"weightBytes": 12243798272,
+		"version": "0.36.0+rocm101",
+		"at": "2027-01-01T10:10:19Z",
+		"rates": {
+			"1": 14.55,
+			"16": 204.63,
+			"64": 662.48
+		},
+		"sha256": "fa9f3b0b9714fffbff2e3bc224b685a727a4b015ecdf3b173ae4ab323d5780f8"
+	},
+	{
+		"id": "vllm-ajax-9b-mlx-4bit",
+		"checkpoint": "pewdsiepie/Ajax-9B-MLX-4bit",
+		"revision": "7658b6ee22dc472c60df5a4b22c12c61dd859425",
+		"precision": "MLX 4-bit to BF16",
+		"weightBytes": 8381254256,
+		"version": "0.36.0+rocm101",
+		"at": "2027-01-01T10:12:12Z",
+		"rates": {
+			"1": 15.28,
+			"16": 208.01,
+			"64": 715.16
+		},
+		"sha256": "62dfd2a0420249f73b0bb7e4ebfedefd511b8f78fcbf0219baccef296baa9283"
+	},
+	{
+		"id": "vllm-ajax-9b-mlx-8bit",
+		"checkpoint": "pewdsiepie/Ajax-9B-MLX-8bit",
+		"revision": "06f2756603e6eb3138f7938085baeefb88a55ffb",
+		"precision": "MLX 8-bit to BF16",
+		"weightBytes": 11259464472,
+		"version": "0.36.0+rocm101",
+		"at": "2027-01-01T10:12:17Z",
+		"rates": {
+			"1": 15.08,
+			"16": 205.55,
+			"64": 718.71
+		},
+		"sha256": "2e5f93bd8bde2d01f59797c191f2f720c8a17e0560a9bee519ccbcc7411b9d46"
+	},
+	{
+		"id": "pytorch-ajax-router",
+		"checkpoint": "pewdsiepie/Ajax-Router",
+		"revision": "d8881b065c7928a77bbdb8a51b6bcd6ab7440039",
+		"precision": "BF16",
+		"weightBytes": 1789469560,
+		"version": "2.14.0+rocm10.1.0",
+		"at": "2027-01-01T10:07:01Z",
+		"sha256": "1344d931fc615ea2af3e3fcde37c5492e1d98262aadfadbd19f77a5fb30b9092"
+	}
+]

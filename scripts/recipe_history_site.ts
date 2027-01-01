@@ -2,7 +2,10 @@ import { readFileSync } from 'node:fs';
 import type { ModelChoice } from '@/lib/fit-directory.ts';
 import { groupDirectory, MODEL_CHOICES, MODEL_DIRECTORY } from '@/lib/fit-directory.ts';
 import type { FitHistory } from '@/lib/fit-history.ts';
+import { recipeTools } from '@/lib/fit-tools.ts';
 import type { ServingRecipe } from '@/lib/serving-recipes.ts';
+import { ajaxRecipes } from '@/worker/ajax.ts';
+import { ajaxLauncher } from './ajax/launcher.ts';
 
 interface PublishedLaunch {
 	recipe: ServingRecipe;
@@ -32,8 +35,33 @@ interface Publication {
 const publication: Publication = JSON.parse(
 	readFileSync('src/data/recipes/public-history.json', 'utf8')
 );
-export const { histories, coverage } = publication;
+// Keep local measurements separate from the imported sweep so a fresh export preserves them.
+const ajaxHistory: FitHistory[] = JSON.parse(
+	readFileSync('src/data/recipes/ajax-history.json', 'utf8')
+);
+export const histories = publication.histories.concat(ajaxHistory);
 export const experimentalRecipes = new Map(publication.experimentalRecipes);
+for (const [id, recipe] of ajaxRecipes) {
+	const { checkpoint, precision, memory } = recipe;
+	const measured = ajaxHistory
+		.find((row) => row.selection === id)
+		?.events.find((event) => event.status === 'current');
+	if (
+		!(precision && measured && memory) ||
+		measured.checkpoint !== checkpoint ||
+		measured.revision !== memory.revision ||
+		measured.build !== recipe.launchVersion ||
+		measured.precision !== precision ||
+		measured.measuredAt !== recipe.testedAt
+	) {
+		throw new Error(`Ajax measurement does not match ${id}`);
+	}
+	experimentalRecipes.set(id, {
+		recipe,
+		script: ajaxLauncher(checkpoint, precision, memory.revision),
+	});
+}
+export const coverage = { ...publication.coverage, experimental: experimentalRecipes.size };
 export const historicalRecipes = new Map(publication.historicalRecipes);
 const bySelection = new Map(histories.map(({ selection, events }) => [selection, events]));
 
@@ -56,7 +84,8 @@ function publishedChoice(choice: ModelChoice): ModelChoice {
 		experimental: true,
 		id: choice.id,
 		label: choice.label,
-		manualOnly: true,
+		manualOnly: recipe.manualOnly,
+		tools: recipeTools(recipe),
 		testedAt: recipe.testedAt,
 		testedVersion: recipe.testedVersion,
 		value: choice.value,

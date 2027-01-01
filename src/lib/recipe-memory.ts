@@ -10,7 +10,7 @@ import {
 } from '@/lib/model-fit.ts';
 import { PENANCE_MODEL } from '@/lib/penance.ts';
 import type { ServingRecipe } from '@/lib/serving-recipes.ts';
-import { RIVER_MODEL } from '@/lib/serving-recipes.ts';
+import { AJAX_ROUTER, RIVER_MODEL } from '@/lib/serving-recipes.ts';
 import { ggufVariant } from '@/lib/step-gguf.ts';
 
 export type RecipeLayout = CacheLayout &
@@ -77,6 +77,9 @@ export function weightFiles(recipe?: ServingRecipe) {
 export function memoryExplanation({ checkpoint, memory }: ServingRecipe) {
 	if (!memory) {
 		return 'We couldn’t verify a complete set of weight files for this checkpoint, so we can’t estimate its GPU memory needs.';
+	}
+	if (checkpoint === AJAX_ROUTER) {
+		return 'The download includes the Jeff v1.3 base weights, both adapters and their classification heads. The linked repository contains the adapters and heads.';
 	}
 	if (checkpoint === RIVER_MODEL) {
 		return 'The checkpoint exceeds the 1.54 TB of GPU memory on eight MI300Xs. Allow 5.4 TB of free NVMe space. Dense layers stay on the GPUs. Each token loads only the selected experts (about 50 GB) and Engram rows from memory-mapped files.';

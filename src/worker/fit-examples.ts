@@ -14,6 +14,7 @@ import {
 	WORLDFLOW_TEMPLATE,
 } from '@/lib/serving-recipes.ts';
 import { ggufVariant } from '@/lib/step-gguf.ts';
+import { ajaxRecipes } from '@/worker/ajax.ts';
 import { HY41_SETUP } from '@/worker/hy41-flash.ts';
 import { INFERENCEX, inferenceXExample } from '@/worker/inferencex.ts';
 import { llamaCppRecipe } from '@/worker/llama-cpp.ts';
@@ -43,6 +44,10 @@ function launchProfile(name: string) {
 export function fitExample(id: unknown): ServingRecipe | undefined {
 	if (typeof id !== 'string') {
 		return;
+	}
+	const ajax = ajaxRecipes.get(id);
+	if (ajax) {
+		return ajax;
 	}
 	const launchSpec = INFERENCEX.get(id);
 	if (launchSpec) {

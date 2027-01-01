@@ -33,6 +33,8 @@ const CHECKSUMS = `${COREUTILS}/cksum-common-options.html`;
 const BASH = 'https://www.gnu.org/software/bash/manual/html_node';
 const SHELL: Dictionary = {
 	'-eu': `${BASH}/The-Set-Builtin.html`,
+	'-euC': `${BASH}/The-Set-Builtin.html`,
+	'-T': `${COREUTILS}/ln-invocation.html`,
 	'-euo': `${BASH}/The-Set-Builtin.html`,
 	'-f': `${COREUTILS}/rm-invocation.html`,
 	'-rf': `${COREUTILS}/rm-invocation.html`,

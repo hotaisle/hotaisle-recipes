@@ -12,7 +12,7 @@ import { RECIPES, recipePath } from '@/lib/inference-recipes.ts';
 import { plainText } from '@/lib/inline-code.ts';
 import { ENGINES, estimateFit, parseSettings } from '@/lib/model-fit.ts';
 import type { ServingRecipe } from '@/lib/serving-recipes.ts';
-import { WORLDFLOW_MODEL } from '@/lib/serving-recipes.ts';
+import { AJAX_ROUTER, WORLDFLOW_MODEL } from '@/lib/serving-recipes.ts';
 import { fitExample } from '@/worker/fit-examples.ts';
 import { dockerRun, HF_HOME, LINE, MODEL_CACHE, pinnedImage } from '@/worker/recipe-commands.ts';
 
@@ -59,6 +59,8 @@ interface Launch {
 	command: string;
 	engine: ServingRecipe['engine'];
 	gpus: number;
+	launcher?: string;
+	launcherTools?: true;
 	node?: number;
 	note?: string;
 	port: number | null;
@@ -120,6 +122,8 @@ function recipeLaunch(params: URLSearchParams): Launch | undefined {
 	return {
 		checkpoint,
 		command: commands[node],
+		launcher: recipe.launcher,
+		launcherTools: recipe.launcherTools,
 		engine: recipe.engine,
 		check: checkCommand,
 		port: recipe.port,
@@ -215,13 +219,17 @@ function cloudConfig(launch: Launch, omp: boolean) {
 		return worldflow;
 	}
 	const { checkpoint, check, gpus, note, node, spx, trustRemoteCode } = launch;
-	const command = omp ? ompCommand(launch) : launch.command;
+	const router = checkpoint === AJAX_ROUTER;
+	const command = omp && !launch.launcher ? ompCommand(launch) : launch.command;
 	const comments = [`# ${checkpoint} · ${gpus} × MI300X per machine`];
 	const script = [
 		'#!/bin/bash',
 		'set -euo pipefail',
 		'export PATH="$PATH:/opt/rocm/bin"',
-		CONTAINER_RUNTIME_SETUP,
+		// Verified launchers select the runtime themselves. Never use / as their scratch directory.
+		launch.launcher
+			? 'install -d -m 0755 /var/lib/hotaisle-fit\ncd /var/lib/hotaisle-fit'
+			: CONTAINER_RUNTIME_SETUP,
 	];
 	if (note) {
 		comments.push(`# ${plainText(note)}`);
@@ -242,23 +250,35 @@ function cloudConfig(launch: Launch, omp: boolean) {
 		script.push(CLUSTER_SETUP);
 	} else if (trustRemoteCode) {
 		comments.push(`# ${plainText(REMOTE_CODE_START)}`);
+	} else if (router) {
+		comments.push('# Runs once. Check the results over SSH in /var/lib/hotaisle-fit.');
 	} else {
 		comments.push(
 			'# Requires Docker or Podman and AMD GPU drivers. Logs: sudo journalctl -fu hotaisle-fit'
 		);
 	}
-	comments.push(`# Check over SSH${node === undefined ? '' : ' on the head node'}: ${check}`);
-	script.push(runtimeCommand(command, !!gated));
+	comments.push(
+		`# Check over SSH${node === undefined ? '' : ' on the head node'}: ${check.replaceAll('\n', '\n# ')}`
+	);
+	script.push(launch.launcher ? command : runtimeCommand(command, !!gated));
+	if (router) {
+		script.push('chown hotaisle ajax-router.jsonl');
+	}
 	const files = [cloudInitScript(START, script.join('\n'))];
 	const commands: string[] = [];
-	if (automatic) {
+	if (router) {
+		commands.push(`  - [/usr/local/bin/${START}]`);
+	} else if (automatic) {
 		files.push(SERVICE);
 		commands.push(START_SERVICE);
 	}
 	if (omp) {
 		comments.push('# Once the server is ready, run omp over SSH as hotaisle.');
 		// Servers without a parser can reject even a chat request that advertises tools.
-		const installer = ompInstaller(launch, command.includes(TOOL_PARSER));
+		const installer = ompInstaller(
+			launch,
+			launch.launcherTools || command.includes(TOOL_PARSER)
+		);
 		files.push(cloudInitScript(INSTALL_OMP, installer));
 		commands.push(`  - [/usr/local/bin/${INSTALL_OMP}]`);
 	}

@@ -17,6 +17,7 @@ export const QWEN3_TEMPLATE = `${TEMPLATE_ROOT}/qwen3-30b-a3b-bf16`;
 export const OPEN_QWEN4_MODEL = 'OpenUncensored/Qwen4-35B-A3B-Uncensored';
 export const DEEPSEEK_MODEL = 'deepseek-ai/DeepSeek-R1-0528';
 export const DEEPSEEK_TEMPLATE = `${TEMPLATE_ROOT}/deepseek-r1-fp8-sglang`;
+export const AJAX_ROUTER = 'pewdsiepie/Ajax-Router';
 export const RIVER_MODEL = 'riverai-org/River-1-Base';
 export const RIVER_SOURCE = `https://huggingface.co/${RIVER_MODEL}`;
 export const WORLDFLOW_MODEL = 'TianxingWu/WorldFlow';
@@ -181,6 +182,7 @@ export interface ServingRecipe {
 	example?: string;
 	gpus: number | null;
 	launcher?: string;
+	launcherTools?: true;
 	launchVersion?: string;
 	manualOnly?: boolean;
 	memory?: RecipeSnapshot;
@@ -244,6 +246,9 @@ export function isDisaggregated(recipe: ServingRecipe) {
 
 export function recipeRuntime(recipe: ServingRecipe) {
 	const { checkpoint, commands, engine, launcher, launchVersion, runtime } = recipe;
+	if (checkpoint === AJAX_ROUTER) {
+		return `${MACHINE_SETUP} For a manual launch, start in an empty directory over SSH. The launcher verifies both adapters and their Jeff v1.3 base, then runs the classifiers offline. Use Python 3 to check ajax-router.jsonl in that directory, or in /var/lib/hotaisle-fit if you used cloud-init. No API server starts.`;
+	}
 	if (checkpoint === RIVER_MODEL) {
 		return `${MACHINE_SETUP} Use one eight-GPU server in SPX mode. Over SSH, change to a local NVMe volume with at least 5.4 TB free, or export RIVER_DIR as an absolute path on that volume. Run both commands in order in the same shell. Repeat only the second command for new prompts.`;
 	}
@@ -251,7 +256,7 @@ export function recipeRuntime(recipe: ServingRecipe) {
 		return 'Use the cloud-init file to set up a VM with Docker and at least 160 GB of free disk space. Setup downloads about 103 GB of weights without a Hugging Face token. After the sample finishes, render your own prompt over SSH. Inference runs offline, without an API server.';
 	}
 	if (launcher) {
-		return `${MACHINE_SETUP} Run over SSH. The command verifies the launcher’s SHA-256 before starting Docker. Set HF_CACHE to a disk with space for a fresh copy of the weights. Test from a second SSH session. Stopping the server removes the temporary weights and setup files.`;
+		return `${MACHINE_SETUP} For a manual launch, set HF_CACHE to a directory with room for the weights and run the command over SSH. It checks the launcher’s SHA-256 before starting the container. Wait for the server log to say it’s ready, then run the check in a second SSH session. Stopping the server removes the temporary weights and setup files.`;
 	}
 	if (runtime !== 'Docker') {
 		return `Run the commands over SSH with ROCm and ${runtime} installed.`;
@@ -286,6 +291,14 @@ export function recipeRental({ commands, gpus }: ServingRecipe) {
 
 export function recipeSummary(recipe: ServingRecipe) {
 	const { gpus, task } = recipe;
+	if (recipe.checkpoint === AJAX_ROUTER) {
+		return {
+			title: { label: `${task}:`, gpus },
+			...recipeRental(recipe),
+			startLabel: 'Classify four sample requests',
+			checkLabel: 'Check the tool and reasoning decisions',
+		};
+	}
 	if (recipe.checkpoint === RIVER_MODEL) {
 		return {
 			title: { label: `${task}:`, gpus },

@@ -38,6 +38,8 @@ const DESCRIPTIONS: Record<Tool, Dictionary> = {
 		HF_CACHE:
 			'Sets the parent directory for this launcher’s temporary weights and setup files. Defaults to the current directory.',
 		'-eu': 'Stops the setup on a failed command or an unset variable so it does not run an incomplete download.',
+		'-euC': 'Stops on errors or unset variables and prevents output redirection from overwriting existing files.',
+		'-T': 'Treats the result path as a file. If that name already exists, the link fails instead of writing inside a directory.',
 		'-euo': 'Stops on a failed command or an unset variable. With pipefail, a failure anywhere in a pipeline counts.',
 		'-f': 'Removes the temporary launcher on exit without prompting. A missing file is ignored.',
 		'-rf': 'Removes the temporary directory and its contents on exit without prompting.',
@@ -458,7 +460,7 @@ function commandTool(previous: string, word: string, current: Tool, engine: Tool
 			return 'Shell';
 		}
 	}
-	if (word === 'set' || word === 'mkdir' || word === 'sha256sum') {
+	if (word === 'set' || word === 'mkdir' || word === 'sha256sum' || word === 'ln') {
 		return 'Shell';
 	}
 	if (word === '/runner.py') {
@@ -470,7 +472,7 @@ function commandTool(previous: string, word: string, current: Tool, engine: Tool
 	if (previous === 'docker' && word === 'run') {
 		return 'Docker';
 	}
-	if (previous === '--entrypoint' && word === 'python3') {
+	if (word === 'python3' && (!previous || previous === '--entrypoint')) {
 		return 'Python';
 	}
 	return current;

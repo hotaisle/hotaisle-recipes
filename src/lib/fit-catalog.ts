@@ -18,6 +18,7 @@ import {
 } from '@/lib/serving-recipes.ts';
 import { SGLANG_EXAMPLES } from '@/lib/sglang-examples.ts';
 import { checkpointLabel, GGUF_EXAMPLES } from '@/lib/step-gguf.ts';
+import { ajaxRecipes } from '@/worker/ajax.ts';
 import { fitExample } from '@/worker/fit-examples.ts';
 import { INFERENCEX, inferenceXSource } from '@/worker/inferencex.ts';
 import { loadSglangRecipe } from '@/worker/sglang-recipes.ts';
@@ -104,6 +105,10 @@ function collectModels() {
 	for (const { checkpoint, id, source } of GGUF_EXAMPLES) {
 		addExample(checkpoint, source);
 		selectionIds.set(source, id);
+	}
+	for (const [id, recipe] of ajaxRecipes) {
+		entry(recipe.checkpoint).recipes.push({ recipe, selection: recipe.source });
+		selectionIds.set(recipe.source, id);
 	}
 	// Append promoted live recipes without changing existing guide defaults or shared links.
 	for (const [id, config] of vllmRecipes) {

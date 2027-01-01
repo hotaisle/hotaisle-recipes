@@ -427,6 +427,13 @@ describe('Cloud-init integrity', () => {
 	test.each([
 		{ example: QWEN3_MODEL, variants: [null, '1'] },
 		{ example: WORLDFLOW_MODEL, variants: [null] },
+		{ example: 'vllm-ajax-9b', variants: [null, '1'] },
+		{ example: 'llama-cpp-ajax-9b-q4-k-m', variants: [null, '1'] },
+		{ example: 'llama-cpp-ajax-9b-q8-0', variants: [null, '1'] },
+		{ example: 'vllm-ajax-9b-gptq-int4', variants: [null, '1'] },
+		{ example: 'vllm-ajax-9b-mlx-4bit', variants: [null, '1'] },
+		{ example: 'vllm-ajax-9b-mlx-8bit', variants: [null, '1'] },
+		{ example: 'pytorch-ajax-router', variants: [null] },
 	])(
 		'publishes the selectable boot files for $example with independent pins',
 		async ({ example, variants }) => {
@@ -459,6 +466,18 @@ describe('Cloud-init integrity', () => {
 
 describe('Optional omp setup', () => {
 	test.each([
+		{
+			path: recipeCloudInitPath('vllm-ajax-9b', 0),
+			checkpoint: 'Ajax',
+			port: 8000,
+			supportsTools: true,
+		},
+		{
+			path: recipeCloudInitPath('llama-cpp-ajax-9b-q4-k-m', 0),
+			checkpoint: 'Ajax',
+			port: 8080,
+			supportsTools: false,
+		},
 		{
 			path: recipeCloudInitPath(PENANCE_MODEL, 0),
 			checkpoint: PENANCE_ALIAS,
@@ -590,6 +609,47 @@ describe('Optional omp setup', () => {
 });
 
 describe('Generated inference startup execution', () => {
+	test('Ajax Router runs once at first boot without an API or chat client', async () => {
+		const path = recipeCloudInitPath('pytorch-ajax-router', 0);
+		const config = await boot(path);
+		expect(config.runcmd).toEqual([['/usr/local/bin/hotaisle-fit']]);
+		expect(config.write_files.map(({ path: file }) => file)).toEqual([
+			'/usr/local/bin/hotaisle-fit',
+		]);
+		expect(bootResponse(`${path}&omp=1`).status).toBe(400);
+		expect(bootResponse(recipeCloudInitPath('pytorch-ajax-router', 1)).status).toBe(400);
+	});
+
+	test('Ajax boot stops before executing a modified launcher', async () => {
+		const config = await boot(recipeCloudInitPath('vllm-ajax-9b', 0));
+		expect(config.runcmd).toContainEqual([
+			'systemctl',
+			'enable',
+			'--now',
+			'hotaisle-fit.service',
+		]);
+		const result = execute(
+			`
+			install() { return 0; }
+			cd() { builtin cd "$EXECUTION_SCRATCH"; }
+			curl() { printf 'echo modified-launcher-ran\\n' >| "$launcher"; }
+			sha256sum() {
+				echo 'Checking launcher digest' >&2
+				if type -P sha256sum >/dev/null; then
+					command sha256sum "$@"
+				else
+					shasum -a 256 "$@"
+				fi
+			}
+			${config.write_files[0].content}`,
+			'docker'
+		);
+		expect(result.exitCode).toBe(1);
+		expect(result.stderr.toString()).toContain('Checking launcher digest');
+		expect(result.stdout.toString()).not.toContain('modified-launcher-ran');
+		expect(result.remainingFiles).toEqual([]);
+	});
+
 	test.each(
 		BLOCKED_IDS.flatMap((id) =>
 			[false, true].flatMap((omp) => ['GET', 'HEAD'].map((method) => ({ id, omp, method })))

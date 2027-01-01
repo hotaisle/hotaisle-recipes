@@ -1,4 +1,7 @@
+import { CLOUD_INIT_PATH } from '@/lib/fit-cloud-init.ts';
+import { presetModel } from '@/lib/fit-models.ts';
 import type { ServingRecipe } from '@/lib/serving-recipes.ts';
+import { AJAX_ROUTER } from '@/lib/serving-recipes.ts';
 import { BUDGET, CLI, DELETE_APPROVAL, PUBLISHER_CODE, SAFETY, SSH } from './safety.ts';
 
 export interface LifecycleInput {
@@ -78,20 +81,41 @@ export function manualLaunch(recipe: ServingRecipe): boolean {
 	return Boolean(
 		recipe.manualOnly ||
 			recipe.trustRemoteCode ||
-			recipe.launcher ||
+			(recipe.launcher && !recipe.example) ||
 			recipe.checkpoint === 'TianxingWu/WorldFlow'
 	);
 }
 
-function workloadPrompts(recipe: ServingRecipe, cluster: boolean, video: boolean) {
+function automaticStartup(recipe: ServingRecipe) {
+	return (
+		!!recipe.example &&
+		recipe.commands.length === 1 &&
+		recipe.gpus !== 8 &&
+		!manualLaunch(recipe) &&
+		!presetModel(recipe.checkpoint)?.gated
+	);
+}
+
+function launchApproval(recipe: ServingRecipe, boot: boolean) {
+	if (manualLaunch(recipe)) {
+		return 'Manual launch only: guide me through the exact reviewed recipe.commands over SSH. Wait for me to start them; do not run them for me or automate startup.';
+	}
+	const ssh =
+		'After my explicit launch approval, run only the reviewed recipe.commands over SSH, preserving all pins and flags.';
+	if (!boot) {
+		return ssh;
+	}
+	return `If cloud-init was used, check \`cloud-init status --long\` and the job or service status. Do not start the workload a second time. If setup failed, report the failure and ask before retrying. Otherwise, for a manual launch: ${ssh}`;
+}
+
+function workloadPrompts(recipe: ServingRecipe, cluster: boolean, video: boolean, boot: boolean) {
 	const river = recipe.checkpoint === 'riverai-org/River-1-Base';
 	const review = [
 		'Review recipe.commands, recipe.checkCommand, notes, license, model access, storage, privileges and network use with me before proceeding. Check the exact weights, revisions, adapters, image digests and any launcher SHA-256 separately. The manifest hash does not verify downloads. Stop on missing pins, unsafe commands or unresolved prerequisites. Never pipe downloads to a shell.',
 		'For gated weights, confirm access first. Let me handle any read-only token privately over verified SSH, never in chat, URLs, commands or cloud-init.',
 		recipe.trustRemoteCode &&
 			`${PUBLISHER_CODE} Show me the Python files at the exact model revision in the verified manifest. Explain what they read, download or send. Do not spend money or start the model unless I review and explicitly approve that code.`,
-		recipe.launcher &&
-			'Review the experimental launcher itself and preserve its checksum check.',
+		recipe.launcher && 'Review the launcher itself and preserve its checksum check.',
 		recipe.engine === 'llama.cpp' &&
 			'Confirm curl 7.82+ and disk space for all pinned GGUF files and the image.',
 		river &&
@@ -109,9 +133,7 @@ function workloadPrompts(recipe: ServingRecipe, cluster: boolean, video: boolean
 		cluster &&
 			'Set HEAD_IP to the private head address and IFACE_NAME to each local private interface where required. Start the head first, then each worker on its own host in recipe.commands order.',
 		video && 'Confirm worldflow-setup finished successfully before rendering another sample.',
-		manualLaunch(recipe)
-			? 'Manual launch only: guide me through the exact reviewed recipe.commands over SSH. Wait for me to start them; do not run them for me or automate startup.'
-			: 'After my explicit launch approval, run only the reviewed recipe.commands over SSH, preserving all pins and flags.',
+		launchApproval(recipe, boot),
 		recipe.routerCommand &&
 			'Review and start recipe.routerCommand separately after the workers are ready.',
 		recipe.port !== null &&
@@ -123,13 +145,16 @@ function workloadPrompts(recipe: ServingRecipe, cluster: boolean, video: boolean
 	if (video) {
 		verify =
 			'Have me inspect recipe.checkCommand and copy the rendered MP4 locally with scp only after confirming the allocation’s SSH_HOST, SSH_PORT, pinned known_hosts file PINS and an unused destination. Confirm the file is playable, not an API response.';
+	} else if (recipe.checkpoint === AJAX_ROUTER) {
+		verify =
+			'For cloud-init, wait for `cloud-init status --long` to report done without errors, stopping at the approved deadline or spend limit. On failure or timeout, report it instead of running the check. Check ajax-router.jsonl with the reviewed recipe.checkCommand in /var/lib/hotaisle-fit for cloud-init or the launch directory for SSH. Confirm the weather, email search and reminder routes and that only the arithmetic request needs reasoning. The offline classifiers do not call tools, generate answers or start an HTTP server.';
 	} else if (river) {
 		verify =
 			'Have me run the reviewed recipe.checkCommand in the same SSH shell to verify the runner digest and generate the sample completion offline. Check the actual output; there is no HTTP server.';
 	} else {
 		const worker = cluster ? 'head' : 'same';
 		const host = recipe.routerCommand ? 'router' : worker;
-		verify = `From a second verified SSH session on the ${host} host, confirm the API is private and run only the reviewed recipe.checkCommand within the remaining time. Check exit status, HTTP status and response content. Match the expected served model ID, which may differ from the checkpoint. A /v1/models listing proves discovery, not inference. Do not invent a chat request, run benchmarks or execute model output.`;
+		verify = `From a second verified SSH session on the ${host} host, confirm the API is private. An active service can still be loading weights. Wait for the server’s readiness message in the logs only until the approved deadline or spend limit, whichever comes first. Stop waiting on failure or timeout and report it. Once ready, run only the reviewed recipe.checkCommand within the remaining time. Check exit status, HTTP status and response content. Match the expected served model ID, which may differ from the checkpoint. A /v1/models listing proves discovery, not inference. Do not invent a chat request, run benchmarks or execute model output.`;
 	}
 	return { review, launch, verify };
 }
@@ -165,7 +190,8 @@ export function lifecycle(input: LifecycleInput): Step[] {
 	const metal = perNode === 8;
 	const cluster = nodes > 1;
 	const video = checkpoint === 'TianxingWu/WorldFlow';
-	const { review, launch, verify } = workloadPrompts(recipe, cluster, video);
+	const boot = automaticStartup(recipe);
+	const { review, launch, verify } = workloadPrompts(recipe, cluster, video, boot);
 	const kind = metal ? 'bm' : 'vm';
 	const team = `--team "\${TEAM:?Set TEAM to the approved handle}"`;
 	const target = metal
@@ -185,8 +211,10 @@ export function lifecycle(input: LifecycleInput): Step[] {
 	const manualRental = metal || cluster || video;
 	const provision = manualRental
 		? `Have me allocate the exact approved hardware manually in https://console.hotaisle.app and confirm each new allocation before continuing.${metal ? ' The CLI’s bm reserve flags do not select a GPU model; do not guess from CPU, RAM or disk.' : ''}${video ? ' Use only the separately approved WorldFlow setup.' : ''}`
-		: `Recheck the offer. Request one VM once: \`hotaisle --json vm provision --team TEAM --gpu-model MODEL --gpu-count ${perNode}\`. Use the exact GPU model string from the approved offer. No custom user data.`;
-	const rent = `Record the existing allocations with \`hotaisle --json ${kind} list --team TEAM\`. ${provision} Save the returned .name, deployment ID if present, team, start time and release deadline for each new rental. On timeout or partial failure, reconcile against the previous list and inspect state. Never blindly retry a mutation.`;
+		: `Recheck the offer. Request one VM once: \`hotaisle --json vm provision --team TEAM --gpu-model MODEL --gpu-count ${perNode}\`. Use the exact GPU model string from the approved offer.`;
+	const bootChoice = `Before renting, offer cloud-init or manual SSH. For cloud-init, use only the plain Cloud-init artifact in the verified manifest. Require ${SITE}${CLOUD_INIT_PATH} with the matching recipe, node 0 and sha256. Fetch without credentials or redirects, verify the exact bytes against the artifact SHA-256, review the YAML and any launcher with me and get explicit startup approval. Only then append \`--user-data-url "$PINNED_URL"\` to that one provision command with the full pinned HTTPS URL. Otherwise omit user data.`;
+	const rent = (withBoot: boolean) =>
+		`Record the existing allocations with \`hotaisle --json ${kind} list --team TEAM\`. ${withBoot ? `${bootChoice} ` : ''}${provision}${manualRental || withBoot ? '' : ' No custom user data.'} Save the returned .name, deployment ID if present, team, start time and release deadline for each new rental. On timeout or partial failure, reconcile against the previous list and inspect state. Never blindly retry a mutation.`;
 	const connect = `For each approved allocation, run \`${get}\`, \`${ready}\` and \`${connection}\` with the recorded values. Power is not SSH or application readiness. ${SSH}`;
 	const report =
 		'Use only synthetic samples. Bound every wait and retry by the approved deadline. Report what passed, what failed and any remaining charges without sharing raw logs.';
@@ -221,7 +249,7 @@ ${connection}
 				review,
 				access,
 				BUDGET,
-				rent,
+				rent(boot),
 				connect,
 				launch,
 				verify,
@@ -240,7 +268,7 @@ ${connection}
 				review,
 				access,
 				BUDGET,
-				rent,
+				rent(false),
 				connect,
 				`Only on failure, cancellation or reaching the release deadline before handoff: ${release}`,
 			].join('\n\n'),
