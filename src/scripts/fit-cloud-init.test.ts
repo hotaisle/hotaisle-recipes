@@ -632,14 +632,20 @@ describe('Generated inference startup execution', () => {
 			`
 			install() { return 0; }
 			cd() { builtin cd "$EXECUTION_SCRATCH"; }
-			curl() { printf 'echo modified-launcher-ran\\n' > "$launcher"; }
-			if ! command -v sha256sum >/dev/null; then
-				sha256sum() { shasum -a 256 "$@"; }
-			fi
+			curl() { printf 'echo modified-launcher-ran\\n' >| "$launcher"; }
+			sha256sum() {
+				echo 'Checking launcher digest' >&2
+				if type -P sha256sum >/dev/null; then
+					command sha256sum "$@"
+				else
+					shasum -a 256 "$@"
+				fi
+			}
 			${config.write_files[0].content}`,
 			'docker'
 		);
 		expect(result.exitCode).toBe(1);
+		expect(result.stderr.toString()).toContain('Checking launcher digest');
 		expect(result.stdout.toString()).not.toContain('modified-launcher-ran');
 		expect(result.remainingFiles).toEqual([]);
 	});
