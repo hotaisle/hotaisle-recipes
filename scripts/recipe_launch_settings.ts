@@ -404,8 +404,10 @@ export function launchSettings(
 	evidence: Record<string, unknown> | undefined,
 	fingerprint: (input: unknown) => string
 ) {
-	const commands = launch.argv ? undefined : launch.commands?.map(commandLaunch).filter(Boolean);
-	const command = commands?.length === 1 ? commands[0] : undefined;
+	const command =
+		!launch.argv && launch.commands?.length === 1
+			? commandLaunch(launch.commands[0])
+			: undefined;
 	const argv = launch.argv ?? command?.argv;
 	if (!argv) {
 		return;

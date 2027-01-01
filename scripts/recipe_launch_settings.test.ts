@@ -157,6 +157,11 @@ describe('measured launch evidence', () => {
 		expect(settings).toEqual({ 'Sequence limit': '4' });
 	});
 
+	test('does not attribute settings from one node to an ambiguous multi-node launch', () => {
+		const commands = ['vllm serve model --tp 2', "sh -c 'vllm serve model --tp 8'"];
+		expect(launchSettings({ commands }, undefined, fingerprint)).toBeUndefined();
+	});
+
 	test('parses literal launch arguments without treating quoted scripts or shell expressions as settings', () => {
 		const measured =
 			'docker run --rm --device=/dev/kfd -e VLLM_ROCM_USE_AITER=1 --entrypoint vllm image serve model --tp 2 --engram-config \'{"cpu_offload":true}\'';
