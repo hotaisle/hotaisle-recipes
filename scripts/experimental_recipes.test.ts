@@ -91,7 +91,7 @@ describe('local measurements', () => {
 		expect(history.events.map((event) => event.status)).toEqual(['current', 'failed']);
 	});
 
-	test('first measurement requires matching command, hardware and rates', () => {
+	test('first measurement requires matching command, hardware, workload and rates', () => {
 		const { choice, recipe, first, evidence } = localMeasurement();
 		for (const command of [undefined, `${evidence.command} --enforce-eager`]) {
 			expect(() =>
@@ -105,6 +105,8 @@ describe('local measurements', () => {
 		}
 		const mismatches: HistoryEvent[] = [
 			{ ...first, bareMetal: !first.bareMetal },
+			{ ...first, workload: 'Completion · 38–40 input tokens + 128 output tokens' },
+			{ ...first, workloadId: 'different-inputs' },
 			{ ...first, throughput: [[1, '3.00']] },
 		];
 		for (const run of mismatches) {

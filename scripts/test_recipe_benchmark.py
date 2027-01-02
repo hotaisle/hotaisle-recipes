@@ -101,6 +101,9 @@ class Streaming(unittest.TestCase):
             'short generation': [prefix, {**NATIVE_STOP, 'tokens_predicted': 127}],
             'long generation': [prefix, {**NATIVE_STOP, 'tokens_predicted': 129}],
             'decreasing': [prefix, native(126, 1), NATIVE_STOP],
+            'missing frames': [native(1, 1), native(128, 2, content='x'), NATIVE_STOP],
+            'too many missing bytes': [native(123, *range(123)), native(128, 1, content='𐍈'), NATIVE_STOP],
+            'no UTF-8 buffering': [native(126, *range(126)), native(128, 1, content='ab'), NATIVE_STOP],
             'duplicate ID frame': [prefix, native(127, 1), NATIVE_STOP],
             'empty advancing frame': [prefix, native(128), NATIVE_STOP],
             'invalid token ID': [prefix, native(128, -1), NATIVE_STOP],
@@ -259,6 +262,22 @@ class Scheduler(unittest.TestCase):
 
 
 class Throughput(unittest.TestCase):
+    def test_only_completed_responses_count_toward_throughput(self):
+        choice = {'text': 'answer', 'finish_reason': 'length'}
+        valid = {**USAGE, 'model': MODEL, 'choices': [choice]}
+        invalid = [{'error': {'message': 'failed'}}, {'choices': []}, {'choices': None},
+                   {'choices': [{**choice, 'finish_reason': 'error'}]}, {'choices': [{}]},
+                   {'model': 'other'}, {'usage': None}]
+        with patch.object(client, 'HTTPConnection') as connection:
+            response = connection.return_value.getresponse.return_value.__enter__.return_value
+            response.status = 200
+            response.read.return_value = json.dumps(valid).encode()
+            self.assertEqual(client.complete(8000, MODEL, 'vllm', False, [1] * 512), 513)
+            for change in invalid:
+                with self.subTest(change=change), self.assertRaises(ValueError):
+                    response.read.return_value = json.dumps({**valid, **change}).encode()
+                    client.complete(8000, MODEL, 'vllm', False, [1] * 512)
+
     def test_original_accounting_and_medians(self):
         # Feed recorded durations to the offline accounting path, never send a request.
         ticks = [t * 1_000_000_000 for t in (0, 99, 100, 101, 102, 106, 107, 109)] * 3
@@ -296,12 +315,13 @@ class Energy(unittest.TestCase):
     def test_preflight_requires_exact_devices_or_explanation(self):
         with TemporaryDirectory() as root, patch.object(client.ct, 'CDLL', side_effect=AssertionError), \
                 patch.object(client, 'HTTPConnection', side_effect=AssertionError):
-            for args in ({}, {'no_energy_reason': '  '}, {'gpu_bdfs': [GPU], 'no_energy_reason': 'disabled'},
-                         {'gpu_bdfs': []}, {'gpu_bdfs': [GPU, GPU.upper()]}, {'gpu_bdfs': ['0']},
-                         {'gpu_bdfs': ['0000:ab:21.0']}, {'gpu_bdfs': ['0000:ab:01.8']},
-                         {'gpu_bdfs': [f'0000:0{i}:00.0' for i in range(9)]}):
+            invalid = ({}, {'no_energy_reason': '  '}, {'gpu_bdfs': [GPU], 'no_energy_reason': 'disabled'},
+                       {'gpu_bdfs': []}, {'gpu_bdfs': [GPU, GPU.upper()]}, {'gpu_bdfs': ['0']},
+                       {'gpu_bdfs': ['0000:ab:21.0']}, {'gpu_bdfs': ['0000:ab:01.8']},
+                       {'gpu_bdfs': [f'0000:0{i}:00.0' for i in range(9)]})
+            for index, args in enumerate(invalid):
                 with self.subTest(args=args), self.assertRaises(ValueError):
-                    client.benchmark(8000, MODEL, Path(root) / str(args), engine='vllm', bare_metal=True, **args)
+                    client.benchmark(8000, MODEL, Path(root) / str(index), engine='vllm', bare_metal=True, **args)
             for port in (0, 65536):
                 with self.assertRaises(ValueError):
                     client.benchmark(port, MODEL, Path(root) / 'trial', engine='vllm', bare_metal=True,

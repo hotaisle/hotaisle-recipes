@@ -82,7 +82,9 @@ def _llama_chunk(event, previous):
             return delta
         # llama.cpp process_token withholds incomplete UTF-8. The next partial
         # contains the joined text but only its last ID, not one ID per token.
-        if not stop and len(ids) == 1 and delta > 1 and event.get('content'):
+        content = event.get('content')
+        if (not stop and len(ids) == 1 and 2 <= delta <= 4 and isinstance(content, str)
+                and any(len(char.encode('utf-8')) >= delta for char in content)):
             return delta
         raise ValueError('Streamed llama.cpp IDs do not match token count')
 
@@ -186,9 +188,16 @@ def complete(port, model, engine, streaming, prompt):
             if streaming:
                 return stream_timing(events(response, start), model, engine)
             result = json.load(response)
-            if result['model'] != model:
-                raise ValueError('Unexpected model in completion')
-            return validate_usage(result['usage'])
+            if not isinstance(result, dict) or 'error' in result or result.get('model') != model:
+                raise ValueError('Completion failed or returned a different model')
+            choices = result.get('choices')
+            if not isinstance(choices, list) or len(choices) != 1:
+                raise ValueError('Expected one completion')
+            choice = choices[0]
+            if (not isinstance(choice, dict) or not isinstance(choice.get('text'), str)
+                    or choice.get('finish_reason') != 'length'):
+                raise ValueError('Incomplete generation')
+            return validate_usage(result.get('usage'))
 
 
 def scheduler_counts(lines, engine, model, *, scheduler_model=None):

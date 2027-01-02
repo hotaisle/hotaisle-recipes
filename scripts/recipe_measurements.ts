@@ -1,7 +1,8 @@
+import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import type { ModelChoice } from '@/lib/fit-directory.ts';
 import type { FitHistory, HistoryEvent } from '@/lib/fit-history.ts';
-import { benchmarkRates, historyDate } from '@/lib/fit-history.ts';
+import { benchmarkContext, benchmarkRates, historyDate } from '@/lib/fit-history.ts';
 import type { ServingRecipe } from '@/lib/serving-recipes.ts';
 import { pinnedRevision } from '@/worker/recipe-commands.ts';
 import type { TestRun } from '@/worker/recipe-tests.ts';
@@ -33,6 +34,10 @@ function matchesBenchmark(recipe: ServingRecipe, run: HistoryEvent, tests: reado
 	);
 	return (
 		test?.benchmark &&
+		test.workload === 'random-512-in-128-out-v1' &&
+		run.workloadId ===
+			createHash('sha256').update(JSON.stringify(test.workload)).digest('hex').slice(0, 16) &&
+		run.workload === `Completion · ${benchmarkContext(test.workload)} · median of 3 batches` &&
 		run.kind === 'catalog' &&
 		run.status === 'current' &&
 		run.revision === revision &&
