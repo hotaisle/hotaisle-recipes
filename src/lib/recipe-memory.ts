@@ -49,8 +49,11 @@ export function recipeMemory(
 	};
 	const weights = memory.weightBytes / GB;
 	if (commands.length > 1 && gpus) {
-		// Requests are split between data replicas, but each replica holds its own weights.
 		const { tensor = gpus, replicas = 1 } = distributed ?? {};
+		// Each replica must fit its own weights and the busiest shard of a balanced batch.
+		if (replicas > 1) {
+			settings.sequences = Math.ceil(sequences / replicas) * replicas;
+		}
 		return memoryFor(memory.layout, weights * replicas, settings, gpus, tensor);
 	}
 	return estimateMemory(memory.layout, weights, settings);
@@ -124,7 +127,7 @@ export function recipeAssumptions({ engine, memory, commands, distributed }: Ser
 	if (distributed) {
 		sizing += ` We calculate cache replication at tensor parallel size ${distributed.tensor}.`;
 		if (distributed.replicas > 1) {
-			sizing += ` We budget for ${distributed.replicas} copies of the weights.`;
+			sizing += ` Each of the ${distributed.replicas} replicas holds a copy of the weights. We split requests evenly and round up to a whole request per replica.`;
 		}
 	}
 	return `We use the published weight size in decimal GB and assume each request fills its context. ${cache} ${note} ${sizing} Unpacking weights, images and speculative decoding can require more memory.`;

@@ -9,6 +9,7 @@ import {
 	parseSettings,
 } from '@/lib/model-fit.ts';
 import { recipeMemory } from '@/lib/recipe-memory.ts';
+import { withRecipeMemory } from '@/lib/recipe-snapshots.ts';
 import { buildRecipe } from '@/worker/vllm-recipes.ts';
 
 const [model] = FIT_MODELS;
@@ -16,8 +17,9 @@ const defaults = { context: 8192, sequences: 4, precision: 'bf16', engine: 'vllm
 
 describe('MI300X inference estimates', () => {
 	test('vLLM pipeline stages share weights, while data replicas need full copies', () => {
-		const estimate = (parallelism: string) => {
-			const args = ['vllm', 'serve', 'Qwen/Qwen3-8B', '-tp', '8', parallelism, '2'];
+		const estimate = (parallelism: string, sequences: number) => {
+			const checkpoint = 'moonshotai/Kimi-K2-Instruct';
+			const args = ['vllm', 'serve', checkpoint, '-tp', '8', parallelism, '2'];
 			const recipe = buildRecipe(
 				{
 					deploy_type: 'multi_node',
@@ -26,18 +28,20 @@ describe('MI300X inference estimates', () => {
 					worker_argvs: [[...args, '--headless']],
 					env: {},
 				},
-				'https://recipes.vllm.ai/'
+				`https://recipes.vllm.ai/${checkpoint}`
 			);
-			recipe.memory = { layout: model, weightBytes: 100 * GB, revision: 'a'.repeat(40) };
-			return recipeMemory(recipe, 32_768, 4);
+			return recipeMemory(withRecipeMemory(recipe), 131_072, sequences);
 		};
-		const pipeline = estimate('--pipeline-parallel-size');
-		const replicas = estimate('-dp');
+		const pipeline = estimate('--pipeline-parallel-size', 6);
+		const replicas = estimate('-dp', 6);
 		expect(pipeline?.capacity).toBe(3072);
-		expect(pipeline?.cache).toBeCloseTo(10.737_418_24 * 4);
+		expect(pipeline?.cache).toBeCloseTo((70_272 * 131_072 * 8 * 6) / GB);
 		expect(replicas?.cache).toBe(pipeline?.cache);
-		expect(pipeline?.weights).toBe(100);
-		expect(replicas?.weights).toBe(200);
+		expect(pipeline?.weights).toBeCloseTo(1029.204);
+		expect(replicas?.weights).toBeCloseTo(2058.407);
+		expect(replicas?.remaining).toBeGreaterThan(0);
+		// Four requests won't fit on either replica even though seven would fit in aggregate.
+		expect(estimate('-dp', 7)?.remaining).toBeLessThan(0);
 	});
 
 	test('prices both eight-GPU servers for the full minimum rental', () => {
