@@ -708,6 +708,7 @@ describe('Recipe history view', () => {
 			expect(article?.hasAttribute('data-energy')).toBeTrue();
 			expect(visible()).toHaveLength(3);
 			expect(visible()[0]).toContain('101.10 tokens/s');
+			expect(visible()[0]).toContain('$8.215 / 1M tokens');
 			expect(visible()[0]).toContain('300 W');
 			expect(visible()[0]).toContain('2.97 J/token');
 			expect(visible()[1]).toContain('450 W');
@@ -719,6 +720,8 @@ describe('Recipe history view', () => {
 			panel.querySelector<HTMLInputElement>('article input[value="4"]')?.click();
 			expect(article?.hasAttribute('data-energy')).toBeFalse();
 			expect(article?.textContent).not.toContain('450 W');
+			expect(visible()[0]).toContain('$3.863 / 1M tokens');
+			expect(visible()[0]).not.toContain('$8.215');
 			expect(panel.querySelector('#fit-history-rows')?.textContent).toContain('Chat');
 			expect(panel.querySelector('#fit-history-rows')?.textContent).toContain('Failed');
 		} finally {
@@ -871,6 +874,7 @@ describe('Recipe history view', () => {
 			const [event] = data.events;
 			event.workload = '512 input tokens + 128 output tokens = 640 tokens per request';
 			event.context = 8192;
+			event.gpu = '1 × MI300X';
 			event.throughput = [
 				[1, '101.10'],
 				[16, '215.00'],
@@ -886,15 +890,21 @@ describe('Recipe history view', () => {
 			);
 			expect(
 				Array.from(panel.querySelectorAll('th[scope="col"]'), (cell) => cell.textContent)
-			).toEqual(['Batch (requests)', 'Output tokens/s', 'Avg GPU W', 'J/output token']);
+			).toEqual([
+				'Batch (requests)',
+				'Output tokens/s',
+				'Cost / 1M output tokens',
+				'Avg GPU W',
+				'J/output token',
+			]);
 			expect(
 				Array.from(panel.querySelectorAll('tbody tr'), (row) =>
 					Array.from(row.children, (cell) => cell.textContent)
 				)
 			).toEqual([
-				['1', '101.10', '—', '—'],
-				['16', '215.00', '490', '2.28'],
-				['64', '1,024.98', '—', '—'],
+				['1', '101.10', '$8.215', '—', '—'],
+				['16', '215.00', '$3.863', '490', '2.28'],
+				['64', '1,024.98', '$0.810', '—', '—'],
 			]);
 			expect(panel.textContent).toContain(event.workload);
 			expect(panel.textContent).toContain('Max context: 8,192 tokens');
@@ -1136,6 +1146,7 @@ describe('Recipe history view', () => {
 			expect(Array.from(headers, (th) => th.textContent)).toEqual([
 				'Batch (requests)',
 				'Output tokens/s',
+				'Cost / 1M output tokens',
 			]);
 			const rows = panel.querySelectorAll('table tbody tr');
 			expect(

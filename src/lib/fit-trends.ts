@@ -1,4 +1,5 @@
 import type { HistoryEvent } from '@/lib/fit-history.ts';
+import { benchmarkPrecision } from '@/lib/fit-history.ts';
 
 // History runs at calculator startup, including in browsers without Map.groupBy.
 export function groupBy<T, K>(items: readonly T[], keyOf: (item: T) => K) {
@@ -47,7 +48,7 @@ function seriesKey(event: HistoryEvent) {
 		configuration,
 		gpu,
 		bareMetal,
-		event.precision,
+		benchmarkPrecision(event),
 		event.context,
 		workload,
 		throughput.map(([count]) => count).sort((a, b) => a - b),

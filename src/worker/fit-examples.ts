@@ -88,30 +88,43 @@ export function fitExample(id: unknown): ServingRecipe | undefined {
 	return hasKey(vllm.recipes, id) ? vllmRecipe(id) : undefined;
 }
 
+function penanceContainer(args: string[], baseRevision: string): ContainerOptions {
+	const adapter = args.indexOf('--lora-modules');
+	if (
+		!args.includes('--enable-lora') ||
+		adapter < 0 ||
+		args[adapter + 1] !== `${PENANCE_ALIAS}=/tmp/penance/adapter`
+	) {
+		throw new Error('Missing Penance adapter arguments');
+	}
+	return {
+		hostIpc: false,
+		isolatedSetup: true,
+		setup: penanceSetup(pinnedRevision(PENANCE_MODEL), baseRevision),
+	};
+}
+
 function vllmRecipe(id: keyof typeof vllm.recipes): ServingRecipe {
 	const recipe = vllm.recipes[id];
-	const { checkpoint, url } = vllmExample(id, recipe);
+	const example = vllmExample(id, recipe);
+	const { checkpoint } = example;
 	const { env, args } = 'profile' in recipe ? launchProfile(recipe.profile) : recipe;
-	const model = id === PENANCE_MODEL ? PENANCE_BASE : checkpoint;
+	// Example IDs distinguish configurations. Isolation and adapter requirements follow the weights.
+	const model = checkpoint === PENANCE_MODEL ? PENANCE_BASE : checkpoint;
 	const revision = pinnedRevision(model);
 	const argv = ['vllm', 'serve', model, '--revision', revision];
 	let container: ContainerOptions | undefined;
-	if (id === PENANCE_MODEL) {
-		container = {
-			hostIpc: false,
-			isolatedSetup: true,
-			setup: penanceSetup(pinnedRevision(checkpoint), revision),
-		};
-	} else if (id === OPEN_QWEN4_MODEL) {
+	if (checkpoint === PENANCE_MODEL) {
+		container = penanceContainer(args, revision);
+	} else if (checkpoint === OPEN_QWEN4_MODEL) {
 		argv.push('--tokenizer-revision', revision, '--code-revision', revision);
 		container = { hostIpc: false, privateSnapshot: true, setup: qwen4Setup(revision) };
+	} else if (checkpoint === HY41_MODEL) {
+		container = { hostIpc: 'hostIpc' in recipe && recipe.hostIpc, setup: HY41_SETUP };
 	} else if ('hostIpc' in recipe) {
 		container = {
 			hostIpc: recipe.hostIpc,
-			setup:
-				id === HY41_MODEL
-					? HY41_SETUP
-					: vllmSetup(args, 'soundfile' in recipe && recipe.soundfile),
+			setup: vllmSetup(args, 'soundfile' in recipe && recipe.soundfile),
 			build: 'build' in recipe ? recipe.build : undefined,
 		};
 	}
@@ -124,10 +137,10 @@ function vllmRecipe(id: keyof typeof vllm.recipes): ServingRecipe {
 			env,
 			argv,
 		},
-		url,
+		example,
 		container
 	);
-	if (id === PENANCE_MODEL) {
+	if (checkpoint === PENANCE_MODEL) {
 		// The model argument loads the base. Requests must select the registered LoRA.
 		launch.checkpoint = checkpoint;
 		launch.servedModelName = PENANCE_ALIAS;

@@ -1,6 +1,6 @@
 import { repositoryId } from '@/lib/fit-models.ts';
 import { checkModels, ENGINES } from '@/lib/model-fit.ts';
-import type { RecipeLink, ServingRecipe } from '@/lib/serving-recipes.ts';
+import type { RecipeLink, ServingRecipe, vllmExample } from '@/lib/serving-recipes.ts';
 import { VLLM_ORIGIN } from '@/lib/serving-recipes.ts';
 import { isRecord, readBoundedJson } from '@/worker/form-request.ts';
 import type { HubFetch } from '@/worker/hugging-face.ts';
@@ -231,9 +231,21 @@ function launchNote(checkpoint: string, servedModelName?: string, directory?: st
 	}
 }
 
+type RecipeSource = string | ReturnType<typeof vllmExample>;
+
+function reviewedAliasSource(example: RecipeSource, checkpoint: string) {
+	// Only the catalog passes a resolved example. A live import must match the upstream URL.
+	if (typeof example !== 'string' && example.local) {
+		return example.checkpoint === checkpoint;
+	}
+	const page = new URL(typeof example === 'string' ? example : example.url);
+	page.searchParams.sort();
+	return page.href === `${VLLM_ORIGIN}/${checkpoint}?hardware=mi300x&variant=default`;
+}
+
 export function buildRecipe(
 	data: Record<string, unknown>,
-	source: string,
+	example: RecipeSource,
 	container?: ContainerOptions
 ): ServingRecipe {
 	const { nodes, directory } = nodeCommands(data);
@@ -251,10 +263,8 @@ export function buildRecipe(
 		// vLLM accepts multiple names. Keep one reviewed ID, never an arbitrary alias.
 		const index = head.indexOf(SERVED_MODEL);
 		const next = head[index + 2];
-		const page = new URL(source);
-		page.searchParams.sort();
 		requireRecipe(
-			page.href === `${VLLM_ORIGIN}/${head[2]}?hardware=mi300x&variant=default` &&
+			reviewedAliasSource(example, head[2]) &&
 				data.deploy_type === 'single_node' &&
 				image &&
 				!router &&
@@ -278,7 +288,7 @@ export function buildRecipe(
 	}
 	return {
 		engine: 'vLLM',
-		source,
+		source: typeof example === 'string' ? example : example.url,
 		checkpoint: head[2],
 		...(servedModelName && { servedModelName }),
 		commands: nodes.map((args) => launch(args, env, docker, directory)),

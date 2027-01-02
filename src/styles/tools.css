@@ -68,6 +68,7 @@
 			h2,
 			h3,
 			h4,
+			h5,
 			input,
 			label,
 			legend,
@@ -95,7 +96,7 @@
 			border: 0 solid;
 		}
 
-		:where(h1, h2, h3, h4) {
+		:where(h1, h2, h3, h4, h5) {
 			font: inherit;
 			line-height: 1.15;
 		}
@@ -227,7 +228,8 @@
 #model-tools #fit-validation > div {
 	border-radius: 0.6rem;
 }
-#model-tools .tool-row:has(> summary:not([hidden])) {
+#model-tools
+	.tool-row:not(#fit-throughput-method):has(> summary:not([hidden])) {
 	border-top: 1px solid var(--rule);
 }
 #model-tools .tool-row > summary {

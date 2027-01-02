@@ -863,6 +863,7 @@ describe('Model details and imports', () => {
 			expect(field('serve').textContent).toContain('Qwen/Qwen4-35B-A3B');
 			expect(field('benchmark').hidden).toBeFalse();
 			expect(field('throughput-64').textContent).toBe('2,455.38');
+			expect(field('throughput-64').nextElementSibling?.textContent).toBe('$0.338');
 			expect(field('benchmark-summary').textContent).toContain('12.98');
 			expect(field('recipe-memory').textContent).toContain('113.6 GB');
 			expect(

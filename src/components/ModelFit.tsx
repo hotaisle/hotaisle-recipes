@@ -43,6 +43,7 @@ import {
 	MAX_SEQUENCES,
 } from '@/lib/model-fit.ts';
 import { OPEN_UNCENSORED } from '@/lib/open-uncensored.ts';
+import { COST_HEADER, COST_METHOD, outputCost } from '@/lib/output-cost.ts';
 import { PENANCE_BASE, PENANCE_LAUNCHER, PENANCE_MODEL } from '@/lib/penance.ts';
 import {
 	checkpointUrl,
@@ -933,7 +934,9 @@ function ThroughputTable({
 	energy,
 	context,
 	build,
+	gpu,
 }: {
+	gpu: number | string | null | undefined;
 	rates?: ThroughputUpdate['throughput'];
 	energy?: ThroughputUpdate['energy'];
 	context: string;
@@ -947,7 +950,7 @@ function ThroughputTable({
 			<p className="text-muted-foreground mb-2 text-sm" id="fit-benchmark-context">
 				{context}
 			</p>
-			<div className="mb-4">
+			<div>
 				<p className="mb-3 text-sm text-pretty empty:hidden" id="fit-benchmark-summary">
 					{rates ? batchSummary(rates, energy) : null}
 				</p>
@@ -963,6 +966,7 @@ function ThroughputTable({
 							<tr>
 								<th scope="col">{BATCH_HEADER}</th>
 								<th scope="col">Total output tokens/s</th>
+								<th scope="col">{COST_HEADER}</th>
 								<th hidden={!energy} id="fit-power-heading" scope="col">
 									{POWER_HEADER}
 								</th>
@@ -976,6 +980,7 @@ function ThroughputTable({
 								<tr key={count}>
 									<th scope="row">{count}</th>
 									<td id={`fit-throughput-${count}`}>{rate}</td>
+									<td>{outputCost(gpu, rate) ?? '—'}</td>
 									{energy ? (
 										<>
 											<td>{energy[count]?.watts ?? '—'}</td>
@@ -987,6 +992,7 @@ function ThroughputTable({
 						</tbody>
 					</table>
 				</section>
+				<p className="text-muted-foreground mt-3 text-sm">{COST_METHOD}</p>
 			</div>
 		</section>
 	);
@@ -1015,6 +1021,7 @@ function RecipeBenchmark({
 				build={nightly?.label}
 				context={run ? (run.workload ?? '') : benchmarkContext(benchmark?.workload)}
 				energy={energy}
+				gpu={run ? run.gpu : recipe?.gpus}
 				rates={run ? run.throughput : benchmark && benchmarkRates(benchmark, updates)}
 			/>
 			<details className="tool-row" id="fit-throughput-method">
@@ -1056,6 +1063,14 @@ function RecipeBenchmark({
 					<div>
 						<dt>Batching</dt>
 						<dd>{BATCH_METHOD}</dd>
+					</div>
+					<div>
+						<dt>Cost</dt>
+						<dd>
+							Divide the hourly rate by the total output tokens per second and by
+							3,600, then multiply by one million. Input processing takes time, but
+							only output tokens count toward the million.
+						</dd>
 					</div>
 					<div className="has-[dd:empty]:hidden">
 						<dt>Energy</dt>

@@ -65,8 +65,23 @@ function checkStockLaunch(link: RecipeLink) {
 	}
 }
 
+function hubSnapshot(source: unknown) {
+	if (typeof source !== 'string' || !source.startsWith('https://huggingface.co/')) {
+		return;
+	}
+	const example = VLLM_EXAMPLE_IDS.get(source);
+	if (example) {
+		const recipe = fitExample(example);
+		if (recipe?.source === source) {
+			return recipe.manualOnly ? recipe : { ...recipe, example };
+		}
+	}
+}
+
 async function lookupRecipe(body: Record<string, unknown>, hubFetch: HubFetch) {
-	const snapshot = ajaxRecipes.values().find(({ source }) => source === body.recipe);
+	const snapshot =
+		ajaxRecipes.values().find(({ source }) => source === body.recipe) ??
+		hubSnapshot(body.recipe);
 	if (snapshot) {
 		return snapshot;
 	}

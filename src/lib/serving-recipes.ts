@@ -336,15 +336,33 @@ export function nodeLabel(index: number) {
 	return index ? `Worker ${index}` : 'Head node';
 }
 
-export function vllmExample(id: string, recipe: (typeof vllm.recipes)[keyof typeof vllm.recipes]) {
+export function vllmExample(
+	id: string,
+	recipe: (typeof vllm.recipes)[keyof typeof vllm.recipes] & { source?: string }
+) {
+	// Local variants have no vLLM Recipes page. Keep their measurement keys distinct.
+	if (recipe.source === 'huggingface') {
+		if (
+			!('selectionId' in recipe && 'checkpoint' in recipe && repositoryId(recipe.checkpoint))
+		) {
+			throw new Error(`Missing selection ID or checkpoint for ${id}`);
+		}
+		const { checkpoint, selectionId } = recipe;
+		return {
+			checkpoint,
+			local: true,
+			url: `https://huggingface.co/${checkpoint}?recipe=${encodeURIComponent(selectionId)}`,
+		};
+	}
 	const template = TEMPLATES.find((item) => item.engine === 'vLLM' && item.id === id);
 	if (template) {
-		return { checkpoint: id, url: template.url };
+		return { checkpoint: id, local: false, url: template.url };
 	}
 	const variant = 'variant' in recipe ? `&variant=${recipe.variant}` : '';
 	const upstream = 'upstream' in recipe ? recipe.upstream : id;
 	return {
 		checkpoint: 'checkpoint' in recipe ? recipe.checkpoint : id,
+		local: false,
 		url: `${VLLM_ORIGIN}/${upstream}?hardware=mi300x${variant}`,
 	};
 }

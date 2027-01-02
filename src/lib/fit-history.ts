@@ -134,6 +134,16 @@ export interface HistoryEvent {
 	workloadId?: string;
 }
 
+// Imported llama.cpp runs include the file format; the launch command records just the quantization.
+export function benchmarkPrecision({
+	engine,
+	precision,
+}: Pick<HistoryEvent, 'engine' | 'precision'>) {
+	return engine === 'llama.cpp' && precision?.startsWith('GGUF ')
+		? precision.slice(5)
+		: precision;
+}
+
 export type RevisionSource = Pick<HistoryEvent, 'checkpoint' | 'revision' | 'modelScope'>;
 
 export interface ThroughputUpdate {

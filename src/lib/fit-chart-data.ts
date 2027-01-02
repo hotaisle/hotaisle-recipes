@@ -5,6 +5,7 @@ import type {
 	StreamingPoint,
 	ThroughputUpdate,
 } from '@/lib/fit-history.ts';
+import { costTrends, outputCost } from '@/lib/output-cost.ts';
 
 export interface Reading {
 	text: string;
@@ -96,7 +97,12 @@ export function batchSummary(
 		Math.abs(difference) >= 0.001
 			? `, using ${PERCENT.format(Math.abs(difference))} ${difference < 0 ? 'less' : 'more'} GPU energy per output token`
 			: '';
-	return `With ${size} requests together, the model generated ${factor}× as many tokens per second as with one request${efficiency}.`;
+	const savings = 1 - baseline.value / best.value;
+	const cost =
+		savings >= 0.001
+			? ` At the same hourly rate, a million output tokens cost ${PERCENT.format(savings)} less.`
+			: '';
+	return `With ${size} requests together, the model generated ${factor}× as many tokens per second as with one request${efficiency}.${cost}`;
 }
 
 export function percentileText(value: number) {
@@ -314,11 +320,13 @@ export function comparisonPlot(samples: ComparisonPoint[], includeEarlier: boole
 	return {
 		ticks,
 		reference: reference?.event,
+		trends: costTrends(points),
 		points: points.map((point) => {
 			const compare = point === reference ? undefined : reference;
 			return {
 				event: point.event,
 				text: point.text,
+				cost: outputCost(point.event.gpu, point.value),
 				position: `${axis(point.value)}%`,
 				delta: compare ? comparisonDelta(point.value, compare.value) : '',
 				watts: energyReading(point.watts, compare?.watts),
