@@ -69,30 +69,30 @@ export interface StreamingMeasurement {
 
 // Continuous arrivals, including fill and drain. Sampled power is not burst counter data.
 interface SustainedPoint {
-	requests: number;
+	approxGpuJPerOutput: number;
 	duration: number;
+	headCpuThreads: number;
+	maxMs: number;
+	meanGpuBusy: number;
 	p50Ms: number;
 	p95Ms: number;
 	p99Ms: number;
-	maxMs: number;
-	ttftP50Ms: number;
-	ttftP95Ms: number;
-	ttftP99Ms: number;
-	tpotP50Ms: number;
-	tpotP95Ms: number;
-	tpotP99Ms: number;
+	peakJunctionC: number;
+	peakVramGiB: number;
+	peerCpuThreads: number;
+	railFaults: number;
+	requests: number;
+	sampledGpuW: number;
+	sampledPreemptionsDelta: number;
 	textChunkGapP50Ms: number;
 	textChunkGapP95Ms: number;
 	textChunkGapP99Ms: number;
-	sampledGpuW: number;
-	approxGpuJPerOutput: number;
-	meanGpuBusy: number;
-	peakJunctionC: number;
-	peakVramGiB: number;
-	headCpuThreads: number;
-	peerCpuThreads: number;
-	sampledPreemptionsDelta: number;
-	railFaults: number;
+	tpotP50Ms: number;
+	tpotP95Ms: number;
+	tpotP99Ms: number;
+	ttftP50Ms: number;
+	ttftP95Ms: number;
+	ttftP99Ms: number;
 }
 
 export interface ValidationResult {

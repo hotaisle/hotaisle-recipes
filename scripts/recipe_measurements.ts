@@ -93,7 +93,8 @@ export function streamDimensions({ sustained, workloadId, workload }: HistoryEve
 	const { waves, seed } = sustained;
 	if (
 		workloadId === `stream-512-in-128-out-${waves}x-seed${seed}-v1` &&
-		workload === `Streaming · 512 random input tokens + 128 output tokens · ${waves} requests per slot · seed ${seed}`
+		workload ===
+			`Streaming · 512 random input tokens + 128 output tokens · ${waves} requests per slot · seed ${seed}`
 	) {
 		return [512, 128] as const;
 	}
@@ -102,7 +103,7 @@ export function streamDimensions({ sustained, workloadId, workload }: HistoryEve
 function completeStream(run: HistoryEvent) {
 	const { sustained, throughput, energy } = run;
 	const shape = streamDimensions(run);
-	if (!shape || !sustained || !throughput?.length || energy) {
+	if (!(shape && sustained && throughput?.length) || energy) {
 		return false;
 	}
 	const { points, waves } = sustained;
@@ -113,7 +114,7 @@ function completeStream(run: HistoryEvent) {
 		Object.keys(points).length === throughput.length &&
 		throughput.every(([count, rate]) => {
 			const point = points[count];
-			if (!point || !Number.isSafeInteger(count) || count <= previous) {
+			if (!(point && Number.isSafeInteger(count)) || count <= previous) {
 				return false;
 			}
 			previous = count;

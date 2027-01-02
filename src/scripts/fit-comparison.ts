@@ -238,7 +238,7 @@ function draw(
 		showAll || earlier.checked
 	);
 	showCostTrends(panel.changes, trends);
-	const sustained = points[0].event.sustained;
+	const { sustained } = points[0].event;
 	const batch = `${count} ${sustained ? 'concurrent ' : ''}${count === 1 ? 'request' : 'requests'}`;
 	title.textContent = `Output tokens per second at ${batch}`;
 	coverage.hidden = samples.length === rows.size;

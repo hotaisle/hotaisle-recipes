@@ -41,7 +41,12 @@ describe('two-server inference measurements', () => {
 			});
 		expect(() => publish({ workloadId: measured(2).workloadId })).toThrow('Review experiment');
 		expect(() =>
-			publish({ throughput: [[64, '1,006.63'], [768, '2,873.46']] })
+			publish({
+				throughput: [
+					[64, '1,006.63'],
+					[768, '2,873.46'],
+				],
+			})
 		).toThrow('Review experiment');
 	});
 });
@@ -49,15 +54,20 @@ describe('two-server inference measurements', () => {
 describe('offline MFU', () => {
 	test('uses the workload and aggregate rate, independent of concurrency and display precision', () => {
 		const event = measured(1);
-		const rates: HistoryEvent['throughput'] = [[1, '1,000.00'], [64, '1000'], [128, '0.1']];
+		const rates: HistoryEvent['throughput'] = [
+			[1, '1,000.00'],
+			[64, '1000'],
+			[128, '0.1'],
+		];
 		const estimate = estimateMfu({ ...event, throughput: rates });
-		expect(estimate?.mfu[1]).toBeCloseTo(3.300_4, 3);
+		expect(estimate?.mfu[1]).toBeCloseTo(3.3004, 3);
 		expect(estimate?.mfu[64]).toBe(estimate?.mfu[1]);
 		expect(formatMfu(estimate?.mfu[128])).toBe('<0.01%');
 		const longer = estimateMfu({
 			...event,
 			workloadId: '4153d6ed732bca1f',
-			workload: 'Completion · 1024 input tokens + 64 output tokens = 1088 tokens per request · median of 5 batches',
+			workload:
+				'Completion · 1024 input tokens + 64 output tokens = 1088 tokens per request · median of 5 batches',
 			throughput: rates,
 		});
 		expect(longer?.mfu[1]).toBeGreaterThan(10);
@@ -74,7 +84,14 @@ describe('offline MFU', () => {
 			{ gpu: undefined },
 			{ workloadId: 'warm-38-40-in-128-out-v1' },
 			{ workload: 'Prefix cache' },
-			{ throughput: [[1, '—'], [16, '0'], [64, '2,,340'], [128, '999999.00']] },
+			{
+				throughput: [
+					[1, '—'],
+					[16, '0'],
+					[64, '2,,340'],
+					[128, '999999.00'],
+				],
+			},
 		];
 		for (const change of unsupported) {
 			expect(estimateMfu({ ...event, ...change })).toBeUndefined();

@@ -993,7 +993,7 @@ function ThroughputTable({
 											<td>{energy[count]?.joulesPerToken ?? '—'}</td>
 										</>
 									) : null}
-									{mfu && <td>{formatMfu(mfu[count])}</td>}
+									{mfu ? <td>{formatMfu(mfu[count])}</td> : null}
 								</tr>
 							))}
 						</tbody>

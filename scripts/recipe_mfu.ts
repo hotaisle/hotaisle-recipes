@@ -26,7 +26,10 @@ function dimensions(run: HistoryEvent) {
 	if (workloadId && Object.hasOwn(BURSTS, workloadId)) {
 		const burst = BURSTS[workloadId];
 		const [input, output, trials] = burst;
-		if (workload === `Completion · ${requestContext(input, output)} · median of ${trials} batches`) {
+		if (
+			workload ===
+			`Completion · ${requestContext(input, output)} · median of ${trials} batches`
+		) {
 			return burst;
 		}
 	}

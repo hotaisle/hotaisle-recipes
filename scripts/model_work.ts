@@ -9,22 +9,41 @@ interface Checkpoint {
 }
 
 interface Attention {
-	layers: number;
+	dim: number;
+	gate?: number;
 	heads: number;
 	kv: number;
-	dim: number;
-	value?: number;
-	window?: number;
-	gate?: number;
-	tiedKV?: boolean;
+	layers: number;
 	reuseKV?: number;
+	tiedKV?: boolean;
+	value?: number;
 	valueExperts?: { layers: number; experts: number; active: number };
+	window?: number;
 }
 
 interface Architecture {
-	hidden: number;
-	vocab: number;
 	attention?: Attention[];
+	conv?: { layers: number; kernel: number };
+	delta?: {
+		layers: number;
+		keyHeads: number;
+		keyDim: number;
+		valueHeads: number;
+		valueDim: number;
+		kernel: number;
+	};
+	dense?: { layers: number; width: number; doubleWidthLayers?: number };
+	hidden: number;
+	indexer?: { layers: number; heads: number; dim: number; topK: number; weighted?: boolean };
+	kda?: { layers: number; heads: number; dim: number; kernel: number; gateRank?: number };
+	mamba?: {
+		layers: number;
+		heads: number;
+		dim: number;
+		groups: number;
+		state: number;
+		kernel: number;
+	};
 	mla?: {
 		layers: number;
 		heads: number;
@@ -35,8 +54,6 @@ interface Architecture {
 		value: number;
 		gate?: number;
 	};
-	indexer?: { layers: number; heads: number; dim: number; topK: number; weighted?: boolean };
-	dense?: { layers: number; width: number; doubleWidthLayers?: number };
 	moe?: {
 		layers: number;
 		experts: number;
@@ -47,24 +64,7 @@ interface Architecture {
 		latent?: number;
 	};
 	perLayerInput?: number;
-	delta?: {
-		layers: number;
-		keyHeads: number;
-		keyDim: number;
-		valueHeads: number;
-		valueDim: number;
-		kernel: number;
-	};
-	kda?: { layers: number; heads: number; dim: number; kernel: number; gateRank?: number };
-	mamba?: {
-		layers: number;
-		heads: number;
-		dim: number;
-		groups: number;
-		state: number;
-		kernel: number;
-	};
-	conv?: { layers: number; kernel: number };
+	vocab: number;
 }
 
 const checkpoints: Record<string, Checkpoint> = data.checkpoints;
@@ -192,8 +192,7 @@ export function modelWork(
 ): { fp8: number; bf16: number } | undefined {
 	const pin = checkpoints[`${checkpoint}@${revision}`];
 	if (
-		!pin ||
-		!Number.isSafeInteger(input) ||
+		!(pin && Number.isSafeInteger(input)) ||
 		input < 1 ||
 		!Number.isSafeInteger(output) ||
 		output < 1
