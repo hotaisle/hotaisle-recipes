@@ -25,6 +25,12 @@ export const copyOptions: Record<string, string[]> = {
 		'manual-provision',
 		'manual-run',
 		'measured-recipe',
+		'pr45-download',
+		'pr45-check',
+		'pr45-original',
+		'pr45-patch',
+		'pr45-run',
+		'pr45-retry',
 		'release',
 		'inspect',
 		'chat',
@@ -243,7 +249,14 @@ function fitAction(id: string) {
 }
 
 function copyAction({ id, option }: Interaction) {
-	if (id === 'copy-command' && (!option || option.startsWith('start-') || option === 'router')) {
+	if (
+		id === 'copy-command' &&
+		(!option ||
+			option.startsWith('start-') ||
+			option === 'router' ||
+			option === 'pr45-run' ||
+			option === 'pr45-retry')
+	) {
 		return 'launch_copy';
 	}
 	if (id === 'copy-cloud') {
