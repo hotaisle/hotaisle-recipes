@@ -29,6 +29,7 @@ import {
 	testedNightly,
 } from '@/lib/fit-history.ts';
 import { groupBy, trendGroups, workloadKey } from '@/lib/fit-trends.ts';
+import { COST_HEADER, outputCost } from '@/lib/output-cost.ts';
 import { patchText, pullRequestUrl } from '@/lib/recipe-patches.ts';
 import { configurationReport } from '@/lib/run-settings.ts';
 import { showComparison } from '@/scripts/fit-comparison.ts';
@@ -67,7 +68,7 @@ const FILTERS: [string, (event: HistoryEvent) => boolean][] = [
 const CONTEXT = new Intl.NumberFormat('en-US');
 const DAY = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 const CLOCK = new Intl.DateTimeFormat(undefined, { timeStyle: 'medium' });
-const RATE_HEADERS = [BATCH_HEADER, 'Output tokens/s'];
+const RATE_HEADERS = [BATCH_HEADER, 'Output tokens/s', COST_HEADER];
 const ENERGY_HEADERS = [...RATE_HEADERS, POWER_HEADER, ENERGY_HEADER];
 const STREAM_HEADERS = ['Metric', 'n', ...PERCENTILES];
 
@@ -98,7 +99,12 @@ function sampleRow(body: HTMLTableSectionElement, concurrency: number) {
 	return row;
 }
 
-function replaySample(doc: Document, sample: ReplaySample, signal: AbortSignal) {
+function replaySample(
+	doc: Document,
+	sample: ReplaySample,
+	gpu: string | undefined,
+	signal: AbortSignal
+) {
 	const singleTurn = sample.task === 'agentic-coding';
 	const label = singleTurn
 		? 'Single-turn coding sample'
@@ -107,6 +113,7 @@ function replaySample(doc: Document, sample: ReplaySample, signal: AbortSignal) 
 	const columns = [
 		'Requests',
 		'Output tokens/s',
+		COST_HEADER,
 		'Output tokens/s/GPU',
 		'Total tokens/s/GPU',
 		`${percentile} first token (s)`,
@@ -120,8 +127,9 @@ function replaySample(doc: Document, sample: ReplaySample, signal: AbortSignal) 
 	caption.textContent = label;
 	for (const point of sample.points) {
 		const row = sampleRow(body, point.concurrency);
+		row.insertCell().textContent = CONTEXT.format(point.output);
+		row.insertCell().textContent = outputCost(gpu, point.output) ?? '—';
 		for (const value of [
-			point.output,
 			point.outputPerGpu,
 			point.totalPerGpu,
 			point.firstToken,
@@ -162,8 +170,9 @@ function throughputTable(
 	doc: Document,
 	rates: NonNullable<HistoryEvent['throughput']>,
 	at: string,
-	energy: HistoryEvent['energy']
+	event: HistoryEvent
 ) {
+	const { energy, gpu } = event;
 	const measured = measurementDate(at);
 	const { scroll, table, body } = measurementTable(
 		doc,
@@ -174,14 +183,12 @@ function throughputTable(
 	const caption = table.createCaption();
 	caption.className = 'sr-only';
 	caption.textContent = `Throughput measured ${measured}`;
-	for (const [concurrency, rate] of rates) {
+	for (const [index, [concurrency, rate]] of rates.entries()) {
 		const reading = energy?.[concurrency];
-		const row = body.insertRow();
-		const count = doc.createElement('th');
-		count.scope = 'row';
-		count.textContent = String(concurrency);
-		row.append(count);
+		const row = sampleRow(body, concurrency);
 		row.insertCell().textContent = rate;
+		// Trend labels can include a percent change. Price the original measurement.
+		row.insertCell().textContent = outputCost(gpu, event.throughput?.[index][1] ?? rate) ?? '—';
 		if (energy) {
 			row.insertCell().textContent = reading?.watts ?? '—';
 			row.insertCell().textContent = reading?.joulesPerToken ?? '—';
@@ -307,17 +314,25 @@ function streamingDetails(doc: Document, pass: StreamingMeasurement, signal: Abo
 	return details;
 }
 
-function trendMeasurements(doc: Document, rates: NonNullable<HistoryEvent['throughput']>) {
+function trendMeasurements(
+	doc: Document,
+	rates: NonNullable<HistoryEvent['throughput']>,
+	event: HistoryEvent
+) {
 	const metrics = doc.createElement('div');
 	metrics.className = 'fit-run-metrics';
 	const title = doc.createElement('span');
 	title.textContent = 'Output tokens/s';
 	metrics.append(title);
-	for (const [count, rate] of rates) {
+	for (const [index, [count, rate]] of rates.entries()) {
 		const batch = doc.createElement('span');
 		const value = doc.createElement('strong');
 		value.textContent = rate;
 		batch.append(`Batch ${count} `, value);
+		const cost = outputCost(event.gpu, event.throughput?.[index][1] ?? rate);
+		if (cost) {
+			batch.append(` ${cost} / 1M tokens`);
+		}
 		metrics.append(batch);
 	}
 	return metrics;
@@ -514,14 +529,14 @@ function historyRow(
 	runNotes(row, event, { revisionShown: shared || !!trend, grouped: !!trend, summarized });
 	const rates = trend ?? event.throughput;
 	if (trend && !event.energy) {
-		row.append(trendMeasurements(doc, trend));
+		row.append(trendMeasurements(doc, trend, event));
 	} else if (rates) {
-		const table = throughputTable(doc, rates, at, event.energy);
+		const table = throughputTable(doc, rates, at, event);
 		table.classList.add('mt-3');
 		row.append(table);
 	}
 	if (event.sample) {
-		row.append(replaySample(doc, event.sample, signal));
+		row.append(replaySample(doc, event.sample, event.gpu, signal));
 	}
 	if (event.streaming) {
 		row.append(streamingDetails(doc, event.streaming, signal));
@@ -736,10 +751,10 @@ function comparisonRun(
 			event.configurationLabel ?? [origin, STATUS[event.status]].filter(Boolean).join(' · ')
 		);
 	}
-	name.append(title);
 	if (event.configuration !== undefined) {
 		name.append(configurationLink(doc, event));
 	}
+	name.append(title);
 	if (settings) {
 		const tag = doc.createElement('span');
 		tag.textContent = settings;

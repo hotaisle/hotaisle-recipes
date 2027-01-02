@@ -10,6 +10,7 @@ import {
 	trendRates,
 } from '@/lib/fit-chart-data.ts';
 import type { HistoryEvent, StreamingPoint, ThroughputUpdate } from '@/lib/fit-history.ts';
+import { costTrends, outputCost } from '@/lib/output-cost.ts';
 
 const rates: ThroughputUpdate['throughput'] = [
 	[1, '40.10'],
@@ -52,6 +53,50 @@ const point: StreamingPoint = {
 };
 
 describe('Benchmark chart measurements', () => {
+	test('prices aggregate output at the listed machine rate, never an unknown or zero rate', () => {
+		expect(outputCost(1, '1,000.00')).toBe('$0.831');
+		expect(outputCost(2, 1000)).toBe('$1.661');
+		expect(outputCost(4, 1000)).toBe('$3.322');
+		expect(outputCost('8 × MI300X', 1000)).toBe('$7.533');
+		expect(outputCost('2 × other', 1000)).toBeUndefined();
+		expect(outputCost(3, 1000)).toBeUndefined();
+		expect(outputCost(undefined, 1000)).toBeUndefined();
+		expect(outputCost(1, '—')).toBeUndefined();
+		expect(outputCost(1, 0)).toBeUndefined();
+	});
+
+	test('compares cost by measurement time within a batch, isolating hardware and workloads', () => {
+		const first = {
+			...event,
+			gpu: '1 × MI300X',
+			bareMetal: false,
+			workloadId: '512',
+			precision: 'FP8',
+			context: 8192,
+		};
+		const last = {
+			...first,
+			at: '2026-10-31T00:00:00Z',
+			measuredAt: '2026-11-02T00:00:00Z',
+			configuration: 2,
+		};
+		const other = { ...first, at: '2026-11-03T00:00:00Z' };
+		const unrelated = [
+			{ ...other, gpu: '8 × MI300X' },
+			{ ...other, bareMetal: true },
+			{ ...other, workloadId: '128' },
+			{ ...other, context: 4096 },
+			{ ...other, precision: 'BF16' },
+			{ ...other, revision: 'b'.repeat(40) },
+		].map((run) => ({ event: run, value: 4000 }));
+		const start = { event: first, value: 1000 };
+		expect(costTrends([start, ...unrelated])).toEqual([]);
+		expect(costTrends([{ event: last, value: 2000 }, ...unrelated, start])).toEqual([
+			{ first, last, from: '$0.831', to: '$0.415', change: '50% lower' },
+		]);
+		expect(costTrends([start, { event: last, value: 800 }])[0].change).toBe('25% higher');
+	});
+
 	test('compares the best measured batch with one request, omitting incomplete energy data', () => {
 		const result = batchSummary(rates, energy);
 		expect(result).toContain('64 requests');
@@ -75,6 +120,7 @@ describe('Benchmark chart measurements', () => {
 		);
 		expect(result).toContain('16 requests');
 		expect(result).toContain('10×');
+		expect(result).toContain('90% less');
 		expect(result).toContain('25% more GPU energy per output token');
 	});
 

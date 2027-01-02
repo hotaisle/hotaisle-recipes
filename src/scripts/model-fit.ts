@@ -39,6 +39,7 @@ import {
 	GB,
 	MAX_SEQUENCES,
 } from '@/lib/model-fit.ts';
+import { outputCost } from '@/lib/output-cost.ts';
 import {
 	checkpointUrl,
 	memoryExplanation,
@@ -930,13 +931,14 @@ function renderRecipeStatus(doc: Document, recipe?: ServingRecipe, updates?: Ben
 	element(doc, 'benchmark-details').textContent = benchmark ? benchmarkMethod(benchmark) : '';
 	const rates = benchmark ? benchmarkRates(benchmark, updates) : [];
 	const energy = updates?.retest.energy;
-	renderRates(doc, rates, energy);
+	renderRates(doc, rates, recipe?.gpus, energy);
 	element(doc, 'benchmark-summary').textContent = batchSummary(rates, energy);
 }
 
 function renderRates(
 	doc: Document,
 	rates: ThroughputUpdate['throughput'],
+	gpus: number | null | undefined,
 	energy?: ThroughputUpdate['energy']
 ) {
 	element(doc, 'power-heading').hidden = !energy;
@@ -950,16 +952,17 @@ function renderRates(
 			row = doc.createElement('tr');
 			const header = doc.createElement('th');
 			header.scope = 'row';
-			row.append(header, doc.createElement('td'));
+			row.append(header, doc.createElement('td'), doc.createElement('td'));
 			body.append(row);
 		}
-		if (energy && row.childElementCount === 2) {
+		if (energy && row.childElementCount === 3) {
 			row.append(doc.createElement('td'), doc.createElement('td'));
 		}
-		const [requests, throughput, power, joules] = row.children;
+		const [requests, throughput, cost, power, joules] = row.children;
 		requests.textContent = String(count);
 		throughput.id = `fit-throughput-${count}`;
 		throughput.textContent = rate;
+		cost.textContent = outputCost(gpus, rate) ?? '—';
 		if (energy) {
 			power.textContent = energy[count]?.watts ?? '—';
 			joules.textContent = energy[count]?.joulesPerToken ?? '—';

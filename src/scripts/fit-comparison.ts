@@ -13,6 +13,7 @@ const TOKENS = new Intl.NumberFormat('en-US');
 const OUTPUT = 'Throughput';
 const POWER = 'GPU power';
 const ENERGY = 'Energy/token';
+const MEASURED = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 function launchSettings(event: HistoryEvent) {
 	const patched = event.build?.endsWith(PATCH_SUFFIX);
@@ -94,10 +95,18 @@ function readingCell(point: HTMLElement, name: string, unit: string) {
 	const difference = doc.createElement('span');
 	difference.className = 'fit-difference';
 	cell.append(label, value, difference);
+	const price = name === OUTPUT ? doc.createElement('span') : null;
+	if (price) {
+		price.className = 'fit-price';
+		cell.append(price);
+	}
 	point.append(cell);
-	return (sample?: { text: string; delta: string }) => {
+	return (sample?: { text: string; delta: string; cost?: string }) => {
 		value.textContent = sample ? `${sample.text} ${unit}` : '—';
 		difference.textContent = sample?.delta ?? '';
+		if (price) {
+			price.textContent = sample?.cost ? `${sample.cost} / 1M tokens` : '';
+		}
 	};
 }
 
@@ -158,9 +167,45 @@ function comparisonPanel(doc: Document, field: HTMLFieldSetElement, contextLines
 	label.append(earlier, caption);
 	toolbar.append(title, label, coverage);
 	const plot = plotHeader(doc);
+	const changes = doc.createElement('div');
+	changes.className = 'fit-cost-trends';
 	const list = doc.createElement('ol');
-	article.append(controls, toolbar, plot.header, list);
-	return { article, title, coverage, earlier, label, caption, plot, list };
+	article.append(controls, toolbar, changes, plot.header, list);
+	return { article, title, coverage, earlier, label, caption, changes, plot, list };
+}
+
+function showCostTrends(target: HTMLElement, trends: ReturnType<typeof comparisonPlot>['trends']) {
+	target.replaceChildren();
+	if (!trends.length) {
+		return;
+	}
+	const doc = target.ownerDocument;
+	const heading = doc.createElement('h5');
+	heading.textContent = 'Cost per 1M output tokens, first to latest shown';
+	target.append(heading);
+	for (const { first, last, from, to, change } of trends) {
+		const row = doc.createElement('div');
+		const label = doc.createElement('span');
+		const hardware = `${first.gpu}, ${first.bareMetal ? 'bare metal' : 'VM'}`;
+		const configs =
+			first.configuration && last.configuration && first.configuration !== last.configuration
+				? ` · Config ${first.configuration} → ${last.configuration}`
+				: '';
+		label.textContent = hardware + configs;
+		const dates = doc.createElement('span');
+		dates.className = 'text-muted-foreground';
+		dates.textContent = MEASURED.formatRange(
+			Date.parse(historyDate(first)),
+			Date.parse(historyDate(last))
+		);
+		label.append(dates);
+		const prices = doc.createElement('span');
+		prices.textContent = `${from} → ${to}`;
+		const delta = doc.createElement('strong');
+		delta.textContent = change;
+		row.append(label, prices, delta);
+		target.append(row);
+	}
 }
 
 function draw(
@@ -178,7 +223,11 @@ function draw(
 	const showAll = samples.length - older === 1;
 	label.hidden = !older || showAll;
 	caption.data = `Include ${older} earlier ${older === 1 ? 'run' : 'runs'}`;
-	const { reference, points, ticks } = comparisonPlot(samples, showAll || earlier.checked);
+	const { reference, points, ticks, trends } = comparisonPlot(
+		samples,
+		showAll || earlier.checked
+	);
+	showCostTrends(panel.changes, trends);
 	const batch = `${count} ${count === 1 ? 'request' : 'requests'}`;
 	title.textContent = `Output tokens per second at ${batch}`;
 	coverage.hidden = samples.length === rows.size;
@@ -200,7 +249,7 @@ function draw(
 	for (const { item } of rows.values()) {
 		item.hidden = true;
 	}
-	for (const { event, text, position, delta, watts, joules } of points) {
+	for (const { event, text, position, delta, watts, joules, cost } of points) {
 		const row = rows.get(event);
 		if (!row) {
 			continue;
@@ -209,7 +258,7 @@ function draw(
 		row.track.style.setProperty('--position', position);
 		const baseline = event === reference;
 		row.item.toggleAttribute('data-baseline', baseline);
-		row.output({ text, delta: baseline ? 'Reference' : delta });
+		row.output({ text, cost, delta: baseline ? 'Reference' : delta });
 		row.watts(watts);
 		row.joules(joules);
 	}

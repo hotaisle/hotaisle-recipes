@@ -204,13 +204,22 @@ function launchNote(model: FitModel, settings: FitSettings) {
 	return '';
 }
 
-export function mi300xRental(gpus: number | null) {
+export function mi300xPrice(gpus: number | null) {
 	const size = GPU_COUNTS.find((count) => count === gpus);
 	if (!size) {
 		return null;
 	}
 	const bareMetal = size === 8;
 	const hourly = size * (bareMetal ? MI300X_BARE_METAL_CENTS : MI300X_VM_CENTS);
+	return { size, bareMetal, hourly };
+}
+
+export function mi300xRental(gpus: number | null) {
+	const price = mi300xPrice(gpus);
+	if (!price) {
+		return null;
+	}
+	const { size, bareMetal, hourly } = price;
 	const minutes = MI300X_MINIMUM_MINUTES[size];
 	const minimum = ((hourly * minutes) / 6000).toFixed(2);
 	const duration = minutes === 1 ? '1-minute' : `${minutes / 60}-hour`;
