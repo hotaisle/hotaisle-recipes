@@ -33,9 +33,20 @@ interface Architecture {
 		kernel: number;
 	};
 	dense?: { layers: number; width: number; doubleWidthLayers?: number };
+	gatedResidual?: { branches: number; rank: number; pleDim: number; pleKernel: number };
+	hc?: { layers: number; streams: number };
 	hidden: number;
-	indexer?: { layers: number; heads: number; dim: number; topK: number; weighted?: boolean };
+	indexer?: {
+		layers: number;
+		heads: number;
+		dim: number;
+		topK: number;
+		weighted?: boolean;
+		blockSize?: number;
+		poolGate?: boolean;
+	};
 	kda?: { layers: number; heads: number; dim: number; kernel: number; gateRank?: number };
+	linear?: { layers: number; heads: number; dim: number };
 	mamba?: {
 		layers: number;
 		heads: number;
@@ -46,6 +57,8 @@ interface Architecture {
 	};
 	mla?: {
 		layers: number;
+		// Layer counts already include all passes through the loop.
+		loop?: { layers: number; cycles: number; window: number };
 		heads: number;
 		queryRank?: number;
 		kvRank: number;
@@ -79,7 +92,13 @@ function pairs(tokens: number, window = tokens) {
 	return (width * (2 * tokens - width + 1)) / 2;
 }
 
-function groupedAttention(a: Attention, hidden: number, tokens: number, project: Project) {
+// The block-end token is the first query that can see a complete index block.
+function blockPairs(tokens: number, blockSize: number) {
+	const blocks = Math.floor(tokens / blockSize);
+	return blocks * (tokens + 1) - blockSize * pairs(blocks);
+}
+
+function groupedAttention(a: Attention, hidden: number, attended: number, project: Project) {
 	const value = a.value ?? a.dim;
 	const kvLayers = a.layers - (a.reuseKV ?? 0);
 	const kv = a.kv * (a.dim + (a.tiedKV ? 0 : value));
@@ -91,15 +110,40 @@ function groupedAttention(a: Attention, hidden: number, tokens: number, project:
 	if (v) {
 		project(hidden * v.layers * (v.experts + (v.active - 1) * a.kv * value));
 	}
-	return a.layers * a.heads * (a.dim + value) * pairs(tokens, a.window);
+	return a.layers * a.heads * (a.dim + value) * attended;
+}
+
+function indexerWork(
+	indexer: NonNullable<Architecture['indexer']>,
+	hidden: number,
+	queryRank: number,
+	tokens: number,
+	project: Project
+) {
+	const { layers, heads, dim, weighted, poolGate, blockSize } = indexer;
+	project(layers * dim * (heads * queryRank + hidden), 'indexer');
+	if (weighted) {
+		project(layers * heads * hidden);
+	}
+	if (poolGate) {
+		project(layers * hidden * dim);
+	}
+	const indexed = blockSize ? blockPairs(tokens, blockSize) : pairs(tokens);
+	return layers * heads * dim * indexed;
 }
 
 function attentionWork(model: Architecture, tokens: number, project: Project) {
 	const { hidden, attention, mla, indexer } = model;
 	let scores = 0;
+	// Qwen and GLM Flash cap complete blocks, keeping the unfinished tail.
+	const dropped =
+		indexer?.blockSize && tokens > indexer.topK
+			? indexer.blockSize * blockPairs(tokens - indexer.topK, indexer.blockSize)
+			: 0;
 	if (attention) {
 		for (const group of attention) {
-			scores += groupedAttention(group, hidden, tokens, project);
+			const attended = pairs(tokens, group.window) - dropped;
+			scores += groupedAttention(group, hidden, attended, project);
 		}
 	}
 	if (mla) {
@@ -111,15 +155,20 @@ function attentionWork(model: Architecture, tokens: number, project: Project) {
 		project(layers * kvRank * heads * (nope + value), 'kvUp');
 		project(layers * hidden * heads * value, 'output');
 		project(layers * hidden * (mla.gate ?? 0));
-		scores += layers * heads * (nope + rope + value) * pairs(tokens, indexer?.topK);
+		const attended = indexer?.blockSize
+			? pairs(tokens) - dropped
+			: pairs(tokens, indexer?.topK);
+		const headWork = heads * (nope + rope + value);
+		scores += layers * headWork * attended;
+		if (mla.loop) {
+			// Later passes attend to the original selections plus a separate local KV bank.
+			const { cycles, window } = mla.loop;
+			project(cycles * hidden);
+			scores += (cycles - 1) * mla.loop.layers * headWork * pairs(tokens, window);
+		}
 	}
 	if (indexer) {
-		const { layers, heads, dim, weighted } = indexer;
-		project(layers * dim * (heads * (mla?.queryRank ?? hidden) + hidden), 'indexer');
-		if (weighted) {
-			project(layers * heads * hidden);
-		}
-		scores += layers * heads * dim * pairs(tokens);
+		scores += indexerWork(indexer, hidden, mla?.queryRank ?? hidden, tokens, project);
 	}
 	return scores;
 }
@@ -140,6 +189,14 @@ function feedForward(model: Architecture, pin: Checkpoint, project: Project) {
 		return;
 	}
 	const { layers, experts, active, width, latent, shared, sharedGate } = moe;
+	if (model.gatedResidual) {
+		const { branches, rank, pleDim, pleKernel } = model.gatedResidual;
+		const channels = hidden * branches;
+		// Two residual reads and writes per layer, plus a final read.
+		project(channels * ((2 * layers + 1) * 2 * rank + 2 * layers * branches));
+		// N-gram keys, shared value, branch dot products and depthwise convolution.
+		project(pleDim * (channels + hidden) + channels * (1 + pleKernel));
+	}
 	project(hidden * layers * (experts + (sharedGate ? 1 : 0)));
 	project(matrices * hidden * layers * (shared ?? 0), 'shared');
 	project(2 * hidden * layers * (latent ?? 0));
@@ -150,7 +207,13 @@ function feedForward(model: Architecture, pin: Checkpoint, project: Project) {
 }
 
 function recurrent(model: Architecture, pin: Checkpoint, project: Project) {
-	const { hidden, delta, kda, conv, mamba } = model;
+	const { hidden, delta, kda, conv, linear, mamba } = model;
+	if (linear) {
+		const { layers, heads, dim } = linear;
+		// Ling/Ring: Q, K, V, output and gate, then a state update and read per head.
+		project(5 * layers * hidden * heads * dim, 'linear');
+		project(2 * layers * heads * dim * dim);
+	}
 	if (delta) {
 		const { layers, keyHeads, keyDim, valueHeads, valueDim, kernel } = delta;
 		const values = valueHeads * valueDim;
@@ -202,7 +265,7 @@ export function modelWork(
 	const model = architectures[pin.architecture];
 	// Prefill supplies the first sample. Never run the final sample through the decoder.
 	const tokens = input + output - 1;
-	if (model.indexer && !model.mla && tokens > model.indexer.topK) {
+	if (model.indexer && !model.mla && !model.indexer.blockSize && tokens > model.indexer.topK) {
 		// Block-sparse selections beyond the all-blocks regime depend on the prompt.
 		return;
 	}
@@ -215,6 +278,12 @@ export function modelWork(
 			bf16 += entries;
 		}
 	};
+	if (model.hc) {
+		// Each attention and MLP block projects then applies pre, post and mixing coefficients.
+		const { layers, streams } = model.hc;
+		const coefficients = streams * (streams + 2);
+		project(2 * layers * coefficients * (streams + 1) * model.hidden);
+	}
 	feedForward(model, pin, project);
 	recurrent(model, pin, project);
 	const scores = attentionWork(model, tokens, project);

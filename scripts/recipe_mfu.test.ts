@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import study from '@/data/recipes/qwen38-study.json';
 import type { HistoryEvent } from '@/lib/fit-history.ts';
 import { formatMfu } from '@/lib/mfu.ts';
 import { outputCost } from '@/lib/output-cost.ts';
@@ -18,6 +19,108 @@ function measured(configuration: number) {
 }
 
 describe('two-server inference measurements', () => {
+	const events = histories
+		.filter(({ checkpoint }) => checkpoint === study.model)
+		.flatMap((history) => history.events);
+
+	test('publishes every completed point and failed attempt under the measured engine', () => {
+		for (const run of study.runs) {
+			const records = events.filter((event) => event.studyRun?.id === run.id);
+			expect(records.length).toBeGreaterThan(0);
+			for (const record of records) {
+				expect(record.engine).toBe(run.engine);
+				expect(record.revision).toBe(study.revision);
+				expect(record.kind).toBe('experiment');
+				expect(record.studyRun?.samples?.sha256).toBe(run.samples?.sha256);
+				if (run.excluded) {
+					expect(record.detail).toContain(run.excluded);
+					expect(record.energy).toBeUndefined();
+				}
+			}
+			if (run.failure) {
+				const failed = records.find((event) => event.status === 'failed');
+				expect(failed?.detail).toContain(run.failure);
+				expect(failed?.throughput).toBeUndefined();
+				expect(failed?.mfu).toBeUndefined();
+			}
+			const points = records.flatMap((record) =>
+				(record.throughput ?? []).map(([count, rate]) => [
+					record.sustained?.protocol ?? 'burst',
+					count,
+					Number(rate.replaceAll(',', '')),
+					formatMfu(record.mfu?.[count]),
+				])
+			);
+			const measuredPoints = [
+				...(run.burst?.points ?? []).map((p) => [
+					'burst',
+					p.concurrency,
+					p.medianTps,
+					formatMfu(p.mfuMixedReferencePct),
+				]),
+				...run.sustained.map((p) => [
+					p.protocol,
+					p.concurrency,
+					Number(p.overallTps.toFixed(2)),
+					formatMfu(p.mfuMixedReferencePct),
+				]),
+			];
+			expect(points).toHaveLength(measuredPoints.length);
+			expect(points).toEqual(expect.arrayContaining(measuredPoints));
+		}
+	});
+
+	test('SGLang burst and latency are not evidence for the stock recipe', () => {
+		const [passed, failed, stock] = events.filter((event) => event.engine === 'SGLang');
+		expect(passed.build).toContain('v1.0.1-rocm10-mi30x');
+		expect(passed.launchSettings).toMatchObject({
+			'--attention-backend': 'aiter',
+			'--tensor-parallel-size': '8',
+			'--pipeline-parallel-size': '2',
+		});
+		expect(passed.energy?.[64].watts).toBe('10,823');
+		expect(passed.streaming?.points[2].ttftMs?.p95).toBeCloseTo(2192.82, 2);
+		expect(passed.sustained).toBeUndefined();
+		expect(failed.detail).toContain('Graph capture');
+		expect(stock).toMatchObject({ status: 'current', build: '0.5.22' });
+		expect(stock.measuredAt).toBeUndefined();
+		expect(stock.throughput).toBeUndefined();
+	});
+
+	test('ATOM keeps variable load lengths, not streaming latency or burst energy', () => {
+		const [passed, ...failed] = events.filter((event) => event.engine === 'ATOM');
+		expect(failed.map((event) => event.studyRun?.id)).toEqual(['at3', 'at2', 'at1']);
+		expect(passed.throughput).toEqual([
+			[1, '31.80'],
+			[16, '429.92'],
+			[64, '937.83'],
+		]);
+		expect(passed.sustained?.points[1].requests).toBe(9);
+		expect(passed.sustained?.points[64].requests).toBe(384);
+		expect(passed.sustained?.points[64].p95Ms).toBeCloseTo(9515.84, 2);
+		expect(passed.sustained?.points[64].ttftP95Ms).toBeNull();
+		expect(passed.sustained?.points[64].sampledPreemptionsDelta).toBeNull();
+		expect(passed.energy).toBeUndefined();
+		expect(passed.streaming).toBeUndefined();
+		expect(passed.launchSettings).toMatchObject({
+			'--tensor-parallel-size': '16',
+			'--tensor-parallel-size-local': '8',
+			NCCL_RMA_DISABLE: '1',
+			NCCL_GRAPH_MIXING_SUPPORT: '1',
+		});
+	});
+
+	test('repeated 64-client passes with different prompts do not share a comparison', () => {
+		const repeats = events.filter(
+			(event) => event.studyRun?.id === 'vl4mix' && event.sustained?.seed === 150
+		);
+		expect(repeats.map((event) => event.throughput?.at(-1))).toEqual([
+			[64, '857.48'],
+			[64, '880.12'],
+		]);
+		expect(repeats[0].workloadId).not.toBe(repeats[1].workloadId);
+	});
+
 	test('counts all 16 GPUs, not 8 per host or one GPU per client', () => {
 		const sweep = measured(2);
 		const repeat = measured(3);
@@ -73,6 +176,28 @@ describe('two-server inference measurements', () => {
 });
 
 describe('offline MFU', () => {
+	test('backfills both Qwen4 builds from their own rates and preserves unsupported runs', () => {
+		const runs = histories.find((h) => h.selection === 'vllm-qwen4-35b-a3b')?.events;
+		const estimates = runs?.map((run) => formatMfu(run.mfu?.[64]));
+		expect(estimates).toContain('5.61%');
+		expect(estimates).toContain('5.47%');
+		const replay = histories.flatMap((h) => h.events).find((run) => run.sample);
+		expect(replay?.mfuUnavailable).toContain('individual requests');
+		expect(replay?.mfu).toBeUndefined();
+	});
+
+	test('explains unscored measurements without attributing a different precision or workload', () => {
+		const runs = histories.flatMap((h) => h.events);
+		const warm = runs.find((run) => run.workloadId === '20b337228a0c28a6');
+		expect(warm?.mfuUnavailable).toContain('cache reuse');
+		const integer = runs.find(
+			(run) => run.throughput && run.checkpoint === 'google/gemma-4-E2B-it-qat-mobile-ct'
+		);
+		expect(integer?.mfuUnavailable).toContain('Integer activations');
+		expect(integer?.mfu).toBeUndefined();
+		expect(integer?.mfuBasis).toBeUndefined();
+	});
+
 	test('uses the workload and aggregate rate, independent of concurrency and display precision', () => {
 		const event = measured(1);
 		const rates: HistoryEvent['throughput'] = [
