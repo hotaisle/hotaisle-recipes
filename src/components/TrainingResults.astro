@@ -1,7 +1,8 @@
 ---
-import { Link2 } from 'lucide-react';
+import RunEntry from '@/components/RunEntry.astro';
 import TinygradStudy from '@/components/TinygradStudy.astro';
 import { runDate } from '@/lib/run-date.ts';
+import { timelineDates } from '@/lib/timeline.ts';
 import {
 	attempts,
 	costCharts,
@@ -15,6 +16,8 @@ import {
 	whole,
 } from '@/training.ts';
 import '@/styles/benchmark-table.css';
+
+const stamp = timelineDates('UTC');
 ---
 <div class="results">
   <TinygradStudy/>
@@ -89,16 +92,15 @@ import '@/styles/benchmark-table.css';
     </div>
   <p class="explain">Command cost excludes setup, downloads, tests, retries and idle time. Rental minimums still apply. Running on four GPUs of an eight-GPU server costs the full server rate.</p>
   <h2 id="attempts">Run log</h2>
-  <ol class="timeline">
+  <ol class="timeline" data-timeline>
     {attempts.map(attempt => {
       const id = 'run-' + attempt.id.split(':').at(-1)!.slice(0,16);
       const { system, evidence, status } = attempt;
       const metric = (name: string) => attempt.metrics.find(entry => entry.name === name)?.value;
       const passed = status === 'passed';
       const label = system.bareMetal ? (system.accelerator.count === 4 ? '4 of 8 bare metal' : '8× bare metal') : system.accelerator.count + '× VM';
-      return <li id={id} class:list={{ success: passed, failed: !passed }}>
-        <div class="line-meta"><strong>{status}</strong><a href={'#' + id} data-event="history"><time datetime={attempt.testedAt}>{runDate(attempt.testedAt)}</time><Link2 size={14} aria-hidden="true"/></a></div>
-        <h3>{label}{'variant' in attempt && ` · ${attempt.variant} · seed ${attempt.seed}`}</h3>
+      return <RunEntry id={id} date={stamp(attempt.testedAt)} label={status} success={passed} failed={!passed}>
+        <h4>{label}{'variant' in attempt && ` · ${attempt.variant} · seed ${attempt.seed}`}</h4>
         {attempt.reason && <p>{attempt.reason}</p>}
         {passed && <p>Training: {metric('trainTime')?.toFixed(2)} s. Canonical loss: {metric('canonicalValidationLoss')?.toFixed(4)}.</p>}
         <p>{evidence.testsPassed} upstream tests passed. {evidence.testsSkipped} mixed-precision cases skipped on gfx942.</p>
@@ -111,7 +113,7 @@ import '@/styles/benchmark-table.css';
             <pre tabindex="0">{evidence.trainingLog}</pre>
           </>}
         </details>
-      </li>;
+      </RunEntry>;
     })}
   </ol>
 </div>

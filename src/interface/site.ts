@@ -1,4 +1,5 @@
 import { elementById, requiredElement } from '@/interface/dom.ts';
+import { localizeTimelines } from '@/lib/timeline.ts';
 import { initializeMetrics } from '@/metrics/client.ts';
 import { showCopyFeedback } from '@/scripts/copy-command.ts';
 import { LAUNCH_FIELDS } from '@/scripts/fit-url.ts';
@@ -15,6 +16,7 @@ if (
 	location.replace(`/import${location.search}`);
 }
 initializeMetrics();
+localizeTimelines(document);
 
 const buildButton = requiredElement<HTMLButtonElement>(document, '#build-history');
 const built = requiredElement<HTMLTimeElement>(buildButton, 'time');

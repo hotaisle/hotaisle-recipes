@@ -173,6 +173,10 @@
 .engine-choice {
 	grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
 }
+.engine-choice .choice {
+	gap: 0.25rem;
+	padding-inline: 0.55rem;
+}
 .choice {
 	display: flex;
 	align-items: center;
@@ -470,34 +474,11 @@
 #compare {
 	margin-top: 1rem;
 }
-.timeline {
-	padding: 0 0 0 1.22rem;
-	list-style: none;
-	position: relative;
-}
-.timeline li {
-	position: relative;
-	padding: 1.4rem 0;
-	border-bottom: 1px solid var(--rule);
+.timeline > li {
 	scroll-margin-top: 1.8rem;
 }
-.timeline li::before {
-	content: "";
-	position: absolute;
-	left: -1.15rem;
-	top: 1.84rem;
-	width: 0.52rem;
-	height: 0.52rem;
-	border-radius: 50%;
-	background: var(--subtle);
-}
-.timeline .success::before {
-	background: var(--ok);
-}
-.timeline .failed::before {
-	background: var(--error);
-}
 .line-meta {
+	line-height: 1.5rem;
 	justify-content: space-between;
 	flex-wrap: wrap;
 	gap: 0.5rem;
@@ -529,10 +510,14 @@
 .line-meta a:hover {
 	color: var(--ink);
 }
-.timeline h3 {
+.timeline h4 {
 	color: var(--ink);
-	font-size: 1.08rem;
+	font:
+		600 1.08rem / 1.16 Space,
+		Inter,
+		sans-serif;
 	letter-spacing: -0.01em;
+	text-wrap: balance;
 }
 .timeline p {
 	margin-top: 0.48rem;
@@ -550,6 +535,7 @@
 	color: var(--warm);
 }
 .run-facts {
+	overflow-wrap: anywhere;
 	margin-block: 0.35rem 0.75rem;
 	display: grid;
 	gap: 0.3rem 1.25rem;
@@ -595,6 +581,11 @@
 .measurements strong {
 	font: 550 1.08rem var(--mono);
 	color: var(--ink);
+}
+.measurements .mfu {
+	color: var(--ink);
+	font: 500 0.875rem var(--mono);
+	margin-block: 0.25rem 0.5rem;
 }
 .measurements strong span {
 	font-size: 0.72rem;
@@ -690,12 +681,16 @@
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 	.configurator section:first-of-type,
+	.configurator section:has(.engine-choice > :nth-child(3)),
+	.configurator section:has(.engine-choice > :nth-child(3)) + section,
 	.rental,
 	.configurator section:nth-of-type(2):has(+ .rental),
 	.configurator section:nth-of-type(2):last-child {
 		grid-column: 1 / -1;
 	}
-	.configurator section:not(:has(+ .rental)) .engine-choice {
+	.configurator
+		section:not(:has(+ .rental))
+		.engine-choice:not(:has(> :nth-child(3))) {
 		grid-template-columns: 1fr;
 	}
 	.prompt pre {

@@ -23,7 +23,13 @@
 }
 
 :is(#fit-result, #fit-history)
-	summary:not(:where(.benchmark-values > summary, .tool-row > summary)) {
+	summary:not(
+		:where(
+			.benchmark-values > summary,
+			.tool-row > summary,
+			.fit-command summary
+		)
+	) {
 	min-block-size: 3rem;
 	padding-block: 0.75rem;
 	font-size: 1rem;
@@ -51,40 +57,7 @@
 }
 
 .fit-trend > ol {
-	padding: 1rem var(--inset) 0;
-}
-
-.fit-run {
-	position: relative;
-	padding-block-end: 1.25rem;
-	padding-inline-start: 1.5rem;
-}
-
-.fit-run::before,
-.fit-run::after {
-	position: absolute;
-	inset-block-start: 0.75rem;
-	content: "";
-}
-
-.fit-run::before {
-	inset-block-end: -0.75rem;
-	inset-inline-start: 0.3125rem;
-	border-inline-start: 1px solid var(--border);
-}
-
-li:is(:last-child, :has(+ li > h3)) > .fit-run::before {
-	inset-block-end: 1.25rem;
-}
-
-.fit-run::after {
-	inset-inline-start: 0;
-	inline-size: 0.6875rem;
-	block-size: 0.6875rem;
-	background: var(--card);
-	border: 2px solid var(--muted-foreground);
-	border-radius: 50%;
-	transform: translateY(-50%);
+	padding-inline: var(--inset);
 }
 
 .fit-run-metrics {
@@ -296,10 +269,15 @@ li:is(:last-child, :has(+ li > h3)) > .fit-run::before {
 		color: var(--muted-foreground);
 	}
 
-	.fit-price,
-	.fit-mfu {
+	.fit-price {
 		font-size: 0.8125rem;
 		color: var(--muted-foreground);
+	}
+
+	.fit-mfu {
+		font-size: 0.875rem;
+		font-weight: 500;
+		color: var(--foreground);
 	}
 
 	.fit-difference:empty,
@@ -537,6 +515,45 @@ li:is(:last-child, :has(+ li > h3)) > .fit-run::before {
 @keyframes fit-count-accent {
 	from {
 		color: var(--foreground);
+	}
+}
+
+#fit-node label {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	min-block-size: 2.5rem;
+	padding-inline: 0.75rem;
+	color: var(--body);
+	background: var(--card);
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	font-weight: 500;
+	cursor: pointer;
+}
+
+#fit-node input {
+	inline-size: 1rem;
+	block-size: 1rem;
+	cursor: inherit;
+}
+
+#fit-node label:hover {
+	background: var(--muted);
+	border-color: var(--control);
+}
+
+#fit-node label:has(:checked) {
+	color: var(--warm);
+	background: var(--tint);
+	border-color: var(--hot);
+}
+
+@media (pointer: coarse) {
+	#fit-node label {
+		gap: 0.375rem;
+		min-block-size: 3rem;
+		padding-inline: 0.5rem;
 	}
 }
 

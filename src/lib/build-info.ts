@@ -7,6 +7,12 @@ interface PullRequest {
 	updated_at: string;
 }
 
+interface Change {
+	merged: number;
+	number: number;
+	title: string;
+}
+
 const limit = 10;
 const pageSize = 50;
 const build = new Date();
@@ -16,8 +22,8 @@ function mergedPullRequests() {
 	const url = new URL(`/repos${new URL(repository).pathname}/pulls`, 'https://api.github.com');
 	url.search = `base=main&state=closed&sort=updated&direction=desc&per_page=${pageSize}`;
 	const signal = AbortSignal.timeout(8000);
-	const recent = new Map<number, { number: number; title: string; merged: number }>();
-	async function readPage(page: number): Promise<{ number: number; title: string }[]> {
+	const recent = new Map<number, Change>();
+	async function readPage(page: number): Promise<Change[]> {
 		url.searchParams.set('page', String(page));
 		const response = await fetch(url, { redirect: 'error', signal });
 		if (!response.ok) {

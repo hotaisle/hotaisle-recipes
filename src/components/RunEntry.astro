@@ -1,0 +1,28 @@
+---
+import { Link2 } from 'lucide-react';
+import { runDate } from '@/lib/run-date.ts';
+import type { TimelineDate } from '@/lib/timeline.ts';
+
+interface Props {
+	id: string;
+	configuration?: number;
+	date: TimelineDate;
+	label: string;
+	success: boolean;
+	failed: boolean;
+}
+const { id, configuration, date, label, success, failed } = Astro.props;
+const utc = runDate(date.at);
+---
+<li id={id} data-configuration={configuration} class:list={{ success, failed }}>
+  {date.heading && <h3 class="timeline-day">{date.heading}</h3>}
+  <div class="timeline-entry">
+    <div class="line-meta">
+      <strong>{label}</strong>
+      <a href={`#${id}`} data-event="history" title={utc}>
+        <time datetime={date.at}>{date.time}</time><Link2 size={14} aria-hidden="true"/>
+      </a>
+    </div>
+    <slot/>
+  </div>
+</li>

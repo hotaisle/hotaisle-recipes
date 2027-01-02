@@ -33,6 +33,8 @@ import { formatMfu, MFU_HEADER, MFU_METHOD } from '@/lib/mfu.ts';
 import { COST_HEADER, outputCost } from '@/lib/output-cost.ts';
 import { patchText, pullRequestUrl } from '@/lib/recipe-patches.ts';
 import { configurationReport } from '@/lib/run-settings.ts';
+import type { TimelineDate } from '@/lib/timeline.ts';
+import { timelineDates } from '@/lib/timeline.ts';
 import { showComparison } from '@/scripts/fit-comparison.ts';
 import { element } from '@/scripts/fit-element.ts';
 import { appendRevision } from '@/scripts/fit-revision.ts';
@@ -67,8 +69,6 @@ const FILTERS: [string, (event: HistoryEvent) => boolean][] = [
 	],
 ];
 const CONTEXT = new Intl.NumberFormat('en-US');
-const DAY = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
-const CLOCK = new Intl.DateTimeFormat(undefined, { timeStyle: 'medium' });
 const STREAM_HEADERS = ['Metric', 'n', ...PERCENTILES];
 
 function measurementTable(doc: Document, columns: string[], name: string) {
@@ -173,17 +173,14 @@ function throughputTable(
 ) {
 	const { energy, gpu, mfu, sustained } = event;
 	const measured = measurementDate(at);
-	const columns = [
-		sustained ? 'Concurrent requests' : BATCH_HEADER,
-		'Output tokens/s',
-		COST_HEADER,
-	];
-	if (energy) {
-		columns.push(POWER_HEADER, ENERGY_HEADER);
-	}
+	const columns = [sustained ? 'Concurrent requests' : BATCH_HEADER, 'Output tokens/s'];
 	const hasMfu = mfu && rates.some(([batch]) => mfu[batch] !== undefined);
 	if (hasMfu) {
 		columns.push(MFU_HEADER);
+	}
+	columns.push(COST_HEADER);
+	if (energy) {
+		columns.push(POWER_HEADER, ENERGY_HEADER);
 	}
 	const { scroll, table, body } = measurementTable(
 		doc,
@@ -199,14 +196,14 @@ function throughputTable(
 		const reading = energy?.[concurrency];
 		const row = sampleRow(body, concurrency);
 		row.insertCell().textContent = rate;
+		if (hasMfu) {
+			row.insertCell().textContent = formatMfu(mfu[concurrency]);
+		}
 		// Trend labels can include a percent change. Price the original measurement.
 		row.insertCell().textContent = outputCost(gpu, event.throughput?.[index][1] ?? rate) ?? '—';
 		if (energy) {
 			row.insertCell().textContent = reading?.watts ?? '—';
 			row.insertCell().textContent = reading?.joulesPerToken ?? '—';
-		}
-		if (hasMfu) {
-			row.insertCell().textContent = formatMfu(mfu[concurrency]);
 		}
 	}
 	return scroll;
@@ -329,6 +326,57 @@ function streamingDetails(doc: Document, pass: StreamingMeasurement, signal: Abo
 	return details;
 }
 
+function sustainedDetails(doc: Document, pass: NonNullable<HistoryEvent['sustained']>) {
+	const details = doc.createElement('details');
+	details.className = 'space-y-3';
+	const summary = doc.createElement('summary');
+	const name = 'Latency and GPU samples';
+	summary.textContent = name;
+	details.append(summary);
+	details.addEventListener(
+		'toggle',
+		() => {
+			const streaming = pass.protocol === 'stream';
+			const columns = ['Clients', 'Requests', 'p95 completion'];
+			if (streaming) {
+				columns.push('p95 first text', 'p95 time/token');
+			}
+			columns.push('GPU busy', 'Sampled GPU W', 'Est. J/token');
+			const { scroll, body } = measurementTable(doc, columns, name);
+			for (const [clients, point] of Object.entries(pass.points)) {
+				const row = sampleRow(body, Number(clients));
+				row.insertCell().textContent = CONTEXT.format(point.requests);
+				row.insertCell().textContent = `${(point.p95Ms / 1000).toFixed(2)} s`;
+				if (streaming) {
+					row.insertCell().textContent =
+						point.ttftP95Ms === null ? '—' : `${(point.ttftP95Ms / 1000).toFixed(2)} s`;
+					row.insertCell().textContent =
+						point.tpotP95Ms === null ? '—' : `${point.tpotP95Ms.toFixed(2)} ms`;
+				}
+				row.insertCell().textContent = `${point.meanGpuBusy.toFixed(1)}%`;
+				row.insertCell().textContent = CONTEXT.format(Math.round(point.sampledGpuW));
+				row.insertCell().textContent = point.approxGpuJPerOutput.toFixed(2);
+			}
+			const note = doc.createElement('p');
+			note.className = STREAM_NOTE_CLASS;
+			note.textContent =
+				'Estimated joules per output token use sampled GPU power divided by the full output rate, not burst energy counters.';
+			details.append(scroll, note);
+		},
+		{ once: true }
+	);
+	return details;
+}
+
+function appendMeasurements(row: HTMLElement, event: HistoryEvent, signal: AbortSignal) {
+	if (event.streaming) {
+		row.append(streamingDetails(row.ownerDocument, event.streaming, signal));
+	}
+	if (event.sustained) {
+		row.append(sustainedDetails(row.ownerDocument, event.sustained));
+	}
+}
+
 function trendMeasurements(
 	doc: Document,
 	rates: NonNullable<HistoryEvent['throughput']>,
@@ -407,16 +455,15 @@ function runHeader(
 	doc: Document,
 	event: HistoryEvent,
 	currentTested: boolean,
-	at: string,
+	{ at, time }: TimelineDate,
 	grouped: boolean
 ) {
 	const header = doc.createElement('div');
 	header.className = 'flex flex-wrap items-baseline gap-x-3 gap-y-1';
 	const clock = timestamp(doc, at);
 	clock.title = clock.textContent ?? '';
-	const time = grouped ? clock.title : CLOCK.format(Date.parse(at));
 	clock.textContent = event.measuredAt || event.throughput ? `Measured ${time}` : time;
-	const title = doc.createElement(grouped ? 'h5' : 'h4');
+	const title = doc.createElement(grouped ? 'h6' : 'h4');
 	labelStatus(title, event, currentTested);
 	header.append(clock, title);
 	const origin = doc.createElement('span');
@@ -477,6 +524,9 @@ function runNotes(
 	if (event.detail && !summarized) {
 		line(event.detail, 'text-base');
 	}
+	if (event.mfuUnavailable) {
+		line(`MFU unavailable: ${event.mfuUnavailable}.`);
+	}
 	if (event.measuredAt && event.at !== event.measuredAt) {
 		line('Published ').append(timestamp(doc, event.at));
 	}
@@ -518,21 +568,21 @@ function historyRow(
 	doc: Document,
 	event: HistoryEvent,
 	options: TimelineOptions,
-	day?: string,
+	date: TimelineDate,
 	trend?: HistoryEvent['throughput']
 ) {
 	const { currentTested, shared, signal, summarized } = options;
-	const at = historyDate(event);
+	const { at } = date;
 	const item = doc.createElement('li');
-	if (day) {
-		const heading = doc.createElement('h3');
-		heading.className = 'pt-5 pb-3 text-base font-semibold';
-		heading.textContent = day;
+	if (date.heading) {
+		const heading = doc.createElement(trend ? 'h5' : 'h3');
+		heading.className = 'timeline-day';
+		heading.textContent = date.heading;
 		item.append(heading);
 	}
 	const row = doc.createElement('div');
-	row.className = 'fit-run';
-	const header = runHeader(doc, event, currentTested, at, !!trend);
+	row.className = 'timeline-entry';
+	const header = runHeader(doc, event, currentTested, date, !!trend);
 	if (trend && !event.previousWeights) {
 		const revision = doc.createElement('span');
 		revision.className = 'text-muted-foreground';
@@ -553,9 +603,7 @@ function historyRow(
 	if (event.sample) {
 		row.append(replaySample(doc, event.sample, event.gpu, signal));
 	}
-	if (event.streaming) {
-		row.append(streamingDetails(doc, event.streaming, signal));
-	}
+	appendMeasurements(row, event, signal);
 	item.append(row);
 	return item;
 }
@@ -781,9 +829,7 @@ function comparisonRun(
 	point.append(name);
 	item.append(point);
 	runNotes(item, event, { revisionShown: options.shared, grouped: true });
-	if (event.streaming) {
-		item.append(streamingDetails(doc, event.streaming, options.signal));
-	}
+	appendMeasurements(item, event, options.signal);
 	return { item, point };
 }
 
@@ -838,12 +884,13 @@ function showTrend(
 	header.append(note);
 	const list = doc.createElement('ol');
 	list.setAttribute('aria-label', `${title.textContent} runs, newest first`);
+	const stamp = timelineDates();
 	for (let index = group.length - 1; index >= 0; index -= 1) {
 		const event = group[index];
 		if (remaining.delete(event)) {
 			// The preceding measurement can be on another page.
 			const rates = trendRates(event, group[index - 1]);
-			list.append(historyRow(doc, event, options, undefined, rates));
+			list.append(historyRow(doc, event, options, stamp(historyDate(event)), rates));
 		}
 	}
 	article.append(header, list);
@@ -930,11 +977,9 @@ function setupTimeline(doc: Document, site: Window) {
 		performance.hidden = !trends.childElementCount;
 		options.summarized = showFailures(failed, page, remaining);
 		const entries = doc.createDocumentFragment();
-		let previousDay: string | undefined;
+		const stamp = timelineDates();
 		for (const event of remaining) {
-			const day = DAY.format(Date.parse(historyDate(event)));
-			entries.append(historyRow(doc, event, options, previousDay === day ? undefined : day));
-			previousDay = day;
+			entries.append(historyRow(doc, event, options, stamp(historyDate(event))));
 		}
 		rows.replaceChildren(entries);
 		const batches = page.some((event) => event.throughput?.length && !event.sustained);

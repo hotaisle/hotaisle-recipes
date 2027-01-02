@@ -1,14 +1,15 @@
 ---
-import { ArrowLeft, ChartNoAxesCombined, Link2 } from 'lucide-react';
+import { ArrowLeft, ChartNoAxesCombined } from 'lucide-react';
 import type { Configuration } from '@/catalog.ts';
 import { HistoryMeasurements } from '@/components/RecipeHistory.tsx';
+import RunEntry from '@/components/RunEntry.astro';
 import type { HistoryEvent } from '@/lib/fit-history.ts';
 import { historyDate, testAttribution } from '@/lib/fit-history.ts';
 import { formatMfu, MFU_HEADER, MFU_METHOD } from '@/lib/mfu.ts';
 import { COST_METHOD, outputCost } from '@/lib/output-cost.ts';
 import { patchText } from '@/lib/recipe-patches.ts';
-import { runDate } from '@/lib/run-date.ts';
 import { runReport } from '@/lib/run-settings.ts';
+import { timelineDates } from '@/lib/timeline.ts';
 import { sha256 } from '@/manifest.ts';
 import { revisionUrl } from '@/scripts/fit-revision.ts';
 import { originalPublications } from '../../scripts/recipe_history_site.ts';
@@ -18,7 +19,12 @@ interface Props {
 }
 const { config } = Astro.props;
 const events = config.history?.events ?? [];
+const stamp = timelineDates('UTC');
 const attribution = testAttribution(events);
+const hasMfu = events.some((event) => event.mfu);
+const study = events.some((event) => event.studyRun);
+const missing = new Set(events.map((event) => event.mfuUnavailable).filter(Boolean));
+const sharedReason = !hasMfu && missing.size === 1 ? missing.values().next().value : undefined;
 const measured = events.filter(
 	(event) => event.throughput || event.sample || event.streaming
 ).length;
@@ -38,15 +44,24 @@ function runId(event: HistoryEvent) {
     <a class="quiet text-link" href="?tab=history" data-event="history" hidden><ArrowLeft size={16} aria-hidden="true"/> All runs</a>
   </>}
 </div>
-{attribution && <p class="explain">{attribution}</p>}
-{events.some(event => event.throughput?.length || event.sample) && <p class="explain">{COST_METHOD}</p>}
-{events.some(({ throughput, mfu }) => mfu && throughput?.some(([batch]) => mfu[batch] !== undefined)) && <p class="explain timeline-mfu">{MFU_METHOD}</p>}
+{study ? <details class="run-settings">
+  <summary>How we measured throughput, cost and MFU</summary>
+  <p class="explain">{attribution} Each request had 512 input and 128 output tokens. Burst rates are medians of three batches after warm-up, with latency measured separately. Sustained rates include ramp-up, prefill and drain. Power covers the GPUs on both hosts, not the CPUs.</p>
+  <p class="explain">{COST_METHOD}</p>
+  <p class="explain">{MFU_METHOD}</p>
+</details> : <>
+  {attribution && <p class="explain">{attribution}</p>}
+  {events.some(event => event.throughput?.length || event.sample) && <p class="explain">{COST_METHOD}</p>}
+  {hasMfu && <p class="explain timeline-mfu">{MFU_METHOD}</p>}
+</>}
+{sharedReason && <p class="explain timeline-mfu"><strong>MFU unavailable:</strong> {sharedReason}.</p>}
+{!measured && events.some(event => event.validation) && <p class="explain">These checks verify the model’s output. They don’t measure the throughput needed to estimate MFU.</p>}
 <p id="custom-history" class="caution" hidden>We haven’t tested your custom settings. These results are for the published recipe and the experiments listed here.</p>
 {measured > 0 && <div id="compare" hidden data-path={config.path} data-checkpoint={choice.checkpoint} data-version={choice.testedVersion} data-tested-launcher={!!choice.benchmarks?.testedLauncher}>
   <div id="fit-history" class="@container text-sm wrap-anywhere"><HistoryMeasurements/></div>
 </div>}
 {!events.length && <p class="explain">No recorded runs for this configuration.</p>}
-<ol class="timeline">
+<ol class="timeline" data-timeline>
   {events.map(event => {
     const { status, kind, build, detail, measuredAt, gpu, engine, revision, throughput, energy, validation, workload } = event;
     const when = historyDate(event);
@@ -58,48 +73,56 @@ function runId(event: HistoryEvent) {
     const context = event.context && `${event.context.toLocaleString('en-US')} tokens of context`;
     const hardware = [gpu, event.bareMetal == null ? '' : event.bareMetal ? 'bare metal' : 'VM', event.precision, context].filter(Boolean).join(', ');
     const configuration = [event.configuration !== undefined && `Config ${event.configuration}`, event.configurationLabel].filter(Boolean).join(', ');
-    return <li id={id} data-configuration={event.configuration} class:list={{ success, failed: status === 'failed' }}>
-      <div class="line-meta"><strong>{kind === 'catalog' ? 'Recipe' : kind === 'experiment' ? 'Experiment' : 'Earlier build'}: {status}</strong><a href={`#${id}`} data-event="history"><time datetime={when}>{runDate(when)}</time><Link2 size={14} aria-hidden="true"/></a></div>
-      <h3>{engine} {build}</h3>
+    const delta = settings?.reference && !!settings.changes?.length && (
+      <div class="run-delta">
+        <span>Compared with <a class="inline-link" data-event="history" href={`#${runId(settings.reference)}`}>Config {settings.reference.configuration}</a></span>
+        <dl class="run-facts">
+          {settings.changes.map(({label, from, to}) => <div><dt>{label}</dt><dd>{setting(from, label)} → <strong>{setting(to, label)}</strong></dd></div>)}
+        </dl>
+      </div>
+    );
+    const origin = kind === 'catalog' ? 'Recipe' : kind === 'experiment' ? 'Experiment' : 'Earlier build';
+    return <RunEntry id={id} configuration={event.configuration} date={stamp(when)} label={`${origin}: ${status}`} success={success} failed={status === 'failed'}>
+      <h4>{engine} {build}</h4>
       <p>{hardware}{hardware && configuration && ', '}{configuration && <span class="run-config">{setting(configuration)}</span>}</p>
-      {settings?.reference && !!settings.changes?.length && (
-        <div class="run-delta">
-          <span>Compared with <a class="inline-link" data-event="history" href={`#${runId(settings.reference)}`}>Config {settings.reference.configuration}</a></span>
-          <dl class="run-facts">
-            {settings.changes.map(({label, from, to}) => <div><dt>{label}</dt><dd>{setting(from, label)} → <strong>{setting(to, label)}</strong></dd></div>)}
-          </dl>
-        </div>
-      )}
-      {settings?.note && <p>{settings.note}</p>}
+      {event.studyRun && detail && <p>{detail}</p>}
+      {!event.studyRun && delta}
+      {!event.studyRun && settings?.note && <p>{settings.note}</p>}
       {!!settings?.options.length && (
         <details class="run-settings" id={`settings-${id}`}>
           <summary>Launch settings</summary>
+          {event.studyRun && delta && <>{delta}<p>All recorded settings</p></>}
           <dl class="run-facts">
             {settings.options.map(([label, value]) => <div><dt>{label}</dt><dd>{setting(value, label)}</dd></div>)}
           </dl>
         </details>
       )}
-      {event.status === 'current' && !measuredAt && <p>{config.nightly ? 'Published release image. The nightly runs used a different image.' : 'Published configuration. No measurement recorded for this build.'}</p>}
-      {detail && <p>{detail}</p>}
+      {event.status === 'current' && !measuredAt && <p>{study ? 'The experiments above used a different build. This recipe has not been tested.' : config.nightly ? 'Published release image. The nightly runs used a different image.' : 'Published configuration. No measurement recorded for this build.'}</p>}
+      {!event.studyRun && detail && <p>{detail}</p>}
       {workload && <p>{workload}</p>}
+      {!sharedReason && event.mfuUnavailable && <p><strong>MFU unavailable:</strong> {event.mfuUnavailable}.</p>}
       {throughput && <div class="measurements">{throughput.map(([batch, rate]) => {
         const cost = outputCost(gpu, rate);
         const point = event.sustained?.points[batch];
         return <div>
           <small>{batch} {event.sustained && 'concurrent '}{batch === 1 ? 'request' : 'requests'}</small>
           <strong>{rate} <span>tok/s</span></strong>
+          {event.mfu?.[batch] !== undefined && <small class="mfu">{MFU_HEADER} {formatMfu(event.mfu[batch])}</small>}
           {cost && <small>{cost} / 1M output tokens</small>}
           {energy?.[batch] && <small>{energy[batch].watts} W, {energy[batch].joulesPerToken} J/token</small>}
-          {event.mfu?.[batch] !== undefined && <small>{MFU_HEADER} {formatMfu(event.mfu[batch])}</small>}
           {point && <>
-            <small>p95 first text {(point.ttftP95Ms / 1000).toFixed(2)} s</small>
-            <small>{point.meanGpuBusy.toFixed(1)}% GPU busy · ~{point.approxGpuJPerOutput.toFixed(2)} J/token</small>
+            <small>{point.requests.toLocaleString('en-US')} requests total</small>
+            {point.ttftP95Ms !== null && <small>p95 first text {(point.ttftP95Ms / 1000).toFixed(2)} s</small>}
+            <small>p95 completion {(point.p95Ms / 1000).toFixed(2)} s</small>
+            <small>{point.meanGpuBusy.toFixed(1)}% GPU busy</small>
+            <small>~{Math.round(point.sampledGpuW).toLocaleString('en-US')} W, ~{point.approxGpuJPerOutput.toFixed(2)} J/token</small>
           </>}
         </div>;
       })}</div>}
       {validation && <p><b>{validation.task}</b> {validation.facts.map(([key, value]) => `${key}: ${value}`).join(', ')}</p>}
       {event.metrics?.map(metric => <p>{metric}</p>)}
+      {event.studyRun?.samples && <p><a class="inline-link" download href={event.studyRun.samples.path}>Download {event.studyRun.id} samples (JSON.gz)</a></p>}
       {revision && <p class="revision">Revision <code>{source ? <a href={source} data-event="source" aria-label={`${event.checkpoint} revision ${revision}`}>{revision}</a> : revision}</code></p>}
-    </li>;
+    </RunEntry>;
   })}
 </ol>
