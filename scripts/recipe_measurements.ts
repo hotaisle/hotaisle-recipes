@@ -2,7 +2,12 @@ import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import type { ModelChoice } from '@/lib/fit-directory.ts';
 import type { FitHistory, HistoryEvent } from '@/lib/fit-history.ts';
-import { benchmarkContext, benchmarkRates, historyDate } from '@/lib/fit-history.ts';
+import {
+	benchmarkContext,
+	benchmarkPrecision,
+	benchmarkRates,
+	historyDate,
+} from '@/lib/fit-history.ts';
 import type { ServingRecipe } from '@/lib/serving-recipes.ts';
 import { pinnedRevision } from '@/worker/recipe-commands.ts';
 import type { TestRun } from '@/worker/recipe-tests.ts';
@@ -44,7 +49,7 @@ function matchesBenchmark(recipe: ServingRecipe, run: HistoryEvent, tests: reado
 		run.build === test.testedVersion &&
 		run.engine === test.engine &&
 		run.gpu === `${test.gpus} × MI300X` &&
-		(test.precision === undefined || run.precision === test.precision) &&
+		(test.precision === undefined || benchmarkPrecision(run) === benchmarkPrecision(test)) &&
 		typeof run.bareMetal === 'boolean' &&
 		run.bareMetal === test.benchmark.bareMetal &&
 		run.throughput?.length &&

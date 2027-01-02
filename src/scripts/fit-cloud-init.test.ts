@@ -22,6 +22,7 @@ import {
 	HY41_MODEL,
 	OPEN_QWEN4_MODEL,
 	QWEN3_MODEL,
+	vllmExample,
 	WORLDFLOW_MODEL,
 } from '@/lib/serving-recipes.ts';
 import { manifest } from '@/manifest.ts';
@@ -150,7 +151,11 @@ const BOOTABLE_IDS = [
 	DEEPSEEK_MODEL,
 ];
 const MANUAL_IDS: string[] = [];
+const privateSnapshots = new Set<string>();
 for (const [id, recipe] of Object.entries(vllm.recipes)) {
+	if (vllmExample(id, recipe).checkpoint === OPEN_QWEN4_MODEL) {
+		privateSnapshots.add(id);
+	}
 	if ('chatTested' in recipe && !recipe.chatTested) {
 		MANUAL_IDS.push(id);
 	} else {
@@ -721,7 +726,7 @@ describe('Generated inference startup execution', () => {
 			const args = result.stdout.toString().trimStart().split('\0');
 			expect(args[0]).toBe(runtime);
 			expect(args).toContain('--revision');
-			if (id === OPEN_QWEN4_MODEL) {
+			if (privateSnapshots.has(id)) {
 				expect(config.runcmd).toBeUndefined();
 				expect(args).toContain('HF_HOME=/models');
 				expect(args).not.toContain('-v');

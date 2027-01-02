@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import tests from '@/data/recipes/test-runs.json';
 import type { HistoryEvent } from '@/lib/fit-history.ts';
+import { costTrends } from '@/lib/output-cost.ts';
 import { formatThroughput, launchWarning } from '@/lib/serving-recipes.ts';
 import { fitExample } from '@/worker/fit-examples.ts';
 import {
@@ -35,6 +36,44 @@ function localMeasurement() {
 }
 
 describe('local measurements', () => {
+	test('a GGUF retest stays comparable with its original quantization, not other weights', () => {
+		const choice = {
+			id: 'llama-cpp-step-3-5-flash-int4',
+			checkpoint: 'stepfun-ai/Step-3.5-Flash-INT4',
+		};
+		const recipe = fitExample(choice.checkpoint);
+		const first = current.get(choice.id)?.[0];
+		const run = tests.find((item) => item.source === recipe?.source && item.command);
+		if (!(recipe && first && run)) {
+			throw new Error('Missing Step 3.5 Flash GGUF fixture');
+		}
+		const testedAt = '2030-01-01T00:00:00Z';
+		const next = {
+			...first,
+			measuredAt: testedAt,
+			configuration: 100,
+			throughput: [[1, '120.00']],
+		} satisfies HistoryEvent;
+		const { history } = mergeMeasurements({
+			choice,
+			recipe: { ...recipe, testedAt },
+			retests: [next],
+			tests: [
+				{
+					...run,
+					testedAt,
+					benchmark: { bareMetal: true, outputTokensPerSecond: { 1: 120 } },
+				},
+			],
+		});
+		const start = { event: first, value: 101.56 };
+		const retest = { event: { ...history.events[0], precision: run.precision }, value: 120 };
+		expect(costTrends([start, retest])[0]?.change).toBe('15.4% lower');
+		expect(
+			costTrends([start, { ...retest, event: { ...retest.event, precision: 'Q8_0' } }])
+		).toEqual([]);
+	});
+
 	test('a second retest retains the first measurement and its original publication link', () => {
 		const { choice, recipe, first, evidence } = localMeasurement();
 		const publication = {

@@ -1,5 +1,5 @@
 import type { HistoryEvent } from '@/lib/fit-history.ts';
-import { historyDate } from '@/lib/fit-history.ts';
+import { benchmarkPrecision, historyDate } from '@/lib/fit-history.ts';
 import { workloadKey } from '@/lib/fit-trends.ts';
 import { mi300xPrice } from '@/lib/model-fit.ts';
 
@@ -36,7 +36,7 @@ function costWindows(samples: Sample[]) {
 	const groups = new Map<string, { first: Sample; last: Sample }>();
 	for (const sample of samples) {
 		const { event, value } = sample;
-		const { checkpoint, revision, engine, gpu, bareMetal, precision, context } = event;
+		const { checkpoint, revision, engine, gpu, bareMetal, context } = event;
 		const workload = workloadKey(event);
 		if (!gpu || bareMetal === undefined || !workload || revision === 'Unpinned' || value <= 0) {
 			continue;
@@ -47,7 +47,7 @@ function costWindows(samples: Sample[]) {
 			engine,
 			gpu,
 			bareMetal,
-			precision,
+			benchmarkPrecision(event),
 			context,
 			workload,
 		]);
