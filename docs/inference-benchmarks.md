@@ -1,0 +1,75 @@
+# Reproduce an inference benchmark
+
+Use the [agent guide](../AGENTS.md) to identify the recipe and its exact launch. The [benchmark client](https://github.com/hotaisle/hotaisle-recipes/blob/main/scripts/recipe_benchmark.py) reproduces the **random 512-input, 128-output completion sweep** on one already running server. It does not rent a machine, launch or validate a model, change its settings or stop billing.
+
+## Check the client offline
+
+From the checkout root, use Python 3.10 or newer. The client and its [offline tests](https://github.com/hotaisle/hotaisle-recipes/blob/main/scripts/test_recipe_benchmark.py) use only the Python standard library. This command needs no model, server, ROCm installation or GPU:
+
+```sh
+python3 -B scripts/test_recipe_benchmark.py
+```
+
+A passing test checks the measurement code, not the performance or correctness of a recipe. This client does **not** replay the older 38–40-token warm workload, InferenceX traces, task-specific checks (such as audio or embeddings) or training runs. Compare only like workloads. If the original model, build or launch settings are missing, label a new run as a new baseline, not an exact reproduction.
+
+## Before using hardware
+
+**Stop unless the operator has separately approved this machine, workload, spending limit, duration and cleanup plan.** Use an idle server on that machine, not a shared service, proxy or forwarded port. For each stock, nightly or patched run:
+
+- [ ] Match the selection, model revision and weight files, image digest, engine build, ROCm version, GPU model and count, VM or bare metal, and exact launch command. Record UTC start time, launcher and patch hashes, upstream commits and PRs, precision, context, parallelism, cache flags and relevant non-secret settings.
+- [ ] Check readiness and the recipe's functional test separately. Verify the exact served model ID (including any adapter alias) against the loaded model and `/v1/models`. Confirm the server accepts token IDs and the requested generation settings. Record startup time, validation results and failures. Random completions do not establish model quality.
+- [ ] Match the engine's actual GPU assignments to the full PCI addresses (BDFs) in `amd-smi list`. Check visibility remapping and every worker. Use **only** the assigned GPUs, not every installed device. Confirm they have no unrelated workloads. Don't assume an engine ordinal is a physical GPU ID.
+- [ ] For power measurements, use the trusted local ROCm `libamd_smi.so` on Linux with readable [AMD SMI energy counters](https://rocm.docs.amd.com/projects/amdsmi/en/latest/reference/amdsmi-cpp-api/functions.html#c.amdsmi_get_energy_count). Record the library version. A VM guest may not expose these counters. Do not elevate privileges or change device permissions to get a measurement.
+
+## Run the approved sweep
+
+Run on the **server host**. With the checkout, use the command below; alternatively copy just `scripts/recipe_benchmark.py` and use its local path. Set `PORT` to the verified local port, `SERVED_MODEL` to the exact served ID, `GPU_BDF` to the assigned PCI address (`dddd:bb:dd.f`) and `RUN_DIR` to a **new private directory outside the checkout**. This example is for **one bare-metal GPU and vLLM**:
+
+```sh
+python3 scripts/recipe_benchmark.py \
+  --engine vllm --port "${PORT:?}" --model "${SERVED_MODEL:?}" \
+  --bare-metal --gpu-bdf "${GPU_BDF:?}" --out "${RUN_DIR:?}"
+```
+
+- Use `--engine sglang` or `--engine llama.cpp` for those servers. Omit `--bare-metal` on a VM. Only `127.0.0.1` is contacted.
+- Repeat `--gpu-bdf` once per assigned GPU (1–8 distinct addresses). For example, add `--gpu-bdf "${SECOND_GPU_BDF:?}"` for a two-GPU run. This selects counters, **not** the GPUs the engine runs on.
+- If verified, add `--scheduler-slots` with the effective maximum simultaneous running requests. Use `--scheduler-model` only if the exact `model_name` label on `/metrics` differs from the served ID. Never use the offered batch size as scheduler capacity.
+- If energy is unavailable, **stop**. Only for an explicitly approved incomplete run, replace all `--gpu-bdf` options with `--no-energy-reason "${REASON:?}"` and record the specific cause. The summary then contains `noEnergyReason` and no energy values. Do not publish it as a complete result.
+
+## What the client measures
+
+Both passes send **1, 16 and 64 concurrent requests**, in order. Each load has one warm-up burst (0) and three measured bursts (1–3). Batch size means requests sent together, not the engine's internal batch size. Each request uses 512 random token IDs from 1,000 through 29,999, temperature 0, `ignore_eos=true` and a 128-token output limit. The server must report 512 input tokens (513 with an added token) and exactly 128 generated tokens. A wrong model, failed request or invalid usage stops the run.
+
+1. **Throughput** (`random-512-in-128-out-v1`, seed 47): non-streaming `/v1/completions`. The client measures wall time from dispatch through completion of the entire burst, including queueing, prompt processing and local HTTP overhead. It selects the median of the three **unrounded aggregate rates**. Ties retain burst order.
+2. **Latency** (`streaming-512-in-128-out-v1`, seed 48): a fresh prompt sequence avoids intentionally replaying cached prefixes. The client requests streamed token IDs and usage, using native `/completion` for llama.cpp. It pools measured requests and intervals by load and reports nearest-rank p50, p95, p99 and counts. Time to first token and time per output token after the first use observed deliveries; text-only streams report first text instead. A gap between grouped chunks is not an individual token gap. Missing timings stay unknown.
+
+The streaming pass polls `/metrics` at a nominal 100 ms interval for running and queued requests, peaks and scheduler utilization. Inspect scrape failures, sample counts and partial coverage. Record GPU memory use, KV cache utilization and missing telemetry separately; the client does not collect them.
+
+### Match power and energy to throughput
+
+The client reads each assigned GPU before, during (nominal 5 ms polling) and after each throughput burst. It timestamps reads at their midpoint on the same monotonic clock as the requests. It linearly interpolates cumulative counts at both burst boundaries, multiplies each difference by that GPU's reported microjoules per count, divides by 1,000,000 and sums the joules. Timing is approximate. This includes prefill and idle draw on those GPUs, not the rest of the host.
+
+Missing or reset counters, inconsistent resolution, unbracketed windows or implausible power stop the sweep. Reads, sampling gaps and stalled counters are bounded at 40 ms; the nearest sample to each boundary must be within 2% of the burst duration. Each GPU must contribute positive energy at less than 1,500 W average, and total power must be at least 0.5 W. These are rejection checks, **not** substitute readings.
+
+Use the **same median-rate burst** for every calculation at a given batch size. Never take separate medians for energy or power.
+
+| Metric                                   | Calculation                                                                                        |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Aggregate output tokens/s                | Validated generated tokens across all requests ÷ elapsed seconds                                   |
+| Average GPU power (W)                    | Summed GPU joules ÷ elapsed seconds                                                                |
+| Energy per output token (J/token)        | Summed GPU joules ÷ generated tokens                                                               |
+| Equivalent USD per million output tokens | Hourly USD for the equivalent rentable GPU count × 1,000,000 ÷ (3,600 × aggregate output tokens/s) |
+
+Watts divided by output tokens/s should equal J/token before rounding. The price comparison assumes sustained throughput at the published batch rate. Use the hourly rate for the whole equivalent rental, not a per-GPU price or a second GPU-count multiplier. It is **not an invoice**: it excludes startup, idle time between bursts, minimum charges and other billing adjustments.
+
+## Review the files and publish only the summary
+
+- `rates.jsonl` contains each throughput burst's monotonic `startNs` and `endNs`, seconds, token counts, rate and raw `energySamples` by GPU. `measure.json` records the workload, UTC completion time, seed, prompt digest, rates and `points[].medianBurst`. Match every `energy` entry to that burst's `energyBursts` evidence and the raw window. Never use a partial GPU sum, rated power, zero or a reading from another run.
+- `latency.jsonl` contains per-request timings and scheduler samples. `latency.json` contains the streaming summary and its own timestamp, seed and prompt digest. The throughput summary is saved first; if streaming fails, record that failure rather than attaching another run's latency.
+- Before an authorized release, verify all three batch sizes for **each** configuration. Copy the files, launch evidence and checksums to approved storage and verify the copies. Releasing the machine erases local files. Keep raw logs, GPU addresses, private paths, machine identifiers and credentials out of the repository.
+
+For an authorized Hot Aisle run, follow the [agent guide](../AGENTS.md) and the [history record types](https://github.com/hotaisle/hotaisle-recipes/blob/main/src/lib/fit-history.ts). Outside contributors should submit sanitized evidence for review, not certify a Hot Aisle run. In [recipe data](https://github.com/hotaisle/hotaisle-recipes/tree/main/src/data/recipes):
+
+1. For the exact published command, map `measure.json` fields `testedAt`, `workload` and `benchmark` (including `bareMetal` and numeric `outputTokensPerSecond`) to `test-runs.json`. Supply the verified launch, pins, hardware and build separately. For its `retests.json` event, use `measuredAt = testedAt` and preserve the original publication `at`. A different launch belongs in `experiments.json` with its own configuration, outcome and measurement time, not in the stock recipe's test record.
+2. For the matching history event, map rates to `throughput` pairs `[batchSize, formattedRate]` in ascending order. Format rates with two decimal places, `energy[batchSize].watts` as whole watts and `energy[batchSize].joulesPerToken` with up to three significant digits, using US number formatting and strings. Only carry over measured values. Do not store a derived price as a measurement.
+3. From `latency.json`, copy only `testedAt`, `schedulerPollMs` and `points` into that event's `streaming`. Record functional validation separately. Check **History → Compare runs** at every batch size against the saved evidence, including the build, configuration and patch links. Leave unknown historical settings and measurements unknown.
