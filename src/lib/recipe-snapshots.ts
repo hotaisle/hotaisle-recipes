@@ -18,5 +18,12 @@ export function withRecipeMemory(recipe: ServingRecipe): ServingRecipe {
 	if (!Object.hasOwn(SNAPSHOTS, checkpoint)) {
 		return recipe;
 	}
-	return { ...recipe, memory: SNAPSHOTS[checkpoint] };
+	const memory = SNAPSHOTS[checkpoint];
+	const { distributed } = recipe;
+	if (distributed?.expertParallel && distributed.replicas > 1) {
+		// Total file size can't distinguish sharded experts from replicated layers.
+		const { revision, weightBytes } = memory;
+		return { ...recipe, memory: { revision, weightBytes } };
+	}
+	return { ...recipe, memory };
 }

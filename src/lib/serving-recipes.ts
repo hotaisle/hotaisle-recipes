@@ -178,7 +178,7 @@ export interface ServingRecipe {
 	checkCommand: string;
 	checkpoint: string;
 	commands: string[];
-	distributed?: { tensor: number; replicas: number };
+	distributed?: { tensor: number; replicas: number; expertParallel?: boolean };
 	engine: RecipeLink['engine'];
 	example?: string;
 	gpus: number | null;

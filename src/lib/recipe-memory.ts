@@ -84,7 +84,7 @@ export function weightFiles(recipe?: ServingRecipe) {
 		: `${checkpointUrl(recipe.checkpoint)}/tree/${recipe.memory.revision}`;
 }
 
-export function memoryExplanation({ checkpoint, memory, commands }: ServingRecipe) {
+export function memoryExplanation({ checkpoint, memory, commands, distributed }: ServingRecipe) {
 	if (!memory) {
 		return 'We couldn’t verify a complete set of weight files for this checkpoint, so we can’t estimate its GPU memory needs.';
 	}
@@ -96,6 +96,9 @@ export function memoryExplanation({ checkpoint, memory, commands }: ServingRecip
 	}
 	if (checkpoint === PENANCE_MODEL) {
 		return 'This includes the Blackfrost base and Penance adapter weights. It is not a VRAM estimate. Engram uses host RAM, and active requests need additional memory.';
+	}
+	if (distributed?.expertParallel && distributed.replicas > 1) {
+		return 'This is the file size. We can’t estimate GPU memory without knowing how much of the model is split across experts and how much is copied to each replica.';
 	}
 	if (!memory.layout) {
 		return 'This is the file size, not GPU memory use. The model may need other components, and we can’t yet estimate memory for active requests.';

@@ -148,10 +148,15 @@ function gpuLayout(args: string[], multiNode: boolean) {
 	const tensor = numericFlag(args, ['--tensor-parallel-size', '-tp'], 1);
 	const pipeline = numericFlag(args, ['--pipeline-parallel-size', '-pp'], 1);
 	const replicas = numericFlag(args, ['--data-parallel-size', '-dp'], 1);
-	return {
-		gpus: tensor * pipeline * replicas,
-		distributed: multiNode ? { tensor, replicas } : undefined,
-	};
+	const gpus = tensor * pipeline * replicas;
+	if (!multiNode) {
+		return { gpus };
+	}
+	const expertFlag = args.findLast((arg) =>
+		['-ep', '--enable-expert-parallel', '--no-enable-expert-parallel'].includes(optionName(arg))
+	);
+	const expertParallel = !!expertFlag && optionName(expertFlag) !== '--no-enable-expert-parallel';
+	return { gpus, distributed: { tensor, replicas, expertParallel } };
 }
 
 function quote(value: string) {
