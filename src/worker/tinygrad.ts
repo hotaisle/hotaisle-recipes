@@ -139,7 +139,7 @@ export class TinygradResults {
 		}
 		try {
 			const response = await fetch(endpoint, {
-				redirect: 'error',
+				redirect: 'manual',
 				signal: AbortSignal.timeout(10_000),
 			});
 			if (!response.ok) {
