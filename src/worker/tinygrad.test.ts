@@ -112,7 +112,7 @@ test('reads bootstrap one shared alarm and never restart synchronization after a
 	await results.alarm();
 	expect(await (await results.fetch()).json()).toMatchObject({
 		state: 'merged',
-		scoreRevision: record.head.sha,
+		scores: [{ scoreRevision: record.head.sha }, { scoreRevision: snapshot.head }],
 	});
 	expect(alarm).toBeNull();
 });
