@@ -9,6 +9,7 @@ import {
 	historyDate,
 } from '@/lib/fit-history.ts';
 import type { ServingBenchmark, ServingRecipe } from '@/lib/serving-recipes.ts';
+import { formatThroughput } from '@/lib/serving-recipes.ts';
 import { pinnedRevision } from '@/worker/recipe-commands.ts';
 import type { TestRun } from '@/worker/recipe-tests.ts';
 import { latestRecipeTest } from '@/worker/recipe-tests.ts';
@@ -28,15 +29,35 @@ function checkConfiguration(history: FitHistory, run: HistoryEvent) {
 	return configuration;
 }
 
-export function matchesSweep(run: HistoryEvent, benchmark: ServingBenchmark) {
-	const rates: Record<number, number> = benchmark.outputTokensPerSecond;
+const SWEEP = 'random-512-in-128-out-v1';
+const SWEEP_ID = createHash('sha256').update(JSON.stringify(SWEEP)).digest('hex').slice(0, 16);
+const SWEEP_CONTEXT = `Completion · ${benchmarkContext(SWEEP)} · median of 3 batches`;
+const BATCHES = [1, 16, 64];
+
+function completeSweep(run: HistoryEvent) {
 	return (
 		typeof run.bareMetal === 'boolean' &&
+		run.workload === SWEEP_CONTEXT &&
+		run.throughput?.length === BATCHES.length &&
+		run.throughput.every(([batch, text], index) => {
+			const rate = Number(text.replaceAll(',', ''));
+			return (
+				batch === BATCHES[index] &&
+				rate > 0 &&
+				Number.isFinite(rate) &&
+				formatThroughput(rate) === text
+			);
+		})
+	);
+}
+
+export function matchesSweep(run: HistoryEvent, benchmark: ServingBenchmark) {
+	return (
+		completeSweep(run) &&
 		run.bareMetal === benchmark.bareMetal &&
-		run.workload ===
-			`Completion · ${benchmarkContext('random-512-in-128-out-v1')} · median of 3 batches` &&
-		Object.keys(rates).length === 3 &&
-		[1, 16, 64].every((size) => Number.isFinite(rates[size]) && rates[size] > 0) &&
+		Object.values(benchmark.outputTokensPerSecond).every(
+			(rate) => Number.isFinite(rate) && rate > 0
+		) &&
 		isDeepStrictEqual(run.throughput, benchmarkRates(benchmark))
 	);
 }
@@ -52,9 +73,8 @@ function matchesBenchmark(recipe: ServingRecipe, run: HistoryEvent, tests: reado
 	);
 	return (
 		test?.benchmark &&
-		test.workload === 'random-512-in-128-out-v1' &&
-		run.workloadId ===
-			createHash('sha256').update(JSON.stringify(test.workload)).digest('hex').slice(0, 16) &&
+		test.workload === SWEEP &&
+		run.workloadId === SWEEP_ID &&
 		run.kind === 'catalog' &&
 		run.status === 'current' &&
 		run.revision === revision &&
@@ -64,6 +84,14 @@ function matchesBenchmark(recipe: ServingRecipe, run: HistoryEvent, tests: reado
 		(test.precision === undefined || benchmarkPrecision(run) === benchmarkPrecision(test)) &&
 		matchesSweep(run, test.benchmark)
 	);
+}
+
+function validExperiment(run: HistoryEvent) {
+	if (run.kind !== 'experiment' || run.status === 'current') {
+		return false;
+	}
+	const standard = run.workloadId === SWEEP_ID || run.workloadId === SWEEP;
+	return run.status !== 'passed' || !standard || completeSweep(run);
 }
 
 interface LocalMeasurements {
@@ -120,7 +148,7 @@ export function mergeMeasurements({
 	}
 	for (const run of experiments) {
 		checkConfiguration(history, run);
-		if (run.kind !== 'experiment' || run.status === 'current') {
+		if (!validExperiment(run)) {
 			throw new Error(`Review experiment ${selection} at ${run.at}`);
 		}
 		history.events.push(run);

@@ -149,6 +149,21 @@ describe('local measurements', () => {
 		expect(history.events.map((event) => event.status)).toEqual(['current', 'failed']);
 	});
 
+	test('a passed standard experiment must contain the three measured batches', () => {
+		const { choice, first } = localMeasurement();
+		const experiment: HistoryEvent = { ...first, kind: 'experiment', status: 'passed' };
+		const publish = (throughput: HistoryEvent['throughput']) =>
+			mergeMeasurements({ choice, experiments: [{ ...experiment, throughput }], tests: [] });
+		expect(() => publish(first.throughput?.slice(0, 2))).toThrow('Review experiment');
+		expect(() =>
+			publish([
+				[1, '12.00'],
+				[16, '30.00'],
+				[64, '0.00'],
+			])
+		).toThrow('Review experiment');
+	});
+
 	test('first measurement requires matching command, hardware, workload and rates', () => {
 		const { choice, recipe, first, evidence } = localMeasurement();
 		for (const command of [undefined, `${evidence.command} --enforce-eager`]) {
