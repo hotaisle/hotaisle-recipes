@@ -52,7 +52,11 @@ describe('local measurements', () => {
 			...first,
 			measuredAt: testedAt,
 			configuration: 100,
-			throughput: [[1, '120.00']],
+			throughput: [
+				[1, '120.00'],
+				[16, '175.00'],
+				[64, '160.00'],
+			],
 		} satisfies HistoryEvent;
 		const { history } = mergeMeasurements({
 			choice,
@@ -62,7 +66,10 @@ describe('local measurements', () => {
 				{
 					...run,
 					testedAt,
-					benchmark: { bareMetal: true, outputTokensPerSecond: { 1: 120 } },
+					benchmark: {
+						bareMetal: true,
+						outputTokensPerSecond: { 1: 120, 16: 175, 64: 160 },
+					},
 				},
 			],
 		});
@@ -96,7 +103,8 @@ describe('local measurements', () => {
 			retests: [first, next],
 			tests: [evidence, { ...evidence, testedAt }],
 		});
-		expect(original).toEqual({ configuration: first.configuration, event: publication });
+		expect(original?.configuration).toBe(first.configuration);
+		expect(original?.event).toEqual(publication);
 		expect(
 			history.events.map(({ configuration, status, measuredAt }) => [
 				configuration,
