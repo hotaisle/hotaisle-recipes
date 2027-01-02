@@ -1,0 +1,102 @@
+import { expect, test } from 'bun:test';
+import { snapshot } from '@/lib/tinygrad-results.ts';
+import { parsePullRequest, TinygradResults } from './tinygrad.ts';
+
+const body = `Other measurements: 55.0s
+| 8x AMD MI300X (\u0060--seed 42\u0060) | \u0060gfx942\u0060 (CDNA3) | \u0060DEV=AMD\u0060 (unthrottled) | **28.22s (0.47m)** | 2m 51s | **3.2795** (3.2811 raw) |
+| 6x AMD Radeon AI PRO R9700 (\u0060--seed 1234\u0060) | \u0060gfx1201\u0060 (RDNA4) | \u0060DEV=AMD AM_POWER_LIMIT=210\u0060 | **295.23s (4.92m)** | 6m 47s | **3.2770** (3.2787 raw) |`;
+const record = {
+	number: 45,
+	body,
+	state: 'open',
+	merged: false,
+	head: { sha: 'c'.repeat(40) },
+	updated_at: '2027-01-03T00:00:00Z',
+};
+
+test('reads the benchmark table, not the summary or the CLI wall time', () => {
+	const result = parsePullRequest(record, snapshot);
+	expect(result.scores).toEqual([
+		{
+			hardware: '8× MI300X',
+			seed: 42,
+			training: 28.22,
+			command: 171,
+			canonical: 3.2795,
+			raw: 3.2811,
+		},
+		{
+			hardware: '6× R9700 · 210 W',
+			seed: 1234,
+			training: 295.23,
+			command: 407,
+			canonical: 3.277,
+			raw: 3.2787,
+		},
+	]);
+	expect(result.scoreRevision).toBe(record.head.sha);
+});
+
+test('a commit without new benchmark numbers does not claim the previous measurements', () => {
+	const measured = parsePullRequest(record, snapshot);
+	const next = parsePullRequest(
+		{ ...record, head: { sha: 'a'.repeat(40) }, updated_at: '2027-01-04T00:00:00Z' },
+		measured
+	);
+	expect(next).toMatchObject({
+		head: 'a'.repeat(40),
+		scoreRevision: record.head.sha,
+		scoreDate: record.updated_at,
+	});
+});
+
+test('changed format at closure keeps last valid scores attributed to the correct revision', () => {
+	for (const text of [
+		body.replace('3.2811', 'missing'),
+		body.replace('gfx942', 'gfx1201'),
+		`${body}\n${body}`,
+		'',
+	]) {
+		const result = parsePullRequest({ ...record, body: text, state: 'closed' }, snapshot);
+		expect(result).toMatchObject({
+			state: 'closed',
+			stale: true,
+			scoreRevision: snapshot.head,
+			scores: snapshot.scores,
+			head: record.head.sha,
+		});
+	}
+});
+
+test('reads bootstrap one shared alarm and never restart synchronization after a merge', async () => {
+	let stored = snapshot;
+	let alarm: number | null = null;
+	const scheduled: number[] = [];
+	const results = new TinygradResults({
+		storage: {
+			kv: {
+				get: () => stored,
+				put: (_key, value) => {
+					stored = value;
+				},
+			},
+			getAlarm: () => Promise.resolve(alarm),
+			setAlarm: (at) => {
+				scheduled.push(at);
+				alarm = at;
+				return Promise.resolve();
+			},
+		},
+	});
+	await results.fetch();
+	await results.fetch();
+	expect(scheduled).toHaveLength(1);
+	stored = parsePullRequest({ ...record, merged: true, state: 'closed' }, snapshot);
+	alarm = null;
+	await results.alarm();
+	expect(await (await results.fetch()).json()).toMatchObject({
+		state: 'merged',
+		scoreRevision: record.head.sha,
+	});
+	expect(alarm).toBeNull();
+});

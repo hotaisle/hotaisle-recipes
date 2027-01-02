@@ -4,6 +4,7 @@ import redirects from '@/generated/redirects.json';
 import selections from '@/generated/selections.json';
 import { CLOUD_INIT_PATH } from '@/lib/fit-cloud-init.ts';
 import { MODEL_LOOKUP_PATH } from '@/lib/fit-models.ts';
+import { snapshot, upstreamFeed } from '@/lib/tinygrad-results.ts';
 import { framePath } from '@/metrics/google.ts';
 import { endpoint } from '@/metrics/protocol.ts';
 import type { MetricsEnv } from '@/metrics/worker.ts';
@@ -16,9 +17,11 @@ import type { ModelFitBindings } from './model-fit.ts';
 import { handleModelFit } from './model-fit.ts';
 
 export { ModelFitLimiter } from './model-fit-limiter.ts';
+export { TinygradResults } from './tinygrad.ts';
 
 interface Bindings extends ModelFitBindings, MetricsEnv {
 	ASSETS: FetcherLike;
+	TINYGRAD_RESULTS?: { getByName: (name: string) => FetcherLike };
 }
 interface Env {
 	Bindings: Bindings;
@@ -43,6 +46,12 @@ app.all('/private-inference/:file{.*\\.yaml}', bootFile);
 app.all(framePath, (c) => measurementFrame(c.req.raw));
 app.all(endpoint, (c) => handleMetrics(c.req.raw, c.env));
 app.all(MODEL_LOOKUP_PATH, (c) => handleModelFit(c.req.raw, c.env));
+app.get(
+	upstreamFeed,
+	(c) =>
+		c.env.TINYGRAD_RESULTS?.getByName('45').fetch('https://tinygrad.internal/') ??
+		Response.json(snapshot)
+);
 
 app.all('*', (c) => {
 	const url = new URL(c.req.url);

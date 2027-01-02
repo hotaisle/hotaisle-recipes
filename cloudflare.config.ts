@@ -43,8 +43,15 @@ export default defineConfig(({ mode }) => ({
 				exportName: 'ModelFitLimiter',
 				worker: name,
 			}),
+			TINYGRAD_RESULTS: bindings.durableObject({
+				exportName: 'TinygradResults',
+				worker: name,
+			}),
 		},
-		exports: { ModelFitLimiter: exports.durableObject({ storage: 'sqlite' }) },
+		exports: {
+			ModelFitLimiter: exports.durableObject({ storage: 'sqlite' }),
+			TinygradResults: exports.durableObject({ storage: 'sqlite' }),
+		},
 		observability: { enabled: true, logs: { enabled: true, invocationLogs: false } },
 	},
 }));
