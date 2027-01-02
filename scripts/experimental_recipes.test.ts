@@ -136,6 +136,10 @@ describe('local measurements', () => {
 			status: 'failed',
 			configuration: 1,
 			measuredAt: undefined,
+			throughput: undefined,
+			energy: undefined,
+			streaming: undefined,
+			validation: undefined,
 		};
 		const { history } = mergeMeasurements({ choice, experiments: [experiment], tests: [] });
 		expect(history.events.map((event) => event.status)).toEqual(['failed']);
