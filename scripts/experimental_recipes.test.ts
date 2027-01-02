@@ -118,6 +118,47 @@ describe('local measurements', () => {
 });
 
 describe('reviewed recipe publication', () => {
+	test('local example IDs retain checkpoint-specific launch and cloud-init safeguards', () => {
+		const result = Bun.spawnSync([
+			process.execPath,
+			'-e',
+			`
+			import assert from 'node:assert/strict';
+			import vllm from './src/data/recipes/vllm.json';
+			import { OPEN_QWEN4_MODEL, HY41_MODEL } from './src/lib/serving-recipes.ts';
+			import { PENANCE_MODEL } from './src/lib/penance.ts';
+			import { recipeCloudInitPath } from './src/lib/fit-cloud-init.ts';
+			const nemotron = 'nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-BF16';
+			const checkpoints = [OPEN_QWEN4_MODEL, PENANCE_MODEL, HY41_MODEL, nemotron];
+			for (const [i, checkpoint] of checkpoints.entries()) {
+				vllm.recipes[checkpoint + '-local'] = {
+					...vllm.recipes[checkpoint], source: 'huggingface', checkpoint, selectionId: 'local-' + i
+				};
+			}
+			const { fitExample } = await import('./src/worker/fit-examples.ts');
+			const { handleFitCloudInit } = await import('./src/worker/fit-cloud-init.ts');
+			async function cloudInit(id) {
+				const url = new URL(recipeCloudInitPath(id, 0), 'https://recipes.hotaisle.app');
+				const response = handleFitCloudInit(new Request(url), url.searchParams);
+				assert.equal(response.status, 200);
+				return response.text();
+			}
+			for (const checkpoint of checkpoints) {
+				const id = checkpoint + '-local';
+				const stock = fitExample(checkpoint);
+				const variant = fitExample(id);
+				assert.deepEqual(variant.commands, stock.commands);
+				assert.equal(variant.servedModelName, stock.servedModelName);
+				assert.equal(variant.testedAt, undefined);
+				if (checkpoint !== nemotron) {
+					assert.equal(await cloudInit(id), await cloudInit(checkpoint));
+				}
+			}
+		`,
+		]);
+		expect(result.exitCode, result.stderr.toString()).toBe(0);
+	});
+
 	test('adding a local variant preserves live and weights-only configuration URLs', () => {
 		// Build a fresh catalog without changing the shared JSON modules in this test process.
 		const result = Bun.spawnSync([
