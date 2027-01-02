@@ -142,13 +142,14 @@ export class TinygradResults {
 	private current() {
 		const saved = this.storage.kv.get(key);
 		// A deployment can include a more recent verified scorecard than the last alarm.
-		if (
-			!saved ||
-			(saved.state === 'open' && Date.parse(saved.updatedAt) < Date.parse(snapshot.updatedAt))
-		) {
-			return snapshot;
+		if (saved?.state !== 'open') {
+			return saved ?? snapshot;
 		}
-		return saved;
+		const age = Date.parse(snapshot.updatedAt) - Date.parse(saved.updatedAt);
+		// An older parser could store the new head with the previous score table.
+		return age > 0 || (age === 0 && saved.stale && saved.head === snapshot.head)
+			? snapshot
+			: saved;
 	}
 
 	async fetch() {

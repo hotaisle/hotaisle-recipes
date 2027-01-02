@@ -14,7 +14,7 @@
 			"at": "2027-01-02T20:35:37Z",
 			"configuration": 2,
 			"configurationLabel": "Offline snapshot · EAGLE",
-			"detail": "Same four GPUs and random inputs as the paired vLLM run. The 16-request warm-up took 52.14 s during kernel compilation. Like every warm-up, it is in the download but not the median. Streaming returned groups of tokens, so we report first visible text rather than per-token timing.",
+			"detail": "Same four GPUs and random inputs as the paired vLLM run. The 16-request warm-up took 52.14 s during kernel compilation. Like every warm-up, it is in the download but not the median. We measured time to first token, average time per subsequent token and gaps between chunks. Some chunks contained several tokens, so we can’t report individual token gaps.",
 			"launchSettings": {
 				"Remote model code": "enabled",
 				"Tensor parallelism": "4",

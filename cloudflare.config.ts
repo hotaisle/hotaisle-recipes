@@ -20,6 +20,8 @@ export default defineConfig(({ mode }) => ({
 				'/tinygrad',
 				'/tinygrad/*',
 				'/security',
+				'/docs',
+				'/docs/*',
 				'/import',
 				'/import/',
 				'/workbench',

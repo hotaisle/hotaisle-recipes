@@ -132,7 +132,10 @@ test('reads bootstrap one shared alarm and never restart synchronization after a
 		},
 	});
 	expect(await (await results.fetch()).json()).toEqual(snapshot);
-	await results.fetch();
+	stored = { ...snapshot, stale: true, scores: prior.scores };
+	expect(await (await results.fetch()).json()).toEqual(snapshot);
+	stored = { ...stored, updatedAt: record.updated_at };
+	expect(await (await results.fetch()).json()).toEqual(stored);
 	expect(scheduled).toHaveLength(1);
 	stored = parsePullRequest({ ...record, merged: true, state: 'closed' }, prior);
 	alarm = null;

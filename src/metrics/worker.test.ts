@@ -445,6 +445,19 @@ test('an untested replacement launcher does not attribute demand to an earlier t
 	}
 });
 
+test('copying measured settings records the interaction but not a launch', async () => {
+	const { submit, events, points } = capture();
+	await submit({
+		type: 'copy',
+		page: configuration,
+		id: 'copy-command',
+		selection: 'sglang-deepseek-r1-0528',
+		option: 'measured-recipe',
+	});
+	expect(points).toHaveLength(1);
+	expect(events).toEqual([]);
+});
+
 test('initializing embedded launch tools does not double-count a model view as a second recipe load', async () => {
 	const { submit, events } = capture();
 	const selection = 'sglang-deepseek-r1-0528';

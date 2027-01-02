@@ -24,6 +24,7 @@ export const copyOptions: Record<string, string[]> = {
 		'manual-all',
 		'manual-provision',
 		'manual-run',
+		'measured-recipe',
 		'release',
 		'inspect',
 		'chat',

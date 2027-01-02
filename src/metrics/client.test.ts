@@ -243,64 +243,71 @@ test('jumping to a comparison run after canonicalizing a model alias is not new 
 	}
 });
 
-test('tracks model aliases, visible offer pages and release copies without inventing an extra impression or launch', async () => {
-	const { doc, site, calls, click, close } = page('/models/deepseek-r1-0528?token=private');
-	try {
-		const canonical = '/models/deepseek-r1-0528/4/sglang/sglang-deepseek-r1-0528';
-		doc.head.innerHTML = `<link rel="canonical" href="${origin}${canonical}">`;
-		doc.body.innerHTML = `<article data-model="deepseek-r1-0528" data-selection="sglang-deepseek-r1-0528">
+test.each(['release', 'measured-recipe'])(
+	'tracks model aliases, visible offers and %s copies without inventing an extra impression or launch',
+	async (option) => {
+		const { doc, site, calls, click, close } = page('/models/deepseek-r1-0528?token=private');
+		try {
+			const canonical = '/models/deepseek-r1-0528/4/sglang/sglang-deepseek-r1-0528';
+			doc.head.innerHTML = `<link rel="canonical" href="${origin}${canonical}">`;
+			doc.body.innerHTML = `<article data-model="deepseek-r1-0528" data-selection="sglang-deepseek-r1-0528">
       <a href="${consoleUrl}?gpus=4" data-event="console">Rent</a>
-      <button data-event="copy-command" data-copy="release">Copy</button>
+      <button data-event="copy-command" data-copy="${option}">Copy</button>
     </article>`;
-		let show: (ratio: number) => void = () => {
-			throw new Error('Missing observer');
-		};
-		Object.assign(site, {
-			IntersectionObserver: class {
-				private target: Element | undefined;
+			let show: (ratio: number) => void = () => {
+				throw new Error('Missing observer');
+			};
+			Object.assign(site, {
+				IntersectionObserver: class {
+					private target: Element | undefined;
 
-				constructor(callback: (entries: object[]) => void) {
-					show = (ratio) => {
-						if (this.target) {
-							callback([
-								{
-									target: this.target,
-									isIntersecting: true,
-									intersectionRatio: ratio,
-								},
-							]);
-						}
-					};
-				}
+					constructor(callback: (entries: object[]) => void) {
+						show = (ratio) => {
+							if (this.target) {
+								callback([
+									{
+										target: this.target,
+										isIntersecting: true,
+										intersectionRatio: ratio,
+									},
+								]);
+							}
+						};
+					}
 
-				observe(target: Element) {
-					this.target = target;
-				}
+					observe(target: Element) {
+						this.target = target;
+					}
 
-				disconnect() {
-					this.target = undefined;
-				}
-			},
-		});
-		initializeMetrics(doc);
-		show(0.25);
-		show(0.75);
-		const button = doc.querySelector('button') as HTMLElement;
-		button.dispatchEvent(
-			new site.Event('hotaisle:command-copied', { bubbles: true }) as unknown as Event
-		);
-		click(doc.querySelector('a') as HTMLAnchorElement);
-		expect(calls.map((e) => e.type)).toEqual(['view', 'impression', 'copy', 'click']);
-		expect(calls[1]).toMatchObject({ gpu: '4', selection: 'sglang-deepseek-r1-0528' });
-		expect(calls[1]).not.toHaveProperty('visit');
-		expect(calls[2]).toMatchObject({ option: 'release' });
-		expect(calls[2]).not.toHaveProperty('visit');
-		expect(calls[3]).toMatchObject({ counted: 'rent_view', start: '1', visit: calls[0].visit });
-		expect(JSON.stringify(calls)).not.toContain('private');
-	} finally {
-		await close();
+					disconnect() {
+						this.target = undefined;
+					}
+				},
+			});
+			initializeMetrics(doc);
+			show(0.25);
+			show(0.75);
+			const button = doc.querySelector('button') as HTMLElement;
+			button.dispatchEvent(
+				new site.Event('hotaisle:command-copied', { bubbles: true }) as unknown as Event
+			);
+			click(doc.querySelector('a') as HTMLAnchorElement);
+			expect(calls.map((e) => e.type)).toEqual(['view', 'impression', 'copy', 'click']);
+			expect(calls[1]).toMatchObject({ gpu: '4', selection: 'sglang-deepseek-r1-0528' });
+			expect(calls[1]).not.toHaveProperty('visit');
+			expect(calls[2]).toMatchObject({ option });
+			expect(calls[2]).not.toHaveProperty('visit');
+			expect(calls[3]).toMatchObject({
+				counted: 'rent_view',
+				start: '1',
+				visit: calls[0].visit,
+			});
+			expect(JSON.stringify(calls)).not.toContain('private');
+		} finally {
+			await close();
+		}
 	}
-});
+);
 
 test('falls back from deferred quota failure and permits only predefined filter values', async () => {
 	const { doc, site, calls, close } = page();
