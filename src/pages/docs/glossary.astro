@@ -13,7 +13,7 @@ import { glossarySections } from '@/lib/glossary.ts';
   <DocsSearch item="term" placeholder="Try MFU, first token or FP8" />
   {glossarySections.map(({ id, title, entries }) => (
     <section aria-labelledby={id}>
-      <h2 id={id}>{title}</h2>
+      <h2 id={id} tabindex="-1">{title}</h2>
       <dl class="glossary-list">
         {entries.map(({ id, label, description, source }) => (
           <div id={id}>

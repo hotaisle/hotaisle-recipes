@@ -24,7 +24,7 @@ const study = selections['vllm-qwen-qwen3.8-2.4t-a95b-fp8'];
   <p>We test configurations on our own hardware and publish the results alongside the commands. Keeping earlier runs and failed attempts makes it possible to reproduce a baseline, spot a regression and measure whether a change helped.</p>
 
   <section aria-labelledby="start">
-    <h2 id="start">Run your first model</h2>
+    <h2 id="start" tabindex="-1">Run your first model</h2>
     <ol>
       <li><strong>Choose a model.</strong> Start with the <a href="/?tested=1#models">tested configurations</a>. If your checkpoint isn’t in the catalog, <a href="/import">import a model</a> to estimate the memory it needs.</li>
       <li><strong>Choose the GPU count and engine.</strong> Check the context length and number of simultaneous requests. Look up unfamiliar flags in <a href="/docs/settings">inference settings</a> and abbreviations in the <a href="/docs/glossary">glossary</a>.</li>
@@ -36,14 +36,14 @@ const study = selections['vllm-qwen-qwen3.8-2.4t-a95b-fp8'];
   </section>
 
   <section aria-labelledby="evidence">
-    <h2 id="evidence">What we tested</h2>
+    <h2 id="evidence" tabindex="-1">What we tested</h2>
     <p><strong>Tested</strong> refers to the recorded combination of model revision, engine build, settings and hardware. <strong>Nightly tested</strong> identifies a development build. A fix compiled from an upstream change may be missing from the latest release.</p>
     <p>A <strong>tested run</strong> in History is evidence for that run. If the current launcher has changed, or you change the settings, the earlier numbers don’t validate the new command. <strong>Results only</strong> means you can inspect the evidence, but there’s no reviewed launcher for that result.</p>
     <p>Check the date, configuration and validation notes, including failures. A successful response establishes that a check passed. It doesn’t establish accuracy on your own tasks or how the server will behave under sustained traffic. A missing value means we have no measurement for it.</p>
   </section>
 
   <section aria-labelledby="methodology">
-    <h2 id="methodology">How we benchmark</h2>
+    <h2 id="methodology" tabindex="-1">How we benchmark</h2>
     <p>Our standard inference test measures an already running server. We check readiness and the served model separately, then send requests from the same host over <code>127.0.0.1</code>. The timings include local HTTP, queueing, prompt processing and generation. They exclude setup, model loading and the network trip from your application.</p>
     <h3>Workload: 512 tokens in, 128 out</h3>
     <p>We run two passes. Each tries <a href="/docs/glossary#batch">batches</a> of 1, 16 and 64 simultaneous requests, in that order. At each load we discard one warm-up burst and measure three more. Batch 64 means we send 64 requests together. The engine decides how many run at once.</p>
@@ -60,7 +60,7 @@ const study = selections['vllm-qwen-qwen3.8-2.4t-a95b-fp8'];
   </section>
 
   <section aria-labelledby="estimates">
-    <h2 id="estimates">Cost, memory and MFU</h2>
+    <h2 id="estimates" tabindex="-1">Cost, memory and MFU</h2>
     <p><strong>Cost per million output tokens</strong> assumes you sustain the measured aggregate output rate for the whole rental. Divide the current hourly price of all the machines by 3,600, then multiply by the seconds it takes to produce one million tokens. We use VM pricing for 1, 2 or 4 GPUs and a bare-metal rate per 8 GPUs. Startup, idle time and rental minimums can increase the actual cost.</p>
     <p><strong>Memory fit</strong> accounts for weights, context held for simultaneous requests and space reserved for the engine. Longer prompts and more active requests generally increase the <a href="/docs/glossary#kv-cache">KV cache</a>. Some engines also replicate state across GPUs. A positive estimate of free space doesn’t prove that a build can load the model.</p>
     <p><strong>Model FLOPs utilization (MFU)</strong> estimates how much of the GPUs’ peak math capacity went to useful model work. We use the pinned model layout, counting the experts active per token. A 128-token completion needs the prompt pass, which produces the first token, and 127 further decode steps.</p>
@@ -68,7 +68,7 @@ const study = selections['vllm-qwen-qwen3.8-2.4t-a95b-fp8'];
   </section>
 
   <section aria-labelledby="compare">
-    <h2 id="compare">Compare runs</h2>
+    <h2 id="compare" tabindex="-1">Compare runs</h2>
     <p>Open History, choose Compare runs and match the workload and batch size first. Change one variable at a time. To isolate an engine update, keep the model revision, precision, GPU count, machine layout, context, cache policy, launch flags and prompt and output lengths fixed.</p>
     <p>Compare output tokens per second with output tokens per second. A rate that includes input tokens, a per-GPU rate and the speed of a single stream all answer different questions. Older short prompts, task-specific checks and InferenceX replays have their own workloads.</p>
     <p>In a sustained test, each client starts another request when one finishes. The run includes the time to fill and drain the queue. Its client count isn’t a burst size. Where a study uses sampled power, its energy per token is an estimate rather than a counter reading for the median burst.</p>
@@ -77,7 +77,7 @@ const study = selections['vllm-qwen-qwen3.8-2.4t-a95b-fp8'];
   </section>
 
   <section aria-labelledby="training">
-    <h2 id="training">Training runs</h2>
+    <h2 id="training" tabindex="-1">Training runs</h2>
     <p>The <a href="/training">tinygrad training recipe</a> starts from random weights. We check the final <a href="/docs/glossary#canonical-loss">canonical validation loss</a> against the target before comparing speed. Match the dataset, validation split, step schedule, seed and compiler cache. A shorter run that misses the target isn’t a faster way to reach it.</p>
     <p>Training time covers the update steps. Trainer time adds warm-up and validation. Python wall time also includes initialization, so a warm compiler cache can shorten that clock without speeding up the training steps. For cost, check the number of GPUs rented, including any left idle, and the minimum rental period.</p>
   </section>

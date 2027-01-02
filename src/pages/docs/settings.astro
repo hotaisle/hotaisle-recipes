@@ -34,7 +34,7 @@ const notes: Record<string, string> = {
     Raising it can speed up a batch without giving any request a longer context.
   </p>
   {settingGroups.map(({ id, name, settings }) => (
-    <section id={id} class="settings-group" aria-labelledby={`${id}-title`}>
+    <section id={id} class="settings-group" aria-labelledby={`${id}-title`} tabindex="-1">
       <h2 id={`${id}-title`}>{name}</h2>
       {notes[name] && <p>{notes[name]}</p>}
       <dl class="glossary-list settings-list">
