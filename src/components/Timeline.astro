@@ -24,8 +24,10 @@ const measured = events.filter(
 const { choice } = config;
 const report = config.history && runReport(config.history);
 function runId(event: HistoryEvent) {
-	const original = event.status === 'current' ? originalPublications.get(config.id) : undefined;
-	const { kind, engine, build, revision, gpu, at, configuration, workloadId } = original ?? event;
+	const original = originalPublications.get(config.id);
+	const identity =
+		original && original.configuration === event.configuration ? original.event : event;
+	const { kind, engine, build, revision, gpu, at, configuration, workloadId } = identity;
 	return `run-${kind}-${sha256(JSON.stringify([at, engine, build, revision, configuration, workloadId, gpu])).slice(0, 16)}`;
 }
 ---

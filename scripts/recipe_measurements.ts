@@ -1,0 +1,111 @@
+import { isDeepStrictEqual } from 'node:util';
+import type { ModelChoice } from '@/lib/fit-directory.ts';
+import type { FitHistory, HistoryEvent } from '@/lib/fit-history.ts';
+import { benchmarkRates, historyDate } from '@/lib/fit-history.ts';
+import type { ServingRecipe } from '@/lib/serving-recipes.ts';
+import { pinnedRevision } from '@/worker/recipe-commands.ts';
+import type { TestRun } from '@/worker/recipe-tests.ts';
+import { latestRecipeTest } from '@/worker/recipe-tests.ts';
+
+function checkConfiguration(history: FitHistory, run: HistoryEvent) {
+	const { configuration } = run;
+	if (
+		run.checkpoint !== history.checkpoint ||
+		configuration === undefined ||
+		!Number.isSafeInteger(configuration) ||
+		configuration < 1 ||
+		history.configurations?.[configuration] ||
+		history.events.some((event) => event.configuration === configuration)
+	) {
+		throw new Error(`Review configuration ${configuration} for ${history.selection}`);
+	}
+	return configuration;
+}
+
+function matchesBenchmark(recipe: ServingRecipe, run: HistoryEvent, tests: readonly TestRun[]) {
+	const revision = pinnedRevision(recipe.checkpoint);
+	const test = tests.find(
+		(entry) =>
+			entry.source === recipe.source &&
+			entry.testedAt === run.measuredAt &&
+			entry.command &&
+			latestRecipeTest([entry], recipe, revision)
+	);
+	return (
+		test?.benchmark &&
+		run.kind === 'catalog' &&
+		run.status === 'current' &&
+		run.revision === revision &&
+		run.build === test.testedVersion &&
+		run.engine === test.engine &&
+		run.gpu === `${test.gpus} × MI300X` &&
+		(test.precision === undefined || run.precision === test.precision) &&
+		typeof run.bareMetal === 'boolean' &&
+		run.bareMetal === test.benchmark.bareMetal &&
+		run.throughput?.length &&
+		isDeepStrictEqual(run.throughput, benchmarkRates(test.benchmark))
+	);
+}
+
+interface LocalMeasurements {
+	choice: Pick<ModelChoice, 'id' | 'checkpoint'>;
+	experiments?: HistoryEvent[];
+	imported?: FitHistory;
+	recipe?: ServingRecipe;
+	retests?: HistoryEvent[];
+	tests: readonly TestRun[];
+}
+
+export function mergeMeasurements({
+	choice,
+	imported,
+	recipe,
+	retests = [],
+	experiments = [],
+	tests,
+}: LocalMeasurements) {
+	const { id: selection, checkpoint } = choice;
+	const history: FitHistory = imported ?? { selection, checkpoint, events: [], comparisons: [] };
+	let current = history.events.find((event) => event.status === 'current');
+	let original: { configuration: number; event: HistoryEvent } | undefined;
+	for (const run of retests) {
+		const configuration = checkConfiguration(history, run);
+		if (
+			!recipe ||
+			recipe.checkpoint !== checkpoint ||
+			!run.measuredAt ||
+			!Number.isFinite(Date.parse(run.measuredAt)) ||
+			!Number.isFinite(Date.parse(run.at)) ||
+			(current &&
+				(run.at !== current.at ||
+					run.revision !== current.revision ||
+					run.engine !== current.engine ||
+					run.gpu !== current.gpu)) ||
+			(current?.measuredAt && Date.parse(run.measuredAt) <= Date.parse(current.measuredAt)) ||
+			!matchesBenchmark(recipe, run, tests)
+		) {
+			throw new Error(`Review retest for ${selection} at ${run.measuredAt}`);
+		}
+		if (current?.measuredAt) {
+			current.status = 'previous';
+		} else if (current) {
+			// The first measurement inherits the publication's original permalink, even after another retest.
+			original = { configuration, event: current };
+			history.events.splice(history.events.indexOf(current), 1);
+		}
+		current = run;
+		history.events.push(run);
+	}
+	if (retests.length && current?.measuredAt !== recipe?.testedAt) {
+		throw new Error(`Missing latest measurement for ${selection}`);
+	}
+	for (const run of experiments) {
+		checkConfiguration(history, run);
+		if (run.kind !== 'experiment' || run.status === 'current') {
+			throw new Error(`Review experiment ${selection} at ${run.at}`);
+		}
+		history.events.push(run);
+	}
+	history.events.sort((a, b) => Date.parse(historyDate(b)) - Date.parse(historyDate(a)));
+	return { history, original };
+}

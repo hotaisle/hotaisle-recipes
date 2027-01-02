@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
+import tests from '@/data/recipes/test-runs.json';
+import type { HistoryEvent } from '@/lib/fit-history.ts';
 import { formatThroughput, launchWarning } from '@/lib/serving-recipes.ts';
+import { fitExample } from '@/worker/fit-examples.ts';
 import {
 	calculatorChoices,
 	coverage,
@@ -8,6 +11,7 @@ import {
 	historicalRecipes,
 	histories,
 } from './recipe_history_site.ts';
+import { mergeMeasurements } from './recipe_measurements.ts';
 
 const BASH_DATA = /(?:\/Users\/|\/mnt\/|\/home\/|HF_TOKEN=[^\s"']|ssh-ed25519|Bearer )/u;
 const current = new Map(
@@ -16,6 +20,100 @@ const current = new Map(
 		events.filter((event) => event.status === 'current'),
 	])
 );
+
+function localMeasurement() {
+	const choice = { id: 'vllm-gpt-oss-20b', checkpoint: 'openai/gpt-oss-20b' };
+	const recipe = fitExample(choice.checkpoint);
+	const first = current.get(choice.id)?.[0];
+	const evidence = tests.find(
+		(run) => run.source === recipe?.source && run.testedAt === first?.measuredAt
+	);
+	if (!(recipe && first?.configuration && evidence?.command)) {
+		throw new Error('Missing GPT-OSS benchmark fixture');
+	}
+	return { choice, recipe, first: structuredClone(first), evidence };
+}
+
+describe('local measurements', () => {
+	test('a second retest retains the first measurement and its original publication link', () => {
+		const { choice, recipe, first, evidence } = localMeasurement();
+		const publication = {
+			...first,
+			configuration: undefined,
+			measuredAt: undefined,
+			workloadId: undefined,
+		};
+		const testedAt = '2030-01-01T00:00:00Z';
+		const next = { ...first, configuration: 100, measuredAt: testedAt };
+		const { history, original } = mergeMeasurements({
+			choice,
+			imported: {
+				selection: choice.id,
+				checkpoint: choice.checkpoint,
+				events: [publication],
+				comparisons: [],
+			},
+			recipe: { ...recipe, testedAt },
+			retests: [first, next],
+			tests: [evidence, { ...evidence, testedAt }],
+		});
+		expect(original).toEqual({ configuration: first.configuration, event: publication });
+		expect(
+			history.events.map(({ configuration, status, measuredAt }) => [
+				configuration,
+				status,
+				measuredAt,
+			])
+		).toEqual([
+			[100, 'current', testedAt],
+			[first.configuration, 'previous', evidence.testedAt],
+		]);
+	});
+
+	test('an experiment can precede the first stock test without certifying it', () => {
+		const { choice, recipe, first, evidence } = localMeasurement();
+		const experiment: HistoryEvent = {
+			...first,
+			kind: 'experiment',
+			status: 'failed',
+			configuration: 1,
+			measuredAt: undefined,
+		};
+		const { history } = mergeMeasurements({ choice, experiments: [experiment], tests: [] });
+		expect(history.events.map((event) => event.status)).toEqual(['failed']);
+		mergeMeasurements({
+			choice,
+			imported: history,
+			recipe,
+			retests: [first],
+			tests: [evidence],
+		});
+		expect(history.events.map((event) => event.status)).toEqual(['current', 'failed']);
+	});
+
+	test('first measurement requires matching command, hardware and rates', () => {
+		const { choice, recipe, first, evidence } = localMeasurement();
+		for (const command of [undefined, `${evidence.command} --enforce-eager`]) {
+			expect(() =>
+				mergeMeasurements({
+					choice,
+					recipe,
+					retests: [first],
+					tests: [{ ...evidence, command }],
+				})
+			).toThrow('Review retest');
+		}
+		const mismatches: HistoryEvent[] = [
+			{ ...first, bareMetal: !first.bareMetal },
+			{ ...first, throughput: [[1, '3.00']] },
+		];
+		for (const run of mismatches) {
+			expect(() =>
+				mergeMeasurements({ choice, recipe, retests: [run], tests: [evidence] })
+			).toThrow('Review retest');
+		}
+	});
+});
 
 describe('reviewed recipe publication', () => {
 	test.each(Array.from(experimentalRecipes))(

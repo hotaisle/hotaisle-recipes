@@ -4,7 +4,7 @@ import { PENANCE_MODEL } from '@/lib/penance.ts';
 import type { ServingBenchmark, ServingRecipe } from '@/lib/serving-recipes.ts';
 import { pinnedRevision } from '@/worker/recipe-commands.ts';
 
-interface TestRun {
+export interface TestRun {
 	benchmark?: ServingBenchmark;
 	checkpoint: string;
 	command?: string;

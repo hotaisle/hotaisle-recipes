@@ -1,5 +1,5 @@
 {
-	"sglang-qwen2-5-vl-3b-instruct": {
+	"sglang-qwen2-5-vl-3b-instruct": [{
 		"kind": "catalog",
 		"engine": "SGLang",
 		"build": "1.0.1",
@@ -202,8 +202,8 @@
 				}
 			]
 		}
-	},
-	"sglang-qwen2-5-vl-7b-instruct": {
+	}],
+	"sglang-qwen2-5-vl-7b-instruct": [{
 		"kind": "catalog",
 		"engine": "SGLang",
 		"build": "1.0.1",
@@ -406,8 +406,8 @@
 				}
 			]
 		}
-	},
-	"sglang-qwen3-coder-30b-a3b-instruct": {
+	}],
+	"sglang-qwen3-coder-30b-a3b-instruct": [{
 		"kind": "catalog",
 		"engine": "SGLang",
 		"build": "1.0.1",
@@ -613,8 +613,8 @@
 				}
 			]
 		}
-	},
-	"sglang-qwen3-coder-next-fp8": {
+	}],
+	"sglang-qwen3-coder-next-fp8": [{
 		"kind": "catalog",
 		"engine": "SGLang",
 		"build": "1.0.1",
@@ -820,8 +820,8 @@
 				}
 			]
 		}
-	},
-	"vllm-deepseek-v4-1-flash-1214-derisked-penance": {
+	}],
+	"vllm-deepseek-v4-1-flash-1214-derisked-penance": [{
 		"kind": "catalog",
 		"engine": "vLLM",
 		"build": "0.36.0+rocm101 (patched)",
@@ -1053,8 +1053,8 @@
 				}
 			]
 		}
-	},
-	"vllm-gpt-oss-20b": {
+	}],
+	"vllm-gpt-oss-20b": [{
 		"kind": "catalog",
 		"engine": "vLLM",
 		"build": "0.36.0",
@@ -1262,8 +1262,8 @@
 				}
 			]
 		}
-	},
-	"vllm-ministral-3-14b-instruct-2512": {
+	}],
+	"vllm-ministral-3-14b-instruct-2512": [{
 		"kind": "catalog",
 		"engine": "vLLM",
 		"build": "0.36.0",
@@ -1472,8 +1472,8 @@
 				}
 			]
 		}
-	},
-	"vllm-qwen3-6-27b": {
+	}],
+	"vllm-qwen3-6-27b": [{
 		"kind": "catalog",
 		"engine": "vLLM",
 		"build": "0.36.0",
@@ -1730,8 +1730,8 @@
 				}
 			]
 		}
-	},
-	"vllm-qwen3-6-35b-a3b-fp8": {
+	}],
+	"vllm-qwen3-6-35b-a3b-fp8": [{
 		"kind": "catalog",
 		"engine": "vLLM",
 		"build": "0.36.0",
@@ -1988,8 +1988,8 @@
 				}
 			]
 		}
-	},
-	"vllm-qwen3-8-27b-fp8": {
+	}],
+	"vllm-qwen3-8-27b-fp8": [{
 		"kind": "catalog",
 		"engine": "vLLM",
 		"build": "0.36.0",
@@ -2247,5 +2247,5 @@
 				}
 			]
 		}
-	}
+	}]
 }
