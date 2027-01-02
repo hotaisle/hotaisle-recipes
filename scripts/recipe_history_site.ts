@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { MODEL_PAGES } from '@/lib/fit-catalog.ts';
 import type { ModelChoice } from '@/lib/fit-directory.ts';
 import { groupDirectory, MODEL_CHOICES, MODEL_DIRECTORY } from '@/lib/fit-directory.ts';
 import type { FitHistory, HistoryEvent } from '@/lib/fit-history.ts';
@@ -6,6 +7,7 @@ import { historyDate } from '@/lib/fit-history.ts';
 import { recipeTools } from '@/lib/fit-tools.ts';
 import type { ServingRecipe } from '@/lib/serving-recipes.ts';
 import { ajaxRecipes } from '@/worker/ajax.ts';
+import { pinnedRevision } from '@/worker/recipe-commands.ts';
 import { ajaxLauncher } from './ajax/launcher.ts';
 import { withRecipeSecurity } from './recipe_security.ts';
 
@@ -53,6 +55,35 @@ for (const [selection, run] of Object.entries(retests)) {
 	const history = histories.find((row) => row.selection === selection);
 	const current = history?.events.find((event) => event.status === 'current');
 	const choice = MODEL_CHOICES.find((entry) => entry.id === selection);
+	if (!history && choice) {
+		// A first measurement in a public checkout has no imported sweep record.
+		const page = MODEL_PAGES.find((entry) => entry.checkpoint === choice.checkpoint);
+		const recipe = page?.recipes.find((entry) => entry.selection === choice.value)?.recipe;
+		if (
+			!recipe ||
+			run.kind !== 'catalog' ||
+			run.status !== 'current' ||
+			run.checkpoint !== recipe.checkpoint ||
+			run.revision !== pinnedRevision(recipe.checkpoint) ||
+			run.engine !== recipe.engine ||
+			run.gpu !== `${recipe.gpus} × MI300X` ||
+			!run.measuredAt ||
+			run.measuredAt !== recipe.testedAt ||
+			run.build !== recipe.testedVersion ||
+			!run.throughput?.length ||
+			run.configuration === undefined
+		) {
+			throw new Error(`Review first measurement for ${selection}`);
+		}
+		histories.push({
+			selection,
+			checkpoint: choice.checkpoint,
+			events: [run],
+			comparisons: [],
+		});
+		publication.coverage.standard += 1;
+		continue;
+	}
 	// The worker matches the full command, revision and hardware before exposing
 	// testedAt. Never apply the measurement to a replacement recipe.
 	if (
@@ -145,6 +176,11 @@ for (const [id, recipe] of ajaxRecipes) {
 }
 export const coverage = { ...publication.coverage, experimental: experimentalRecipes.size };
 const bySelection = new Map(histories.map(({ selection, events }) => [selection, events]));
+for (const choice of MODEL_CHOICES) {
+	if (choice.value !== choice.checkpoint && !bySelection.has(choice.id)) {
+		coverage.untested += 1;
+	}
+}
 
 function publishedChoice(choice: ModelChoice): ModelChoice {
 	const launch = experimentalRecipes.get(choice.id);

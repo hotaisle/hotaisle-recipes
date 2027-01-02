@@ -5,7 +5,7 @@ import sharp from 'sharp';
 import { configurations, defaultConfig, models } from '../src/catalog.ts';
 import { MODEL_PAGES } from '../src/lib/fit-catalog.ts';
 import { RECIPES, recipePath } from '../src/lib/inference-recipes.ts';
-import { origin } from '../src/site.ts';
+import { origin, repository } from '../src/site.ts';
 import { handleFitCloudInit } from '../src/worker/fit-cloud-init.ts';
 import { guideMarkdown } from './guide-markdown.ts';
 
@@ -26,6 +26,13 @@ const demos = ['/private-inference', ...RECIPES.map(recipePath)];
 const tinygrad = '/training/tinygrad';
 const trainingPaths = ['', '/1', '/2', '/4', '/4-of-8'].map((suffix) => tinygrad + suffix);
 const guides = ['security', 'import', 'models/trellis-3'] as const;
+const contributorGuides = ['AGENTS.md', 'docs/inference-benchmarks.md'];
+const contributorUrls = [repository, ...contributorGuides.map((path) => `${origin}/${path}`)];
+function verifyContributorLinks(document: string, path: string) {
+	for (const url of contributorUrls) {
+		assert(document.includes(`](${url})`), `Missing contributor link in ${path}: ${url}`);
+	}
+}
 const urls = new Set(
 	[
 		'/',
@@ -45,6 +52,8 @@ assert.equal(mapUrls.length, urls.size, 'Incorrect sitemap size or duplicate URL
 assert.deepEqual(new Set(mapUrls), urls, 'Sitemap differs from public configuration paths');
 const allRecipes = read('llms-full.txt');
 const summary = read('llms.txt');
+verifyContributorLinks(summary, 'llms.txt');
+verifyContributorLinks(allRecipes, 'llms-full.txt');
 for (const asset of ['/catalog.json', '/llms-full.txt', '/security']) {
 	assert(summary.includes(origin + asset), asset);
 }
@@ -128,6 +137,9 @@ for (const file of files) {
 		);
 	}
 }
+for (const path of contributorGuides) {
+	assert.equal(sums.get(path), sha(readFileSync(path)), `Missing or changed guide: ${path}`);
+}
 for (const { slug } of MODEL_PAGES) {
 	assert(sums.has(`models/${slug}/index.html`), `Missing legacy model ${slug}`);
 }
@@ -167,6 +179,7 @@ for (const model of index.models) {
 		const markdown = `recipes/${config.selection}.md`;
 		assert.equal(config.markdown, `${origin}/${markdown}`);
 		const document = read(markdown);
+		verifyContributorLinks(document, markdown);
 		for (const value of [config.url, config.manifest, config.sha256, config.access]) {
 			assert(
 				document.includes(value) && allRecipes.includes(value),
@@ -327,5 +340,5 @@ console.log(
 	`Verified ${models.length} models, ${entries.size} inference configurations, ${training.configurations.length} training setups, ${history.runs.length} training attempts and ${sums.size} public files`
 );
 console.log(
-	`Verified ${urls.size} canonical pages, ${entries.size + 1} Markdown recipes, ${demos.length} private inference pages and ${guides.length} Markdown guides`
+	`Verified ${urls.size} canonical pages, ${entries.size + 1} Markdown recipes, ${demos.length} private inference pages and ${guides.length + contributorGuides.length} Markdown guides`
 );

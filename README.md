@@ -33,7 +33,11 @@ Open [localhost:4188](http://localhost:4188). Astro serves the pages and forward
 
 ## Improve a recipe
 
+Start with [AGENTS.md](AGENTS.md) for a working example, the files to edit and the checks to run. For an AI-assisted change, open this checkout and ask: “Follow AGENTS.md to add or update `owner/model` for vLLM on one MI300X. Show me the generated command and checksums. Don’t rent a server or publish anything.”
+
 Start in [inference data](src/data/recipes/) or [training data](src/data/training/). For each measurement, record the model revision, GPU count, VM or bare metal, software versions and the exact launch arguments used for that run. If an older run is missing a setting, leave it unknown rather than copying the current recipe. Remove credentials and private logs before sharing.
+
+Follow the [inference benchmark checklist](docs/inference-benchmarks.md) for every run, including retests and experiments. Record average GPU power and joules per output token for each batch size. Check for missing measurements before releasing the machine.
 
 Use `bun run lint` to check formatting and lint rules with Ultracite and Biome. Run `bun run fix` to apply automatic fixes.
 

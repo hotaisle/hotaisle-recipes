@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import type { Configuration } from '@/catalog.ts';
 import { configurations } from '@/catalog.ts';
+import { contributorLinks } from '@/contributor-links.ts';
 import { launchWarning, recipeSummary } from '@/lib/serving-recipes.ts';
 import { PUBLISHER_CODE } from '@/lifecycle/safety.ts';
 import { trainingSteps } from '@/lifecycle/training.ts';
@@ -85,7 +86,7 @@ async function inferenceMarkdown(config: Configuration) {
 			'No measurement for this build. Older runs and published weight sizes do not establish fit or performance.'
 		);
 	}
-	sections.push(verification(files, !recipe));
+	sections.push(contributorLinks, verification(files, !recipe));
 	if (files.revision && files.revisionHref) {
 		sections.push(`- Model revision: [${files.revision}](${files.revisionHref})`);
 	}
