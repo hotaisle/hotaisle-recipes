@@ -147,12 +147,14 @@ for (const [id, recipe] of ajaxRecipes) {
 }
 export const coverage = { ...publication.coverage, experimental: experimentalRecipes.size };
 // Enrich imported measurements, new retests and independent experiments identically.
-for (const { events } of histories) {
-	// A single-server sweep never attempted these launches. Keep its raw coverage,
-	// but don't count a hardware eligibility check as an execution.
+for (const history of histories) {
+	const { events } = history;
+	// Preserve links and downloadable evidence without counting a hardware check as a run.
 	for (let index = events.length - 1; index >= 0; index -= 1) {
 		const event = events[index];
 		if (event.status === 'skipped' && event.blocker === 'multiNode') {
+			history.eligibility ??= [];
+			history.eligibility.unshift(event);
 			events.splice(index, 1);
 			continue;
 		}

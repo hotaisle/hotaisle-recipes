@@ -108,8 +108,15 @@ function cacheBytesPerRequest(model: RecipeLayout, context: number, gpus: number
 
 type Workload = Pick<FitSettings, 'context' | 'sequences' | 'engine'>;
 
-export function memoryFor(model: RecipeLayout, weights: number, settings: Workload, gpus: number) {
-	const cache = (cacheBytesPerRequest(model, settings.context, gpus) * settings.sequences) / GB;
+export function memoryFor(
+	model: RecipeLayout,
+	weights: number,
+	settings: Workload,
+	gpus: number,
+	tensor = gpus
+) {
+	// Layers are already counted across all pipeline stages. Only TP replicates KV heads.
+	const cache = (cacheBytesPerRequest(model, settings.context, tensor) * settings.sequences) / GB;
 	const capacity = gpus * GPU_GB;
 	const reserve = gpus * ENGINES[settings.engine].reserve;
 	const remaining = capacity - reserve - weights - cache;

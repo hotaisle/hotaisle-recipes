@@ -3,6 +3,7 @@ import { configurations, defaultConfig, models } from './catalog.ts';
 import shortcuts from './generated/redirects.json';
 import selections from './generated/selections.json';
 import { catalogHardware } from './lib/fit-search.ts';
+import { recipeMemory } from './lib/recipe-memory.ts';
 import { resolveLink } from './routing.ts';
 import { origin } from './site.ts';
 
@@ -40,9 +41,23 @@ test('Qwen FP8 has one two-server setup with distinct recipe, import and results
 	expect(imported?.path).toContain('/inspect/');
 	expect(imported?.recipe).toBeUndefined();
 	expect(imported?.history?.events.some((run) => run.sustained)).toBeTrue();
+	expect(imported?.history?.eligibility).toMatchObject([
+		{ kind: 'historical', blocker: 'multiNode', status: 'skipped' },
+	]);
 	for (const { history } of model.configs) {
 		expect(history?.events.some((run) => run.blocker === 'multiNode')).toBeFalse();
 	}
+});
+
+test('the SGLang pipeline reserves 16 GPUs but only replicates KV heads across TP8', () => {
+	const recipe = configurations.find(({ id }) => id === 'sglang-qwen3-8-2-4t-a95b-fp8')?.recipe;
+	if (!recipe) {
+		throw new Error('Missing distributed SGLang recipe');
+	}
+	const fit = recipeMemory(recipe, 8192, 48);
+	expect(fit?.capacity).toBe(3072);
+	expect(fit?.cache).toBeCloseTo(102.3, 1);
+	expect(fit?.remaining).toBeGreaterThan(0);
 });
 
 test('every saved selection and original guide setting restores the same model', () => {

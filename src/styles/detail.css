@@ -474,6 +474,10 @@
 #compare {
 	margin-top: 1rem;
 }
+.eligibility:not(:target) {
+	display: none;
+}
+.eligibility,
 .timeline > li {
 	scroll-margin-top: 1.8rem;
 }

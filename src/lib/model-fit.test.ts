@@ -8,11 +8,38 @@ import {
 	mi300xRental,
 	parseSettings,
 } from '@/lib/model-fit.ts';
+import { recipeMemory } from '@/lib/recipe-memory.ts';
+import { buildRecipe } from '@/worker/vllm-recipes.ts';
 
 const [model] = FIT_MODELS;
 const defaults = { context: 8192, sequences: 4, precision: 'bf16', engine: 'vllm' } as const;
 
 describe('MI300X inference estimates', () => {
+	test('vLLM pipeline stages share weights, while data replicas need full copies', () => {
+		const estimate = (parallelism: string) => {
+			const args = ['vllm', 'serve', 'Qwen/Qwen3-8B', '-tp', '8', parallelism, '2'];
+			const recipe = buildRecipe(
+				{
+					deploy_type: 'multi_node',
+					node_count: 2,
+					head_argv: args,
+					worker_argvs: [[...args, '--headless']],
+					env: {},
+				},
+				'https://recipes.vllm.ai/'
+			);
+			recipe.memory = { layout: model, weightBytes: 100 * GB, revision: 'a'.repeat(40) };
+			return recipeMemory(recipe, 32_768, 4);
+		};
+		const pipeline = estimate('--pipeline-parallel-size');
+		const replicas = estimate('-dp');
+		expect(pipeline?.capacity).toBe(3072);
+		expect(pipeline?.cache).toBeCloseTo(10.737_418_24 * 4);
+		expect(replicas?.cache).toBe(pipeline?.cache);
+		expect(pipeline?.weights).toBe(100);
+		expect(replicas?.weights).toBe(200);
+	});
+
 	test('prices both eight-GPU servers for the full minimum rental', () => {
 		const rental = mi300xRental(8, 2);
 		expect(rental?.rate).toBe('$54.24/hr');

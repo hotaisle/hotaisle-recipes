@@ -35,7 +35,7 @@ export interface RecipeSnapshot {
 }
 
 export function recipeMemory(
-	{ memory, engine, commands, gpus }: ServingRecipe,
+	{ memory, engine, commands, gpus, distributed }: ServingRecipe,
 	context = DEFAULT_CONTEXT,
 	sequences = DEFAULT_SEQUENCES
 ): MemoryEstimate | undefined {
@@ -48,10 +48,12 @@ export function recipeMemory(
 		engine: engine === 'SGLang' ? 'sglang' : 'vllm',
 	};
 	const weights = memory.weightBytes / GB;
-	// The distributed recipe fixes the world size. Include every rank's cache and reserve.
-	return commands.length > 1 && gpus
-		? memoryFor(memory.layout, weights, settings, gpus)
-		: estimateMemory(memory.layout, weights, settings);
+	if (commands.length > 1 && gpus) {
+		// Requests are split between data replicas, but each replica holds its own weights.
+		const { tensor = gpus, replicas = 1 } = distributed ?? {};
+		return memoryFor(memory.layout, weights * replicas, settings, gpus, tensor);
+	}
+	return estimateMemory(memory.layout, weights, settings);
 }
 
 export function memorySummary({ memory }: ServingRecipe, fit?: MemoryEstimate) {
@@ -101,7 +103,7 @@ export function memoryExplanation({ checkpoint, memory, commands }: ServingRecip
 	return 'This estimate assumes text requests and all weights on GPU. The recipe may use different settings or more GPUs for throughput.';
 }
 
-export function recipeAssumptions({ engine, memory, commands }: ServingRecipe) {
+export function recipeAssumptions({ engine, memory, commands, distributed }: ServingRecipe) {
 	const layout = memory?.layout;
 	let cache =
 		'We count BF16 keys and values for the full context. Sliding windows can reduce usage.';
@@ -115,9 +117,15 @@ export function recipeAssumptions({ engine, memory, commands }: ServingRecipe) {
 			'Each GPU holds a copy of the compressed BF16 cache, including index storage where applicable.';
 	}
 	const { note } = engine === 'SGLang' ? ENGINES.sglang : ENGINES.vllm;
-	const sizing =
+	let sizing =
 		commands.length > 1
 			? 'We use the GPU count in the distributed recipe, including a reserve on every GPU.'
 			: 'We show the smallest compatible tensor-parallel layout on one machine, or the largest if none fits.';
+	if (distributed) {
+		sizing += ` We calculate cache replication at tensor parallel size ${distributed.tensor}.`;
+		if (distributed.replicas > 1) {
+			sizing += ` We budget for ${distributed.replicas} copies of the weights.`;
+		}
+	}
 	return `We use the published weight size in decimal GB and assume each request fills its context. ${cache} ${note} ${sizing} Unpacking weights, images and speculative decoding can require more memory.`;
 }

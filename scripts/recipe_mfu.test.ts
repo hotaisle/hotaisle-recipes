@@ -121,6 +121,31 @@ describe('two-server inference measurements', () => {
 		expect(repeats[0].workloadId).not.toBe(repeats[1].workloadId);
 	});
 
+	test('streaming repeats must match prompts at each shared concurrency, not just the seed', () => {
+		const run = measured(2);
+		const { sustained } = run;
+		if (!sustained) {
+			throw new Error('Missing streaming sweep');
+		}
+		const { 768: point } = sustained.points;
+		const publish = (inputSha256: string) =>
+			mergeMeasurements({
+				choice: { id, checkpoint: run.checkpoint },
+				tests: [],
+				experiments: [
+					run,
+					{
+						...run,
+						configuration: 30,
+						throughput: [[768, '2,855.12']],
+						sustained: { ...sustained, points: { 768: { ...point, inputSha256 } } },
+					},
+				],
+			});
+		expect(publish(point.inputSha256).history.events).toHaveLength(2);
+		expect(() => publish(sustained.points[64].inputSha256)).toThrow('Review streaming prompts');
+	});
+
 	test('counts all 16 GPUs, not 8 per host or one GPU per client', () => {
 		const sweep = measured(2);
 		const repeat = measured(3);

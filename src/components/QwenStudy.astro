@@ -10,7 +10,9 @@ interface Props {
 }
 const { config } = Astro.props;
 const { engine, history, current } = config;
-const measured = history?.events.find(({ studyRun }) => studyRun?.id === 'sg2' || studyRun?.id === 'at4');
+const measured = history?.events.find(
+	({ studyRun }) => studyRun?.id === 'sg2' || studyRun?.id === 'at4'
+);
 const rate = measured?.throughput?.find(([count]) => count === 64)?.[1];
 const mfu = formatMfu(measured?.mfu?.[64]);
 const { runs, findings, downloads, nextTests, research } = study;

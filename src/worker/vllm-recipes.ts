@@ -141,14 +141,17 @@ function numericFlag(args: string[], names: string[], fallback: number) {
 	return value;
 }
 
-function gpuCount(args: string[]) {
+function gpuLayout(args: string[], multiNode: boolean) {
 	if (args.includes('--omni')) {
-		return numericFlag(args, ['--num-gpus'], 0) || null;
+		return { gpus: numericFlag(args, ['--num-gpus'], 0) || null };
 	}
 	const tensor = numericFlag(args, ['--tensor-parallel-size', '-tp'], 1);
 	const pipeline = numericFlag(args, ['--pipeline-parallel-size', '-pp'], 1);
-	const data = numericFlag(args, ['--data-parallel-size', '-dp'], 1);
-	return tensor * pipeline * data;
+	const replicas = numericFlag(args, ['--data-parallel-size', '-dp'], 1);
+	return {
+		gpus: tensor * pipeline * replicas,
+		distributed: multiNode ? { tensor, replicas } : undefined,
+	};
 }
 
 function quote(value: string) {
@@ -257,7 +260,7 @@ export function buildRecipe(
 	const checkPort = router ? DEFAULT_PORT : port;
 	const image = nodes.length === 1 && data.docker_image ? data.docker_image : '';
 	requireRecipe(typeof image === 'string' && (!image || IMAGE.test(image)));
-	const gpus = gpuCount(head);
+	const { gpus, distributed } = gpuLayout(head, nodes.length > 1);
 	const servedModelName = SERVED_NAMES.get(head[2]);
 	if (servedModelName) {
 		// vLLM accepts multiple names. Keep one reviewed ID, never an arbitrary alias.
@@ -297,6 +300,7 @@ export function buildRecipe(
 		port: checkPort,
 		checkCommand: checkModels(checkPort),
 		gpus,
+		distributed,
 		runtime,
 		trustRemoteCode: nodes.some((args) =>
 			args.some((arg) => optionName(arg) === '--trust-remote-code')

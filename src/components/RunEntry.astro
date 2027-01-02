@@ -4,12 +4,12 @@ import { runDate } from '@/lib/run-date.ts';
 import type { TimelineDate } from '@/lib/timeline.ts';
 
 interface Props {
-	id: string;
 	configuration?: number;
 	date: TimelineDate;
+	failed: boolean;
+	id: string;
 	label: string;
 	success: boolean;
-	failed: boolean;
 }
 const { id, configuration, date, label, success, failed } = Astro.props;
 const utc = runDate(date.at);

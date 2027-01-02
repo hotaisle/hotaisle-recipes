@@ -176,6 +176,25 @@ function validExperiment(run: HistoryEvent) {
 	return !standard || completeSweep(run);
 }
 
+// The streaming protocol permits partial sweeps. Only shared load levels must agree.
+// Keep the published workload IDs (also used in run links) stable.
+function validateStreamPrompts(history: FitHistory) {
+	const prompts = new Map<string, string>();
+	for (const { workloadId, sustained } of history.events) {
+		if (sustained?.protocol !== 'stream') {
+			continue;
+		}
+		for (const [count, { inputSha256 }] of Object.entries(sustained.points)) {
+			const key = `${workloadId}:${count}`;
+			const previous = prompts.get(key);
+			if (!inputSha256 || (previous && previous !== inputSha256)) {
+				throw new Error(`Review streaming prompts for ${history.selection} at ${key}`);
+			}
+			prompts.set(key, inputSha256);
+		}
+	}
+}
+
 interface LocalMeasurements {
 	choice: Pick<ModelChoice, 'id' | 'checkpoint'>;
 	experiments?: HistoryEvent[];
@@ -235,6 +254,7 @@ export function mergeMeasurements({
 		}
 		history.events.push(run);
 	}
+	validateStreamPrompts(history);
 	history.events.sort((a, b) => Date.parse(historyDate(b)) - Date.parse(historyDate(a)));
 	return { history, original };
 }

@@ -73,16 +73,26 @@ for (const candidate of configs) {
 	const shape = candidate.hardware;
 	if (shape.nodes > 1) {
 		const label = `${shape.nodes} × ${shape.gpu}-GPU ${shape.gpu === 8 ? 'bare metal' : 'VM'}`;
-		if (!clusters.has(label)) clusters.set(label, candidate);
+		if (!clusters.has(label)) {
+			clusters.set(label, candidate);
+		}
 	} else if (!byGpu.has(shape.gpu)) {
 		byGpu.set(shape.gpu, candidate);
 	}
-	if (shape.gpu === gpus && shape.nodes === nodes && candidate.engine && !byEngine.has(candidate.engine)) {
+	if (
+		shape.gpu === gpus &&
+		shape.nodes === nodes &&
+		candidate.engine &&
+		!byEngine.has(candidate.engine)
+	) {
 		byEngine.set(candidate.engine, candidate);
 	}
 }
-const variants = configs.filter((candidate) =>
-	candidate.hardware.gpu === gpus && candidate.hardware.nodes === nodes && (!gpus || candidate.engine === engine)
+const variants = configs.filter(
+	(candidate) =>
+		candidate.hardware.gpu === gpus &&
+		candidate.hardware.nodes === nodes &&
+		(!gpus || candidate.engine === engine)
 );
 const variantPrefix = /^[ ·]+/u;
 function configLabel(candidate: Configuration) {

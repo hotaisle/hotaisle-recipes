@@ -287,6 +287,7 @@ export interface FitHistory {
 		| { label: string; source: RevisionSource; gpu?: string; workload?: string }
 	)[];
 	configurations?: Record<number, string[]>;
+	eligibility?: HistoryEvent[];
 	events: HistoryEvent[];
 	selection: string;
 }

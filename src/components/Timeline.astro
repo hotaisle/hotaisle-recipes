@@ -60,6 +60,9 @@ function runId(event: HistoryEvent) {
 {measured > 0 && <div id="compare" hidden data-path={config.path} data-checkpoint={choice.checkpoint} data-version={choice.testedVersion} data-tested-launcher={!!choice.benchmarks?.testedLauncher}>
   <div id="fit-history" class="@container text-sm wrap-anywhere"><HistoryMeasurements/></div>
 </div>}
+{config.history?.eligibility?.map(event => (
+  <p id={runId(event)} class="explain eligibility"><strong>{event.workload}:</strong> {event.detail}</p>
+))}
 {!events.length && <p class="explain">No recorded runs for this configuration.</p>}
 <ol class="timeline" data-timeline>
   {events.map(event => {
