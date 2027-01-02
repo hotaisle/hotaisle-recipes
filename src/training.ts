@@ -22,7 +22,7 @@ if (!recordedRevision) {
 export const revision = recordedRevision;
 const runs = [...history.runs, ...replication.runs];
 export const attempts = runs.toReversed();
-export const [experiment] = replication.artifacts;
+export const [originalRunner, diagnosticPatch, rocm721Patch, experiment] = replication.artifacts;
 export const replicationNotes = replication.notes;
 function readMetric(attempt: (typeof runs)[number]) {
 	return (key: string) => {
@@ -33,18 +33,38 @@ function readMetric(attempt: (typeof runs)[number]) {
 		return entry.value;
 	};
 }
-export const replications = replication.runs.map((attempt) => {
-	const metric = readMetric(attempt);
-	return {
-		hardware: attempt.variant,
-		seed: attempt.seed,
-		training: metric('trainTime'),
-		command: metric('cliWallTime'),
-		raw: metric('rawValidationLoss'),
-		canonical: metric('canonicalValidationLoss'),
-		samples: attempt.evidence.gpuSamples,
-		status: attempt.status,
-	};
+const commits = [...new Set(replication.runs.map(({ reference }) => reference.head))].reverse();
+export const replications = commits.map((commit) => {
+	const trials = replication.runs.filter(({ reference }) => reference.head === commit);
+	const seeds = [...new Set(trials.map(({ seed }) => seed))];
+	const scores = seeds.flatMap((seed) => {
+		const matches = trials.filter((trial) => trial.seed === seed);
+		const { reported } = matches[0].reference;
+		return [
+			...matches.toReversed().map((attempt) => {
+				const metric = readMetric(attempt);
+				return {
+					hardware: attempt.variant,
+					seed,
+					training: metric('trainTime'),
+					command: metric('cliWallTime'),
+					raw: metric('rawValidationLoss'),
+					canonical: metric('canonicalValidationLoss'),
+					samples: attempt.evidence.gpuSamples,
+				};
+			}),
+			{
+				hardware: 'geohot',
+				seed,
+				training: reported.trainTime,
+				command: reported.cliWallTime,
+				raw: reported.rawValidationLoss,
+				canonical: reported.canonicalValidationLoss,
+				samples: null,
+			},
+		];
+	});
+	return { commit, scores, seeds };
 });
 export const trainingTokens = parameters.stages.reduce(
 	(sum, stage) => sum + stage.steps * stage.batchTokens,
@@ -205,12 +225,16 @@ export const manifestBody = `${JSON.stringify(
 		configurations: training,
 		experiment: {
 			source: upstreamSource,
-			commit: replication.revisions[0].engine.commit,
+			commit: replications[0].commit,
 			runner: experiment,
+			earlier: {
+				commit: replications[1].commit,
+				runner: originalRunner,
+				rocm721Patch,
+				diagnosticPatch,
+			},
 			gpus: 8,
-			commands: replication.workloads.map(
-				({ parameters: { seed } }) => `bash experiment.sh ${seed}`
-			),
+			commands: replications[0].seeds.map((seed) => `bash experiment.sh ${seed}`),
 			upstreamFeed,
 		},
 		artifacts,

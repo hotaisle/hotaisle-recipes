@@ -100,7 +100,7 @@ const stamp = timelineDates('UTC');
       const passed = status === 'passed';
       const label = system.bareMetal ? (system.accelerator.count === 4 ? '4 of 8 bare metal' : '8× bare metal') : system.accelerator.count + '× VM';
       return <RunEntry id={id} date={stamp(attempt.testedAt)} label={status} success={passed} failed={!passed}>
-        <h4>{label}{'variant' in attempt && ` · ${attempt.variant} · seed ${attempt.seed}`}</h4>
+        <h4>{label}{'variant' in attempt && ` · ${attempt.reference.head.slice(0,8)} · ${attempt.variant} · seed ${attempt.seed}`}</h4>
         {attempt.reason && <p>{attempt.reason}</p>}
         {passed && <p>Training: {metric('trainTime')?.toFixed(2)} s. Canonical loss: {metric('canonicalValidationLoss')?.toFixed(4)}.</p>}
         <p>{evidence.testsPassed} upstream tests passed. {evidence.testsSkipped} mixed-precision cases skipped on gfx942.</p>

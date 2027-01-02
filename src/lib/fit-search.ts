@@ -75,7 +75,7 @@ export function catalogHardware(options: CatalogOption[]) {
 }
 
 export function isTestedStatus(status: string) {
-	return status === 'Tested' || status === 'Nightly tested';
+	return status === 'Tested' || status === 'Nightly tested' || status === 'Tested run';
 }
 
 export function catalogFilter(query: string, gpu: string, engine: string, testedOnly: boolean) {

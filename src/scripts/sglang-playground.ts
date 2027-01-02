@@ -47,9 +47,9 @@ export function clearSglangParams(params: URLSearchParams) {
 
 function showControl(field: HTMLSelectElement | HTMLInputElement, visible: boolean) {
 	field.disabled = !visible;
-	const label = field.closest('label');
-	if (label) {
-		label.hidden = !visible;
+	const wrapper = field.closest<HTMLElement>('[data-playground-field]') ?? field.closest('label');
+	if (wrapper) {
+		wrapper.hidden = !visible;
 	}
 }
 

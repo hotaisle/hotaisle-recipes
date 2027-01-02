@@ -27,6 +27,8 @@ import {
 	measurementDate,
 	POWER_HEADER,
 	testedNightly,
+	validationTitle,
+	workloadDescription,
 } from '@/lib/fit-history.ts';
 import { groupBy, trendGroups, workloadKey } from '@/lib/fit-trends.ts';
 import { formatMfu, MFU_HEADER, MFU_METHOD } from '@/lib/mfu.ts';
@@ -36,7 +38,7 @@ import { configurationReport } from '@/lib/run-settings.ts';
 import type { TimelineDate } from '@/lib/timeline.ts';
 import { timelineDates } from '@/lib/timeline.ts';
 import { showComparison } from '@/scripts/fit-comparison.ts';
-import { element } from '@/scripts/fit-element.ts';
+import { element, metricLink } from '@/scripts/fit-element.ts';
 import { appendRevision } from '@/scripts/fit-revision.ts';
 import { rememberDisclosure, replaceLink, setOption, sharedOption } from '@/scripts/fit-url.ts';
 import { showValidation } from '@/scripts/fit-validation.ts';
@@ -71,6 +73,27 @@ const FILTERS: [string, (event: HistoryEvent) => boolean][] = [
 const CONTEXT = new Intl.NumberFormat('en-US');
 const STREAM_HEADERS = ['Metric', 'n', ...PERCENTILES];
 
+const columnHelp = new Map([
+	[BATCH_HEADER, 'batch'],
+	[COST_HEADER, 'cost'],
+	[ENERGY_HEADER, 'energy'],
+	[POWER_HEADER, 'power'],
+	['Concurrent requests', 'concurrency'],
+	['GPU busy', 'gpu-busy'],
+	['Sampled GPU W', 'power'],
+	['Est. J/token', 'energy'],
+	['p95 first text', 'first-text'],
+	['p95 completion', 'e2e'],
+	['p95 time/token', 'tpot'],
+	['p50', 'p50'],
+	['p90', 'p90'],
+	[MFU_HEADER, 'mfu'],
+	['Output tokens/s', 'tps'],
+	['Output tokens/s/GPU', 'tps'],
+	['p95', 'p95'],
+	['p99', 'p99'],
+]);
+
 function measurementTable(doc: Document, columns: string[], name: string) {
 	const scroll = doc.createElement('div');
 	scroll.className = 'benchmark-table';
@@ -83,7 +106,8 @@ function measurementTable(doc: Document, columns: string[], name: string) {
 	for (const label of columns) {
 		const header = doc.createElement('th');
 		header.scope = 'col';
-		header.textContent = label;
+		const term = columnHelp.get(label);
+		header.append(term ? metricLink(doc, term, label) : label);
 		headings.append(header);
 	}
 	return { scroll, table, body: table.createTBody() };
@@ -263,7 +287,10 @@ function streamingKey(doc: Document, { points, schedulerPollMs }: StreamingMeasu
 	key.className = STREAM_NOTE_CLASS;
 	if (points.some(({ ttftMs }) => ttftMs)) {
 		key.append(
-			'TTFT is time to the first token. TPOT averages time per output token after it. '
+			metricLink(doc, 'ttft', 'TTFT'),
+			' is time to the first token. ',
+			metricLink(doc, 'tpot', 'TPOT'),
+			' averages time per output token after it. '
 		);
 	}
 	if (points.some(({ firstTextMs }) => firstTextMs)) {
@@ -525,13 +552,14 @@ function runNotes(
 		line(event.detail, 'text-base');
 	}
 	if (event.mfuUnavailable) {
-		line(`MFU unavailable: ${event.mfuUnavailable}.`);
+		line('').append(metricLink(doc, 'mfu', 'MFU'), ` unavailable: ${event.mfuUnavailable}.`);
 	}
 	if (event.measuredAt && event.at !== event.measuredAt) {
 		line('Published ').append(timestamp(doc, event.at));
 	}
-	if (!(grouped || summarized) && event.workload && event.workload !== event.validation?.task) {
-		line(event.workload);
+	const workload = workloadDescription(event);
+	if (!(grouped || summarized) && workload) {
+		line(workload);
 	}
 	if (event.validation) {
 		const { task, facts } = event.validation;
@@ -539,7 +567,10 @@ function runNotes(
 			showValidation(row, event.validation);
 		} else if (facts.length) {
 			const checks = facts.map(([name, value]) => `${name}: ${value}`);
-			line(`${task} · ${checks.join(' · ')}`, 'text-muted-foreground tabular-nums');
+			line(
+				`${validationTitle(event.validation)}: ${checks.join(' · ')}`,
+				'text-muted-foreground tabular-nums'
+			);
 		} else if (task !== 'Chat') {
 			line(`${task} check passed`);
 		}
@@ -701,7 +732,11 @@ function configurationName(event?: HistoryEvent) {
 	return (event && runOrigin(event)) || 'Earlier build';
 }
 
-function appendSettings(target: HTMLElement, settings: [string, string][]) {
+function appendSettings(
+	target: HTMLElement,
+	settings: [string, string][],
+	help: Map<string, HTMLAnchorElement>
+) {
 	if (!settings.length) {
 		return;
 	}
@@ -712,9 +747,18 @@ function appendSettings(target: HTMLElement, settings: [string, string][]) {
 	for (const [label, value] of settings) {
 		const term = doc.createElement('dt');
 		term.className = 'text-muted-foreground';
-		term.textContent = label;
+		term.append(help.get(label)?.cloneNode(true) ?? label);
 		const definition = doc.createElement('dd');
-		appendConfiguration(definition, value, label);
+		if (label === 'Flags') {
+			for (const flag of value.split(' ')) {
+				definition.append(
+					definition.hasChildNodes() ? ' ' : '',
+					help.get(flag)?.cloneNode(true) ?? flag
+				);
+			}
+		} else {
+			appendConfiguration(definition, value, label);
+		}
 		facts.append(term, definition);
 	}
 	target.append(facts);
@@ -738,6 +782,12 @@ function showConfigurations(
 	}
 	details.hidden = false;
 	const doc = details.ownerDocument;
+	const help = new Map<string, HTMLAnchorElement>();
+	for (const link of doc.querySelectorAll<HTMLAnchorElement>(
+		'.timeline .run-facts a.docs-help'
+	)) {
+		help.set(link.textContent, link);
+	}
 	const add = (name: string | Node) => {
 		const row = doc.createElement('div');
 		const term = doc.createElement('dt');
@@ -755,7 +805,7 @@ function showConfigurations(
 		title.className = 'font-medium';
 		appendConfiguration(title, configurationName(event));
 		description.append(title);
-		appendSettings(description, differences);
+		appendSettings(description, differences, help);
 		if (note) {
 			const message = doc.createElement('p');
 			message.className = 'text-muted-foreground text-pretty';
@@ -764,7 +814,7 @@ function showConfigurations(
 		}
 	}
 	if (report.shared.length) {
-		appendSettings(add('Shared settings'), report.shared);
+		appendSettings(add('Shared settings'), report.shared, help);
 	}
 	rememberDisclosure(details, 'configurations', signal);
 }

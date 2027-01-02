@@ -3,7 +3,7 @@ import { snapshot } from '@/lib/tinygrad-results.ts';
 import { isRecord, readBoundedJson } from './form-request.ts';
 
 const endpoint = 'https://git.tinygrad.win/api/v1/repos/geohot/tinygrad/pulls/45';
-const interval = 6 * 60 * 60 * 1000;
+const interval = 60 * 60 * 1000;
 const key = 'results';
 const revision = /^[a-f\d]{40}$/u;
 const hardware = /^(?<model>8x AMD MI300X|6x AMD Radeon AI PRO R9700) \(--seed (?<seed>\d+)\)$/u;
@@ -61,6 +61,7 @@ function readTable(body: string) {
 		const cells = line
 			.replaceAll('`', '')
 			.replaceAll('**', '')
+			.replaceAll('×', 'x')
 			.split('|')
 			.slice(1, -1)
 			.map((cell) => cell.trim());
@@ -138,16 +139,31 @@ export class TinygradResults {
 		this.storage = storage;
 	}
 
+	private current() {
+		const saved = this.storage.kv.get(key);
+		// A deployment can include a more recent verified scorecard than the last alarm.
+		if (
+			!saved ||
+			(saved.state === 'open' && Date.parse(saved.updatedAt) < Date.parse(snapshot.updatedAt))
+		) {
+			return snapshot;
+		}
+		return saved;
+	}
+
 	async fetch() {
-		const data = this.storage.kv.get(key) ?? snapshot;
-		if (data.state === 'open' && (await this.storage.getAlarm()) === null) {
-			await this.storage.setAlarm(Date.now());
+		const data = this.current();
+		if (data.state === 'open') {
+			const scheduled = await this.storage.getAlarm();
+			if (scheduled === null || scheduled > Date.now() + interval) {
+				await this.storage.setAlarm(Date.now());
+			}
 		}
 		return Response.json(data, { headers: { 'Cache-Control': 'public, max-age=300' } });
 	}
 
 	async alarm() {
-		let current = this.storage.kv.get(key) ?? snapshot;
+		let current = this.current();
 		if (current.state !== 'open') {
 			return;
 		}

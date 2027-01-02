@@ -1,9 +1,40 @@
+import { metricHelp } from '@/lib/metric-help.ts';
+
+const terms = [
+	'mfu',
+	'tps',
+	'ttft',
+	'tpot',
+	'p50',
+	'p90',
+	'p95',
+	'p99',
+	'batch',
+	'concurrency',
+	'power',
+	'energy',
+	'cost',
+	'gpu-busy',
+	'first-text',
+	'e2e',
+];
+
 const PAGE_BUTTON =
 	'border-border hover:bg-muted min-h-11 cursor-pointer rounded-lg border px-3 text-sm font-medium disabled:cursor-default disabled:opacity-40';
 
 export function HistoryMeasurements() {
 	return (
 		<>
+			<template id="fit-terms">
+				{terms.map((id) => {
+					const { href, title, class: className } = metricHelp(id);
+					return (
+						<a className={className} data-term={id} href={href} key={id} title={title}>
+							{id}
+						</a>
+					);
+				})}
+			</template>
 			<small
 				className="text-muted-foreground mt-1 block text-sm empty:hidden"
 				id="fit-history-revision"

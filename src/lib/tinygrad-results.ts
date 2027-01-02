@@ -19,13 +19,13 @@ export interface UpstreamResults {
 	updatedAt: string;
 }
 
-const revision = '1cb29ec5a42afe9e356663d7e61f5efb81e6e401';
-const updated = '2027-01-02T05:11:18Z';
+const revision = 'bdcf5c1a6066c8f73d5b5596d521a6b250703f24';
+const updated = '2027-01-02T19:36:30Z';
 export const snapshot: UpstreamResults = {
 	state: 'open',
 	head: revision,
 	updatedAt: updated,
-	checkedAt: '2027-01-02T08:45:34Z',
+	checkedAt: '2027-01-02T21:13:01Z',
 	stale: false,
 	scores: [
 		{
@@ -33,30 +33,30 @@ export const snapshot: UpstreamResults = {
 			scoreDate: updated,
 			hardware: '8× MI300X',
 			seed: 1234,
-			training: 29.48,
-			command: 173,
-			canonical: 3.2774,
-			raw: 3.2791,
+			training: 29.1,
+			command: 178,
+			canonical: 3.2791,
+			raw: 3.2808,
 		},
 		{
 			scoreRevision: revision,
 			scoreDate: updated,
 			hardware: '8× MI300X',
 			seed: 42,
-			training: 29.4,
+			training: 29.2,
 			command: 171,
-			canonical: 3.2795,
-			raw: 3.2811,
+			canonical: 3.2778,
+			raw: 3.2795,
 		},
 		{
 			scoreRevision: revision,
 			scoreDate: updated,
 			hardware: '6× R9700 · 210 W',
 			seed: 1234,
-			training: 295.23,
-			command: 407,
-			canonical: 3.277,
-			raw: 3.2787,
+			training: 296.02,
+			command: 408,
+			canonical: 3.2765,
+			raw: 3.2782,
 		},
 	],
 };

@@ -2,6 +2,7 @@ import { comparisonBatches, comparisonPlot } from '@/lib/fit-chart-data.ts';
 import type { HistoryEvent } from '@/lib/fit-history.ts';
 import { historyDate } from '@/lib/fit-history.ts';
 import { formatMfu, MFU_HEADER } from '@/lib/mfu.ts';
+import { metricLink } from '@/scripts/fit-element.ts';
 
 type Batches = ReturnType<typeof comparisonBatches>;
 type CreateRun = (
@@ -115,7 +116,11 @@ function readingCell(point: HTMLElement, name: string, unit: string) {
 		difference.textContent = sample?.delta ?? '';
 		if (price && mfu) {
 			price.textContent = sample?.cost ? `${sample.cost} / 1M tokens` : '';
-			mfu.textContent = sample?.mfu ? `${MFU_HEADER} ${sample.mfu}` : '';
+			if (sample?.mfu) {
+				mfu.replaceChildren(metricLink(doc, 'mfu', MFU_HEADER), ` ${sample.mfu}`);
+			} else {
+				mfu.replaceChildren();
+			}
 		}
 	};
 }

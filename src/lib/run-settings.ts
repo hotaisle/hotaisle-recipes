@@ -169,18 +169,20 @@ export function configurationReport(history: FitHistory) {
 	return { shared, rows };
 }
 
+export function runSnapshot(history: FitHistory, event: HistoryEvent) {
+	return snapshot(
+		event.configuration === undefined
+			? []
+			: (history.configurations?.[event.configuration] ?? []),
+		event
+	);
+}
+
 export function runReport(history: FitHistory) {
 	const runs = representativeRuns(history.events);
 	const current = Array.from(runs.values()).find((event) => event.status === 'current');
-	const settingsFor = (event: HistoryEvent) =>
-		snapshot(
-			event.configuration === undefined
-				? []
-				: (history.configurations?.[event.configuration] ?? []),
-			event
-		);
 	return (event: HistoryEvent): RunReport => {
-		const { options, facts: after, note } = settingsFor(event);
+		const { options, facts: after, note } = runSnapshot(history, event);
 		const result = {
 			options: Array.from(options),
 			note: event.configuration === undefined ? undefined : note,
@@ -206,7 +208,7 @@ export function runReport(history: FitHistory) {
 		if (!reference) {
 			return result;
 		}
-		const { facts: before, note: referenceNote } = settingsFor(reference);
+		const { facts: before, note: referenceNote } = runSnapshot(history, reference);
 		const changes = compareRuns(before, after, reference, event);
 		if (!(changes.length || result.note)) {
 			const partial =

@@ -5,6 +5,7 @@ import { pageSchema, previewImage, siteName } from '@/lib/seo.ts';
 import { LAUNCH_FIELDS } from '@/scripts/fit-url.ts';
 import { consoleUrl, feedback, origin, repository } from '@/site.ts';
 import '@/styles/site.css';
+import '@/styles/help.css';
 
 interface Props {
 	article?: boolean;
@@ -37,6 +38,12 @@ const links = [
 		href: '/private-inference',
 		event: 'demo',
 		current: canonical.startsWith('/private-inference'),
+	},
+	{
+		label: 'Docs',
+		href: '/docs',
+		event: 'docs',
+		current: canonical === '/docs' || canonical.startsWith('/docs/'),
 	},
 	{ label: 'Security', href: '/security', event: 'security', current: canonical === '/security' },
 ];
@@ -84,6 +91,7 @@ const links = [
       <script is:inline type="application/ld+json" set:html={pageSchema(url, title, description, article, image.url)} />
     </>}
     <script src="../interface/site.ts"></script>
+    <script>import '@/scripts/help.ts';</script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
@@ -117,6 +125,7 @@ const links = [
           <option value="dark">Dark</option>
         </select>
       </label>
+      <a href="/docs" data-event="docs">Docs</a>
       <a href="/llms.txt">For agents</a><a href="/security#privacy">Privacy</a>
       <a class="quiet" href={feedback(canonical)} data-event="feedback"><MessageSquare aria-hidden="true" size={15}/> Send feedback</a>
       <a class="quiet" href={`${repository}/pulls`} data-event="improve"><GitPullRequest aria-hidden="true" size={15}/> Improve this, submit a PR</a>

@@ -30,6 +30,7 @@ import { FIT_MODELS, MODEL_LOOKUP_PATH, presetModel } from '@/lib/fit-models.ts'
 import { presetTools, recipeTools, TOOL_LABELS } from '@/lib/fit-tools.ts';
 import { demoPath, PRIVATE_INFERENCE } from '@/lib/inference-recipes.ts';
 import { inlineCode } from '@/lib/inline-code.ts';
+import { metricHelp } from '@/lib/metric-help.ts';
 import { formatMfu, MFU_HEADER, MFU_METHOD } from '@/lib/mfu.ts';
 import type { MemoryEstimate } from '@/lib/model-fit.ts';
 import {
@@ -37,7 +38,6 @@ import {
 	DEFAULT_CONTEXT,
 	DEFAULT_FIT_SETTINGS,
 	DEFAULT_SEQUENCES,
-	ENGINES,
 	estimateFit,
 	formatGB,
 	MAX_SEQUENCES,
@@ -69,6 +69,7 @@ import {
 	WORLDFLOW_POSTER,
 	WORLDFLOW_REPO,
 } from '@/lib/serving-recipes.ts';
+import { controls, settingHelp } from '@/lib/setting-help.ts';
 import type { PlaygroundBase } from '@/lib/sglang-playground.ts';
 import { INSPECT_ONLY } from '@/lib/workbench-prompt.ts';
 import { PUBLISHER_CODE } from '@/lifecycle/safety.ts';
@@ -108,36 +109,14 @@ const imports = JSON.stringify(
 			: { id, value, checkpoint, lookup, experimental, live, path };
 	})
 );
-const SETTINGS = {
-	strategy: {
-		label: 'Strategy',
-		help: 'Low-Latency favors fast replies to one chat. High-Throughput favors total tokens per second for batch jobs. Balanced serves several chats at once. Standard uses the model’s default tensor-parallel recipe.',
-	},
-	repo: {
-		label: 'Model ID or URL',
-		help: 'Paste a Hugging Face model ID or a link to a model, vLLM recipe or SGLang Cookbook page. If the model is in our catalog, we’ll open its page.',
-	},
-	engine: {
-		label: 'Inference engine',
-		help: `Both run the model and serve replies. vLLM manages memory in blocks to reduce waste. SGLang can reuse work when prompts start with the same instructions. Our estimate reserves ${formatGB(ENGINES.vllm.reserve)} per GPU for vLLM and ${formatGB(ENGINES.sglang.reserve)} for SGLang.`,
-	},
-	precision: {
-		label: 'Weight precision',
-		help: 'Weights are the numbers a model learns during training. FP8 uses roughly half as much memory for weights as BF16, so you may need fewer GPUs. BF16 keeps more detail, which can help preserve answer quality.',
-	},
-	context: {
-		label: 'Context per request',
-		help: 'Your prompt, chat history and reply share one token budget. With 8,192 tokens, a 6,000-token input leaves 2,192 for the reply. A longer context needs more GPU memory.',
-	},
-	sequences: {
-		label: 'Concurrent requests',
-		help: 'How many requests the model handles at once. Each needs memory for its own context. If you’re trying one chat at a time, start with 1.',
-	},
-	node: {
-		label: 'Machine',
-		help: 'This model runs across multiple machines. Select each machine to see its command. Run the head node command on the first machine and each worker command on its own machine.',
-	},
-};
+function Metric({ id, children }: { id: string; children: ReactNode }) {
+	const { class: className, ...link } = metricHelp(id);
+	return (
+		<a className={className} {...link}>
+			{children}
+		</a>
+	);
+}
 
 const SEGMENTS = [
 	[
@@ -183,11 +162,12 @@ function SettingHeading({
 	className = 'text-lg font-semibold',
 	group = false,
 }: {
-	name: keyof typeof SETTINGS;
+	name: keyof typeof controls;
 	className?: string;
 	group?: boolean;
 }) {
-	const { label, help } = SETTINGS[name];
+	const { name: label, description } = controls[name];
+	const link = settingHelp('Recipe controls', label);
 	const helpId = `fit-help-${name}`;
 	const labelId = `fit-label-${name}`;
 	return (
@@ -200,7 +180,8 @@ function SettingHeading({
 				</label>
 			)}
 			<button
-				aria-describedby={helpId}
+				aria-describedby={`${helpId}-text`}
+				aria-details={helpId}
 				aria-expanded="false"
 				aria-label={`Help with ${label}`}
 				className="text-muted-foreground hover:text-hot-orange-contrast aria-expanded:text-hot-orange-contrast focus-visible:outline-hot-orange-contrast inline-flex size-6 shrink-0 cursor-help items-center justify-center [interest-delay:var(--interest-delay)] focus-visible:outline-2 pointer-coarse:size-11"
@@ -211,8 +192,9 @@ function SettingHeading({
 			>
 				<CircleQuestionMark aria-hidden="true" size={16} />
 			</button>
-			<span className="font-normal" id={helpId} popover="hint" role="tooltip">
-				{help}
+			<span className="font-normal" id={helpId} popover="hint">
+				<span id={`${helpId}-text`}>{description}</span>
+				{link && <a href={link.href}>Setting details</a>}
 			</span>
 		</span>
 	);
@@ -292,21 +274,77 @@ function ChoiceGroup({
 	);
 }
 
-function PlaygroundSelect({ id, label }: { id: string; label: string }) {
+const playgroundOptions = {
+	concurrency: controls.sequences.name,
+	mamba: '--mamba-radix-cache-strategy',
+	tp: '--tensor-parallel-size',
+	dp: '--attention-data-parallel-size',
+	cp: '--attention-context-parallel-size',
+	moe: '--moe-runner-backend',
+	ep: '--expert-parallel-size',
+	reasoning: '--reasoning-parser',
+	'tool-call': '--tool-call-parser',
+	speculative: '--speculative-algorithm',
+	role: '--disaggregation-mode',
+	transfer: '--disaggregation-transfer-backend',
+	'cache-enabled': '--enable-hierarchical-cache',
+	storage: '--hicache-storage-backend',
+	write: '--hicache-write-policy',
+};
+
+interface PlaygroundField {
+	id: keyof typeof playgroundOptions;
+	label: string;
+}
+
+function PlaygroundHelp({ id, label }: PlaygroundField) {
+	const help = settingHelp(
+		id === 'concurrency' ? 'Recipe controls' : 'SGLang',
+		playgroundOptions[id]
+	);
+	if (!help) {
+		return null;
+	}
 	return (
-		<label className="min-w-0 text-sm" htmlFor={`fit-${id}`}>
-			{label}
-			<SelectField className="mt-1" id={`fit-${id}`} />
-		</label>
+		<a
+			aria-label={`Help with ${label}`}
+			className={`${help.class} text-muted-foreground inline-flex size-6 shrink-0 items-center justify-center pointer-coarse:size-11`}
+			href={help.href}
+			title={help.title}
+		>
+			<CircleQuestionMark aria-hidden="true" size={16} />
+		</a>
 	);
 }
 
-function PlaygroundToggle({ id, label }: { id: string; label: string }) {
+function PlaygroundSelect({ id, label }: PlaygroundField) {
 	return (
-		<label className="flex min-h-11 cursor-pointer items-center gap-2" htmlFor={`fit-${id}`}>
-			<input className="accent-hot-orange-contrast size-5" id={`fit-${id}`} type="checkbox" />
-			{label}
-		</label>
+		<div className="min-w-0 text-sm" data-playground-field>
+			<div className="flex items-center gap-1">
+				<label htmlFor={`fit-${id}`}>{label}</label>
+				<PlaygroundHelp id={id} label={label} />
+			</div>
+			<SelectField className="mt-1" id={`fit-${id}`} />
+		</div>
+	);
+}
+
+function PlaygroundToggle({ id, label }: PlaygroundField) {
+	return (
+		<div className="flex items-center gap-1" data-playground-field>
+			<label
+				className="flex min-h-11 cursor-pointer items-center gap-2"
+				htmlFor={`fit-${id}`}
+			>
+				<input
+					className="accent-hot-orange-contrast size-5"
+					id={`fit-${id}`}
+					type="checkbox"
+				/>
+				{label}
+			</label>
+			<PlaygroundHelp id={id} label={label} />
+		</div>
 	);
 }
 
@@ -348,7 +386,8 @@ export function StrategyControls({ base }: { base?: PlaygroundBase }) {
 					<PlaygroundSelect id="concurrency" label="Concurrent requests" />
 					<p className="text-muted-foreground mt-2 text-sm">
 						Batch limits are twice the request count. At 24 or more requests, the MI300X
-						recipe uses HiCache to store more of the KV cache in host memory.
+						recipe uses HiCache to store more of the{' '}
+						<Metric id="kv-cache">KV cache</Metric> in host memory.
 					</p>
 				</div>
 				<div className="my-4" id="fit-mamba-options">
@@ -833,7 +872,13 @@ function MemoryChart({ fit, recipe }: { fit?: MemoryEstimate; recipe?: ServingRe
 					<div key={key}>
 						<dt className="text-muted-foreground flex items-center gap-2 text-sm">
 							<span aria-hidden="true" className={`${color} size-2.5 shrink-0`} />
-							<span id={`fit-label-${key}`}>{segmentLabel(key, label)}</span>
+							{key === 'cache' ? (
+								<Metric id="kv-cache">
+									<span id="fit-label-cache">{segmentLabel(key, label)}</span>
+								</Metric>
+							) : (
+								<span id={`fit-label-${key}`}>{segmentLabel(key, label)}</span>
+							)}
 						</dt>
 						<dd className="mt-1 font-mono" id={`fit-value-${key}`}>
 							{fit ? formatGB(Math.abs(fit[key])) : ''}
@@ -964,9 +1009,11 @@ function ThroughputTable({
 						<thead>
 							<tr>
 								<th scope="col">{BATCH_HEADER}</th>
-								<th scope="col">Total output tokens/s</th>
+								<th scope="col">
+									<Metric id="tps">Total output tokens/s</Metric>
+								</th>
 								<th hidden={!mfu} id="fit-mfu-heading" scope="col">
-									{MFU_HEADER}
+									<Metric id="mfu">{MFU_HEADER}</Metric>
 								</th>
 								<th scope="col">{COST_HEADER}</th>
 								<th hidden={!energy} id="fit-power-heading" scope="col">
@@ -1030,7 +1077,11 @@ function RecipeBenchmark({
 				mfu={mfu}
 				rates={run ? run.throughput : benchmark && benchmarkRates(benchmark, updates)}
 			/>
-			{missing ? <p className="mt-2 text-sm">MFU unavailable: {missing}.</p> : null}
+			{missing ? (
+				<p className="mt-2 text-sm">
+					<Metric id="mfu">MFU</Metric> unavailable: {missing}.
+				</p>
+			) : null}
 			<details className="tool-row" id="fit-throughput-method">
 				<summary>
 					<ChartNoAxesCombined aria-hidden="true" size={19} />
@@ -1084,7 +1135,9 @@ function RecipeBenchmark({
 						<dd id="fit-energy-method">{energy ? ENERGY_METHOD : null}</dd>
 					</div>
 					<div className="has-[dd:empty]:hidden">
-						<dt>Est. MFU</dt>
+						<dt>
+							<Metric id="mfu">Est. MFU</Metric>
+						</dt>
 						<dd id="fit-mfu-method">{mfu ? MFU_METHOD : null}</dd>
 					</div>
 				</dl>

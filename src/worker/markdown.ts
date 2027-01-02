@@ -13,6 +13,7 @@ function markdownPath(path: string) {
 	const kind = pageType(path);
 	if (
 		kind === 'security' ||
+		kind === 'docs' ||
 		kind === 'import' ||
 		kind === 'demo' ||
 		kind === 'training-directory'

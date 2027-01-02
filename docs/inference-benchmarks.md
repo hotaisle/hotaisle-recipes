@@ -12,6 +12,16 @@ python3 -B scripts/test_recipe_benchmark.py
 
 A passing test checks the measurement code, not the performance or correctness of a recipe. This client does **not** replay the older 38–40-token warm workload, InferenceX traces, task-specific checks (such as audio or embeddings) or training runs. Compare only like workloads. If the original model, build or launch settings are missing, label a new run as a new baseline, not an exact reproduction.
 
+## Plan a performance comparison
+
+Use [UCCL's Distributed ML Systems course](https://uccl-project.github.io/distml/) to turn the observed bottleneck into a testable change. Link the relevant chapter and upstream implementation in the experiment notes. Record which observation would disprove the hypothesis.
+
+- **Data movement:** Map each rank to its CPU, GPU, local links and network adapter. Separate xGMI traffic from inter-server RDMA. Check per-rail bytes, congestion, retries and slow ranks before blaming kernels. Compare against the actual interconnect, not another accelerator's peak.
+- **Collectives and parallelism:** Identify the operation, message sizes and frequency. Check the selected RCCL or expert routing backend, not just its launch flags. Look for uneven expert loads, synchronization stalls and idle pipeline stages before changing how weights, inputs or context are divided.
+- **Overlap and fusion:** Look for exposed communication on a trace collected separately from scored runs. Check launch order, buffer dependencies and competition for compute units. For [two-batch overlap](https://uccl-project.github.io/distml/kernel-fusion/two-batch-overlapping/), verify model and backend support for prefill and decode separately. Splitting a small batch can slow the expert kernels more than it hides communication.
+
+Compare one change at a time with the same inputs, seeds, cache state, hardware, warmup and repeat policy. For overlap, compare off and on across low and high concurrency. Record prefill and decode separately where measurable, plus end-to-end throughput, tail latency, memory, energy and correctness. Time through completion; adding overlapping kernel durations double-counts time. Report where the tradeoff reverses, regressions and unsupported cases. Keep diagnostic traces and different workload shapes out of the baseline.
+
 ## Before using hardware
 
 **Stop unless the operator has separately approved this machine, workload, spending limit, duration and cleanup plan.** Use an idle server on that machine, not a shared service, proxy or forwarded port. For each stock, nightly or patched run:

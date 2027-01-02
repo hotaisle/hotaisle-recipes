@@ -1,0 +1,99 @@
+---
+import type { Configuration } from '@/catalog.ts';
+import { loadLabel, runLabel } from '@/lib/executions.ts';
+import { metricHelp } from '@/lib/metric-help.ts';
+import { formatMfu } from '@/lib/mfu.ts';
+import { formatThroughput } from '@/lib/serving-recipes.ts';
+import { executionPath, runId } from '@/manifest.ts';
+
+interface Props {
+	comparison: NonNullable<Configuration['comparison']>;
+}
+const { peaks, matches, winner } = Astro.props.comparison;
+const highest = matches[0]?.count;
+const top = matches.filter((match) => match.count === highest);
+const allMatched = top.some(({ results }) => results.length === peaks.length);
+const engines = peaks.map((point) => point.event.engine);
+function workloadSummary() {
+	const protocols = new Set(peaks.map(({ mode }) => mode));
+	if (protocols.size < 2) {
+		return 'No two engines completed the same workload at the same load with matching weights and hardware.';
+	}
+	const workloads = peaks.map(({ event, mode }) => {
+		if (mode === 'Replay') {
+			return `${event.engine} replayed ${event.sample?.task === 'agentic-coding' ? 'coding conversations' : 'fixed-length prompts'}`;
+		}
+		if (mode === 'Burst') {
+			return `${event.engine} ran batches of simultaneous requests`;
+		}
+		return `${event.engine} ran sustained ${mode.toLowerCase()} requests`;
+	});
+	return `${workloads.join('; ')}. Those workloads measure different things.`;
+}
+const margin = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 });
+---
+<section id="engines" aria-labelledby="engine-title">
+  <h2 id="engine-title">Engine comparison</h2>
+  {winner ? <p class="verdict"><strong>{winner} won at {highest} {highest === 1 ? 'request' : 'requests'}.</strong>
+    {top.map(({results, mode}) => {
+      const [first, second] = results;
+      return <> {mode}: {margin.format(first.rate / second.rate - 1)} faster than {second.event.engine}{results.length > 2 && ' in second place'}.</>;
+    })}
+  </p> : <p class="verdict">{highest ? `No single winner at ${highest} requests.` :
+    <><strong>No head-to-head result on {peaks[0].event.gpu}.</strong> {workloadSummary()}</>}</p>}
+  {highest && <>
+    <p>Best output tokens/s at each shared load on {peaks[0].event.gpu}. {!allMatched && 'No single test covered all engines.'}</p>
+    <div class="scroll" role="region" aria-label="Matched throughput by engine" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">Test</th>{engines.map((engine) => <th scope="col">{engine}</th>)}</tr></thead>
+        <tbody>{matches.map(({ count, mode, results, winner: leader }) => <tr>
+          <th scope="row">{mode}<small>{count} {count === 1 ? 'request' : 'requests'}</small></th>
+          {engines.map((engine) => {
+            const point = results.find((result) => result.event.engine === engine);
+            return <td>{point ? <a href={executionPath(point)} data-event="history" class:list={{lead: engine === leader}}>{formatThroughput(point.rate)}<small>{runLabel(point.event)}</small></a> : '—'}</td>;
+          })}
+        </tr>)}</tbody>
+      </table>
+    </div>
+    <details>
+      <summary>How we picked the winner</summary>
+      <p>We compare each engine’s fastest completed run at the same request count, with matching model revision, weight precision, hardware and workload. If the launcher didn’t specify a precision, we use the pinned checkpoint’s weight format. Sustained tests also need identical prompts and request totals. A dash means no matching run.</p>
+      <p>The winner must lead every comparison at the highest shared load and face every measured engine. Different loads, latency or cost can favor another recipe.</p>
+      {top.map(({ mode, results }) => <p>{mode}: {results[0].event.workload}</p>)}
+    </details>
+  </>}
+  <h3>Best run for each engine</h3>
+  {highest && <p>Each engine’s peak on {peaks[0].event.gpu} can come from a different load or test. Only matched results decide the winner.</p>}
+  <div class="scroll" role="region" aria-label="Individual peak rates" tabindex="0">
+    <table class="peaks">
+      <thead><tr><th scope="col">Recipe</th><th scope="col">Test</th><th scope="col"><a {...metricHelp('tps')}>Output tok/s</a></th><th scope="col"><a {...metricHelp('mfu')}>Est. MFU</a></th></tr></thead>
+      <tbody>{peaks.map((point) => <tr>
+        <th scope="row"><a href={point.isSelectionBest ? `${point.path}#best-recipe` : `${point.path}?tab=history#settings-${runId(point.id, point.event)}`} data-event="engine">{point.event.engine}</a></th>
+        <td>{loadLabel(point)}</td>
+        <td><a href={executionPath(point)} data-event="history">{formatThroughput(point.rate)}<small>{runLabel(point.event)}</small></a></td>
+        <td>{formatMfu(point.event.mfu?.[point.count])}</td>
+      </tr>)}</tbody>
+    </table>
+  </div>
+</section>
+<style>
+  section {scroll-margin-top:5rem;color:var(--dim);font-size:.875rem;border-block-end:1px solid var(--rule);padding-bottom:1.25rem;margin-bottom:1.75rem}
+  h2,h3,strong,summary {color:var(--ink)}
+  h3 {font-size:1.05rem;margin-top:1.3rem}
+  p {margin-top:.45rem;line-height:1.55}
+  .verdict {font-size:.96rem;color:var(--body)}
+  summary {padding-block:.5rem;font-weight:550}
+  .scroll {overflow-x:auto;margin-block:.75rem .35rem}
+  table {width:100%;border-collapse:collapse;text-align:end;line-height:1.4;font-variant-numeric:tabular-nums;overflow-wrap:normal}
+  tr {border-block-end:1px solid var(--rule)}
+  td,th {padding:.6rem .55rem}
+  th {font-weight:550;color:var(--body)}
+  thead {background:var(--panel);font-size:.8rem}
+  th:first-child,.peaks :is(th,td):nth-child(2) {text-align:start}
+  td a,th a {color:var(--warm);text-decoration:underline;text-underline-offset:.2em;text-decoration-color:var(--subtle)}
+  td a {display:inline-block;white-space:nowrap}
+  a:hover {text-decoration-color:currentColor}
+  small {display:block;color:var(--dim);font-size:.75rem;font-weight:400}
+  td a.lead {color:var(--ok);font-weight:650}
+  @media (width < 580px) {td,th {padding:.5rem .3rem} table {font-size:.8rem}}
+</style>

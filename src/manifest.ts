@@ -1,22 +1,73 @@
 import { createHash } from 'node:crypto';
 import type { Configuration } from '@/catalog.ts';
 import study from '@/data/recipes/qwen38-study.json';
+import type { Execution } from '@/lib/executions.ts';
+import { weightFormat } from '@/lib/executions.ts';
 import {
 	pinnedCloudInitPath,
 	recipeCloudInitPath,
 	supportsCloudInit,
 } from '@/lib/fit-cloud-init.ts';
+import type { HistoryEvent } from '@/lib/fit-history.ts';
 import { presetModel } from '@/lib/fit-models.ts';
 import { PENANCE_LAUNCHER, PENANCE_MODEL, PENANCE_SHA256 } from '@/lib/penance.ts';
+import { runSnapshot } from '@/lib/run-settings.ts';
 import { RIVER_MODEL } from '@/lib/serving-recipes.ts';
 import { revisionUrl } from '@/scripts/fit-revision.ts';
 import { origin } from '@/site.ts';
 import { handleFitCloudInit } from '@/worker/fit-cloud-init.ts';
 import { riverRunner } from '@/worker/river.ts';
-import { experimentalRecipes, historicalRecipes } from '../scripts/recipe_history_site.ts';
+import {
+	experimentalRecipes,
+	historicalRecipes,
+	originalPublications,
+} from '../scripts/recipe_history_site.ts';
 
 export function sha256(body: string) {
 	return createHash('sha256').update(body).digest('hex');
+}
+
+export function runId(id: string, event: HistoryEvent) {
+	const original = originalPublications.get(id);
+	const identity =
+		original && original.configuration === event.configuration ? original.event : event;
+	const { kind, engine, build, revision, gpu, at, configuration, workloadId } = identity;
+	return `run-${kind}-${sha256(JSON.stringify([at, engine, build, revision, configuration, workloadId, gpu])).slice(0, 16)}`;
+}
+
+export function executionPath({ path, id, event }: Execution) {
+	return `${path}?tab=history#${runId(id, event)}`;
+}
+
+function measuredRecipe({ best, history, current, tested }: Configuration) {
+	if (!(best && history)) {
+		return;
+	}
+	const { event, mode, count, rate, at } = best;
+	const { options, note } = runSnapshot(history, event);
+	return {
+		checkpoint: event.checkpoint,
+		revision: event.revision,
+		engine: event.engine,
+		build: event.build,
+		gpu: event.gpu,
+		bareMetal: event.bareMetal,
+		precision: weightFormat(event),
+		context: event.context,
+		configuration: event.configuration,
+		label: event.configurationLabel,
+		studyRun: event.studyRun?.id,
+		measuredAt: at,
+		workload: event.sample?.task ?? event.workload,
+		mode,
+		concurrency: count,
+		outputTokensPerSecond: rate,
+		estimatedMfuPercent: event.mfu?.[count],
+		settings: Object.fromEntries(options),
+		note,
+		matchesPublishedLaunch: tested && event === current,
+		url: origin + executionPath(best),
+	};
 }
 
 export interface Artifact {
@@ -64,6 +115,16 @@ function staticArtifacts({ id, recipe, history, choice }: Configuration) {
 			path: `/recipe-history/${id}.json`,
 			sha256: sha256(JSON.stringify(history)),
 		});
+		for (const { rawSamples, engine, configuration } of history.events) {
+			if (rawSamples) {
+				const { path, sha256: digest } = rawSamples;
+				artifacts.push({
+					label: `${engine} samples · Config ${configuration}`,
+					path,
+					sha256: digest,
+				});
+			}
+		}
 	}
 	return { artifacts, launchScript: launched?.script };
 }
@@ -118,6 +179,7 @@ export async function manifest(config: Configuration) {
 		recipe?.memory?.revision ??
 		(embedded ? measured : presetModel(choice.checkpoint)?.revision);
 	const url = origin + config.path;
+	const bestExecution = measuredRecipe(config);
 	const body = `${JSON.stringify(
 		{
 			schema: 1,
@@ -125,6 +187,7 @@ export async function manifest(config: Configuration) {
 			selection: id,
 			url,
 			status: config.status,
+			bestExecution,
 			source: recipe?.source ?? (choice.live ? choice.value : undefined),
 			revision,
 			blockedReason,
@@ -144,5 +207,15 @@ export async function manifest(config: Configuration) {
 			revision,
 			modelScope: recipe?.modelScopeRevision ? true : undefined,
 		});
-	return { body, path, url, sha256: sha256(body), artifacts, images, revision, revisionHref };
+	return {
+		body,
+		path,
+		url,
+		sha256: sha256(body),
+		artifacts,
+		images,
+		revision,
+		revisionHref,
+		bestExecution,
+	};
 }

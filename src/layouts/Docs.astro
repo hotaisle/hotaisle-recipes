@@ -1,0 +1,34 @@
+---
+import Layout from '@/layouts/Layout.astro';
+import '@/styles/docs.css';
+
+interface Props {
+	description: string;
+	sections?: { id: string; title: string }[];
+	title: string;
+}
+
+const { title, description, sections } = Astro.props;
+const links = [
+	{ href: '/docs', label: 'Overview' },
+	{ href: '/docs/glossary', label: 'Glossary' },
+	{ href: '/docs/settings', label: 'Inference settings' },
+];
+---
+<Layout title={title} description={description} article>
+  <div class="wrap docs">
+    <div class="docs-index">
+      <nav aria-label="Documentation">
+        {links.map(({ href, label }) => (
+          <a href={href} data-event="docs" aria-current={Astro.url.pathname === href ? 'page' : undefined}>{label}</a>
+        ))}
+      </nav>
+      {sections && <nav aria-label="On this page">
+        {sections.map(({ id, title }) => <a href={`#${id}`}>{title}</a>)}
+      </nav>}
+    </div>
+    <article class="docs-content">
+      <slot />
+    </article>
+  </div>
+</Layout>

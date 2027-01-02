@@ -38,6 +38,7 @@ export const controls = [
 	'manual',
 	'import',
 	'security',
+	'docs',
 	'theme',
 	'build',
 	'console',
@@ -130,6 +131,10 @@ export function pageType(path: string) {
 			return 'import';
 		case '/security':
 			return 'security';
+		case '/docs':
+		case '/docs/glossary':
+		case '/docs/settings':
+			return 'docs';
 		case '/private-inference':
 			return 'demo';
 		default: {

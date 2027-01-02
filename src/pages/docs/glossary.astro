@@ -1,0 +1,27 @@
+---
+import DocsSearch from '@/components/DocsSearch.astro';
+import Docs from '@/layouts/Docs.astro';
+import { glossarySections } from '@/lib/glossary.ts';
+---
+<Docs
+  title="Inference and training glossary"
+  description="Definitions and technical references for inference metrics, model formats, engines, AMD GPUs, networking and training on Hot Aisle."
+  sections={glossarySections}
+>
+  <h1>Inference and training glossary</h1>
+  <p>Each term links to its definition here and to the technical reference behind it. For command flags and their trade-offs, see <a href="/docs/settings">inference settings</a>.</p>
+  <DocsSearch item="term" placeholder="Try MFU, first token or FP8" />
+  {glossarySections.map(({ id, title, entries }) => (
+    <section aria-labelledby={id}>
+      <h2 id={id}>{title}</h2>
+      <dl class="glossary-list">
+        {entries.map(({ id, label, description, source }) => (
+          <div id={id}>
+            <dt><a href={`#${id}`}>{label}</a></dt>
+            <dd>{description} <a href={source.href}>{source.label}</a></dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  ))}
+</Docs>
