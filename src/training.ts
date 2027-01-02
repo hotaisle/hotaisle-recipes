@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import history from '@/data/training/tinygrad.json';
+import replication from '@/data/training/tinygrad-replication.json';
 import type { ChartView, Reading } from '@/lib/fit-chart-data.ts';
 import { MI300X_BARE_METAL_CENTS, MI300X_MINIMUM_MINUTES, MI300X_VM_CENTS } from '@/lib/pricing.ts';
+import { snapshot, upstreamFeed, upstreamSource } from '@/lib/tinygrad-results.ts';
 import { sha256 } from '@/manifest.ts';
 import { origin } from '@/site.ts';
 
@@ -18,7 +20,32 @@ if (!recordedRevision) {
 	throw new Error(`Missing tinygrad revision ${run.revisionId}`);
 }
 export const revision = recordedRevision;
-export const attempts = history.runs.toReversed();
+const runs = [...history.runs, ...replication.runs];
+export const attempts = runs.toReversed();
+export const [experiment] = replication.artifacts;
+export const replicationNotes = replication.notes;
+function readMetric(attempt: (typeof runs)[number]) {
+	return (key: string) => {
+		const entry = attempt.metrics.find(({ name }) => name === key);
+		if (!entry) {
+			throw new Error(`Missing ${key} for ${attempt.id}`);
+		}
+		return entry.value;
+	};
+}
+export const replications = replication.runs.map((attempt) => {
+	const metric = readMetric(attempt);
+	return {
+		hardware: attempt.variant,
+		seed: attempt.seed,
+		training: metric('trainTime'),
+		command: metric('cliWallTime'),
+		raw: metric('rawValidationLoss'),
+		canonical: metric('canonicalValidationLoss'),
+		samples: attempt.evidence.gpuSamples,
+		status: attempt.status,
+	};
+});
 export const trainingTokens = parameters.stages.reduce(
 	(sum, stage) => sum + stage.steps * stage.batchTokens,
 	0
@@ -41,13 +68,7 @@ function measured(gpus: keyof typeof MI300X_MINIMUM_MINUTES, label: string, bare
 	if (!attempt) {
 		throw new Error(`No passing ANVIL2 measurement for ${label}`);
 	}
-	const metric = (key: string) => {
-		const entry = attempt.metrics.find(({ name }) => name === key);
-		if (!entry) {
-			throw new Error(`Missing ${key} for ${label}`);
-		}
-		return entry.value;
-	};
+	const metric = readMetric(attempt);
 	const training = metric('trainTime');
 	const command = metric('cliWallTime');
 	// The subset experiment still occupies the entire bare-metal allocation.
@@ -148,7 +169,18 @@ export const costCharts = [
 ];
 export const runner = `/assets/tinygrad/anvil2-${revision.engine.commit.slice(0, 8)}.sh`;
 export const historyPath = '/recipe-history/tinygrad.json';
-export const historyBody = `${JSON.stringify(history, null, 2)}\n`;
+export const historyBody = `${JSON.stringify(
+	{
+		...history,
+		workloads: [...history.workloads, ...replication.workloads],
+		revisions: [...history.revisions, ...replication.revisions],
+		runs,
+		replicationNotes,
+		upstream: { ...snapshot, source: upstreamSource, feed: upstreamFeed },
+	},
+	null,
+	2
+)}\n`;
 export const digest = sha256(readFileSync(`public${runner}`, 'utf8'));
 export const download = `curl -qfsS --proto '=https' --max-time 60 -o train.sh '${origin}${runner}'`;
 export const verify = `printf '%s  train.sh\\n' '${digest}' | sha256sum -c -`;
@@ -156,6 +188,7 @@ export const manifestPath = '/manifest/tinygrad.json';
 const artifacts = [
 	{ label: 'Training script', path: runner, sha256: digest },
 	{ label: 'Run history', path: historyPath, sha256: sha256(historyBody) },
+	...replication.artifacts,
 ];
 export const training = rows.map((row) => ({
 	url: origin + row.path,
@@ -170,6 +203,16 @@ export const training = rows.map((row) => ({
 export const manifestBody = `${JSON.stringify(
 	{
 		configurations: training,
+		experiment: {
+			source: upstreamSource,
+			commit: replication.revisions[0].engine.commit,
+			runner: experiment,
+			gpus: 8,
+			commands: replication.workloads.map(
+				({ parameters: { seed } }) => `bash experiment.sh ${seed}`
+			),
+			upstreamFeed,
+		},
 		artifacts,
 		image: revision.engine.image,
 		source: revision.source,

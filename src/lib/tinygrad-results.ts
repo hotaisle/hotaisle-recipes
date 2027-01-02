@@ -60,6 +60,8 @@ export const snapshot: UpstreamResults = {
 	],
 };
 
+export const scoreLabels = ['Seed', 'Training', 'Python wall', 'Canonical loss', 'Raw loss'];
+
 export function scoreCells(row: Score) {
 	return [
 		row.hardware,

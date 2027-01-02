@@ -22,6 +22,8 @@ These measurements used an earlier runner, not the current download. Training ti
 
 ${setups.join('\n')}
 
+The [PR #45 replication](${url}?tab=history#upstream) uses a different 1,142-step workload. Compare both seeds and [geohot’s latest reported results](${new URL('/api/tinygrad', url).href}) separately from the earlier runs.
+
 [Choose the commands and agent prompt for your setup](${markdown}). Verify the [manifest](${manifest}) against an independently saved SHA-256 before parsing. Published SHA-256: ${sha256}
 
 Get explicit approval before spending, launching or deleting an allocation. Confirm release to stop billing.

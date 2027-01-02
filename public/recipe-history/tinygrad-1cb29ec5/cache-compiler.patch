@@ -1,0 +1,35 @@
+--- a/train.sh
++++ b/train.sh
+@@ -166,6 +166,23 @@
+   for group in "${groups[@]}"; do devices+=(--group-add "$group"); done
+ 
+   prepare
++  # Only reuse a compiler cache produced by this same user during the prior cold trial.
++  if [[ ${TRIAL} == warm ]]; then
++    mkdir -p cache/.cache/tinygrad
++    cp -- "$TINYGRAD_INPUTS/cache/.cache/tinygrad/cache.db" cache/.cache/tinygrad/cache.db
++  elif [[ ${TRIAL} == comgr102 ]]; then
++    mkdir comgr
++    cp -L /opt/rocm/core-10.2/lib/libamd_comgr.so.3 comgr/
++    cp -L /opt/rocm/core-10.2/lib/rocm_sysdeps/lib/librocm_sysdeps_{z,zstd}.so.1 comgr/
++    sha256sum -c - <<'LIBRARIES'
++e1227c17932e330252ebc678b6ffc7c04a20edd2f62c7d4ce5e96d087524f75f  comgr/libamd_comgr.so.3
++27361c0c552d2afd5ecf9079f356309ed827e9a27d35f2fc68c7b5e6b5c83199  comgr/librocm_sysdeps_z.so.1
++5fc4ab0e6899318ece9bea43d3d397d20053418a5e40cb6bc86efe19a801c75e  comgr/librocm_sysdeps_zstd.so.1
++LIBRARIES
++    devices+=(-v "$work/comgr:/comgr:ro" -e LD_LIBRARY_PATH=/comgr -e COMPILER=/comgr/libamd_comgr.so.3)
++  else
++    exit 2
++  fi
+   base=(docker run --rm --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges
+         --shm-size=16g --ulimit memlock=-1 -e HOME=/cache -e TIKTOKEN_CACHE_DIR=/cache/tiktoken
+         -v "$work/cache:/cache" --entrypoint /bin/bash)
+@@ -191,7 +208,7 @@
+       sdk=/cache/packages/_rocm_sdk_core/lib
+       # The trainer also compiles CPU kernels, even with DEV=AMD.
+       export CC="$sdk/llvm/bin/clang"
+-      export COMGR_PATH="$sdk/libamd_comgr.so.3" LLVM_PATH="$sdk/llvm/lib/libLLVM.so.23.0git"
++      export COMGR_PATH="${COMPILER:-$sdk/libamd_comgr.so.3}" LLVM_PATH="$sdk/llvm/lib/libLLVM.so.23.0git"
+       # tinygrad probes the ABI first, then loads its COMGR 3 bindings separately.
+       export COMGR_3_PATH="$COMGR_PATH"
+       for lib in "$COMGR_PATH" "$LLVM_PATH"; do

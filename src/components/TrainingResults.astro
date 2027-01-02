@@ -1,5 +1,6 @@
 ---
 import { Link2 } from 'lucide-react';
+import TinygradStudy from '@/components/TinygradStudy.astro';
 import { runDate } from '@/lib/run-date.ts';
 import {
 	attempts,
@@ -16,7 +17,8 @@ import {
 import '@/styles/benchmark-table.css';
 ---
 <div class="results">
-  <h2 id="performance">Training performance</h2>
+  <TinygradStudy/>
+  <h2 id="performance">Earlier 1,200-step comparison</h2>
   <p class="explain">Our team ran all five setups on Hot Aisle’s MI300X GPUs. Each met the loss target with {whole(trainingTokens)} training tokens and {whole(parameters.validationTokens)} validation tokens.</p>
   <div class="plot" data-benchmark={JSON.stringify(performanceCharts)} data-values-key="training-values">
   <div class="benchmark-table" role="region" aria-labelledby="performance" tabindex="0">
@@ -96,7 +98,7 @@ import '@/styles/benchmark-table.css';
       const label = system.bareMetal ? (system.accelerator.count === 4 ? '4 of 8 bare metal' : '8× bare metal') : system.accelerator.count + '× VM';
       return <li id={id} class:list={{ success: passed, failed: !passed }}>
         <div class="line-meta"><strong>{status}</strong><a href={'#' + id} data-event="history"><time datetime={attempt.testedAt}>{runDate(attempt.testedAt)}</time><Link2 size={14} aria-hidden="true"/></a></div>
-        <h3>{label}</h3>
+        <h3>{label}{'variant' in attempt && ` · ${attempt.variant} · seed ${attempt.seed}`}</h3>
         {attempt.reason && <p>{attempt.reason}</p>}
         {passed && <p>Training: {metric('trainTime')?.toFixed(2)} s. Canonical loss: {metric('canonicalValidationLoss')?.toFixed(4)}.</p>}
         <p>{evidence.testsPassed} upstream tests passed. {evidence.testsSkipped} mixed-precision cases skipped on gfx942.</p>
@@ -104,6 +106,10 @@ import '@/styles/benchmark-table.css';
           <p>{evidence.runnerSha256 ? 'Runner SHA-256' : 'Initial vLLM image. No runner digest recorded.'}</p>
           {evidence.runnerSha256 && <code>{evidence.runnerSha256}</code>}
           <p>Training log SHA-256</p><code>{evidence.trainingLogSha256}</code>
+          {'trainingLog' in evidence && <>
+            <p><a class="text-link" href={evidence.gpuSamples} download>GPU samples (JSON.gz)</a> · <a class="text-link" href={evidence.compiler.index} download>Compiler index (JSON.gz)</a></p>
+            <pre tabindex="0">{evidence.trainingLog}</pre>
+          </>}
         </details>
       </li>;
     })}
@@ -115,7 +121,8 @@ import '@/styles/benchmark-table.css';
     --card:var(--panel);--card-foreground:var(--ink);--muted:var(--raised);--muted-foreground:var(--dim);--border:var(--rule);
   }
   .plot {margin-top:1rem;container-type:inline-size}
-  #cost,#attempts {margin-top:2.2rem}
+  #performance,#cost,#attempts {margin-top:2.2rem}
+  pre {overflow:auto;font-size:.8rem}
   details {margin-top:1rem;font-size:.875rem}
   summary {color:var(--warm);padding-block:.5rem}
   .loss table {margin-top:.8rem}
