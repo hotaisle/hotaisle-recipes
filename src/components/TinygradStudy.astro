@@ -1,0 +1,79 @@
+---
+import Command from '@/components/Command.astro';
+import {
+	resultNote,
+	scoreCells,
+	scoreLabels,
+	snapshot,
+	upstreamFeed,
+	upstreamSource,
+} from '@/lib/tinygrad-results.ts';
+import { origin } from '@/site.ts';
+import { experiment, historyPath, replicationNotes, replications } from '@/training.ts';
+
+const groups = [
+	{ title: 'Hot Aisle · 8× MI300X', label: 'Trial', rows: replications, live: false },
+	{ title: 'Reported by geohot', label: 'Hardware', rows: snapshot.scores, live: true },
+];
+const missed = replications.filter(({ status }) => status !== 'passed').length;
+const download = `curl -qfsS --proto '=https' --max-time 60 -o experiment.sh '${origin}${experiment.path}'`;
+const verify = `printf '%s  experiment.sh\\n' '${experiment.sha256}' | sha256sum -c -`;
+---
+<section aria-labelledby="upstream" class="replication">
+  <h2 id="upstream">Replicating tinygrad PR #45</h2>
+  <p>We ran commit <a href="https://git.tinygrad.win/geohot/tinygrad/commit/1cb29ec5a42afe9e356663d7e61f5efb81e6e401" data-event="source">1cb29ec5</a> for 1,142 steps on eight MI300Xs with 750 W power limits. {missed} of {replications.length} runs missed the canonical loss target of 3.2800. All used the full 10,485,760-token validation split.</p>
+  <p>Training excludes warmup and validation. Python wall time includes both. Lower is better for times and losses.</p>
+  {groups.map(({ title, label, rows, live }) => <>
+    <h3>{title}</h3>
+    <div class="benchmark-table" role="region" aria-label={title} tabindex="0">
+      <table>
+        <thead><tr>{[label, ...scoreLabels].map(column => <th scope="col">{column}</th>)}</tr></thead>
+        <tbody data-upstream-scores={live || undefined}>
+          {rows.map(row => {
+            const [name, ...values] = scoreCells(row);
+            return <tr><th scope="row">{'samples' in row ? <a href={row.samples} download title="Download GPU samples (JSON.gz)">{name}</a> : name}</th>{values.map((value, index) => <td data-label={scoreLabels[index]}>{value}</td>)}</tr>;
+          })}
+        </tbody>
+      </table>
+    </div>
+  </>)}
+  <p class="source"><a href={upstreamSource} data-event="source">Upstream PR</a> · <span data-upstream-note>{resultNote(snapshot)}</span> <a href={upstreamFeed}>Live JSON</a></p>
+  <h3>What the cache changed</h3>
+  <p>With seed 1234, reusing the compiler cache cut Python wall time by 146.47 seconds (39%). Training changed by just 0.04 seconds. Neither run reached the loss target. Both cold runs spent only 0.05 seconds waiting for prefetched data during training.</p>
+  <p>With a fresh cache, swapping only the compiler library and its dependencies for ROCm 10.2 reduced training time by 0.52 seconds in one trial. Canonical loss increased from 3.3058 to 3.3076. The gap to geohot’s results remains unexplained.</p>
+  <p>Each cold seed produced 1,651 HIP cache entries tagged for gfx942, including FP8 matrix and xGMI kernels. Cache entries show what compiled, not how much GPU time each kernel used. <a href="#attempts">See the run logs</a> or download the <a href={historyPath} download>timings and compiler indexes</a>.</p>
+  <details>
+    <summary>Reproduce the 1,142-step runs</summary>
+    <p>Use a non-root Docker account in an empty private directory on an idle eight-GPU server. Check the hash, inspect the script and confirm the rental before training.</p>
+    <Command title="Download the pinned experiment" id="pr45-download" code={download}/>
+    <Command title="Verify the runner" id="pr45-check" code={verify}/>
+    <Command title="Train with seed 1234" id="pr45-run" code="bash experiment.sh 1234"/>
+    <p>For the other seed use <code>42</code> instead. To reuse verified inputs, set <code>TINYGRAD_INPUTS</code> to your first run directory. From each printed directory run <code>bash /path/to/experiment.sh --verify 1234</code> with the matching seed. A loss above target returns a nonzero exit status. Save both logs before ending the rental.</p>
+    <p>For diagnostics, apply the linked patch to a copy of the verified runner and set <code>TRIAL=warm</code> or <code>TRIAL=comgr102</code> with seed 1234. The warm run requires your own trusted compiler cache from the first cold trial. Never use a downloaded cache. The compiler trial requires the exact hash-checked host libraries.</p>
+    <p>{replicationNotes}</p>
+    <p><a href={historyPath} download>All attempts and timings (JSON)</a> · <a href="/recipe-history/tinygrad-1cb29ec5/cache-compiler.patch" download>Diagnostic patch</a></p>
+  </details>
+</section>
+<style>
+  #upstream {scroll-margin-top:5rem}
+  .replication :is(p,h3,details) {margin-block:.8rem}
+  .replication :is(p,summary) {font-size:.9rem;line-height:1.55}
+  .replication p {color:var(--dim)}
+  .replication a {color:var(--warm);text-decoration:underline;text-underline-offset:.22em}
+  .replication summary {color:var(--warm);padding-block:.5rem}
+  .replication h3 {margin-top:1.25rem;font-size:1rem}
+  .replication .source {font-size:.8rem}
+  .replication tbody :global(th) {white-space:normal;min-width:6rem}
+  @container (inline-size >= 35rem) {
+    .replication tbody :global(th) {max-width:9rem}
+  }
+  @container (inline-size < 35rem) {
+    .replication thead {position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)}
+    .replication tbody :global(tr) {display:grid;grid-template-columns:1fr 1fr;border-block-start:1px solid var(--rule)}
+    .replication tbody :global(:is(th,td)) {padding:.45rem .65rem;border:0;text-align:start;max-width:none}
+    .replication tbody :global(:is(th,td:first-of-type)) {background:var(--raised)}
+    .replication tbody :global(td:first-of-type) {text-align:end}
+    .replication tbody :global(td)::before {content:attr(data-label) " " / "";font-size:.78rem;color:var(--dim)}
+    .replication tbody :global(td:not(:first-of-type))::before {display:block}
+  }
+</style>

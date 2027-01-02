@@ -29,6 +29,7 @@ import {
 import type { ToolCalling } from '@/lib/fit-tools.ts';
 import { presetTools, recipeTools, TOOL_LABELS } from '@/lib/fit-tools.ts';
 import { demoPath } from '@/lib/inference-recipes.ts';
+import { formatMfu, MFU_METHOD } from '@/lib/mfu.ts';
 import type { FitEstimate, FitSettings, MemoryEstimate } from '@/lib/model-fit.ts';
 import {
 	contextOptions,
@@ -931,7 +932,7 @@ function renderRecipeStatus(doc: Document, recipe?: ServingRecipe, updates?: Ben
 	element(doc, 'benchmark-details').textContent = benchmark ? benchmarkMethod(benchmark) : '';
 	const rates = benchmark ? benchmarkRates(benchmark, updates) : [];
 	const energy = updates?.retest.energy;
-	renderRates(doc, rates, recipe?.gpus, energy);
+	renderRates(doc, rates, recipe?.gpus, energy, updates?.retest.mfu);
 	element(doc, 'benchmark-summary').textContent = batchSummary(rates, energy);
 }
 
@@ -939,11 +940,15 @@ function renderRates(
 	doc: Document,
 	rates: ThroughputUpdate['throughput'],
 	gpus: number | null | undefined,
-	energy?: ThroughputUpdate['energy']
+	energy?: ThroughputUpdate['energy'],
+	mfu?: ThroughputUpdate['mfu']
 ) {
 	element(doc, 'power-heading').hidden = !energy;
 	element(doc, 'energy-heading').hidden = !energy;
 	element(doc, 'energy-method').textContent = energy ? ENERGY_METHOD : '';
+	element(doc, 'mfu-heading').hidden = !mfu;
+	element(doc, 'mfu-method').textContent = mfu ? MFU_METHOD : '';
+	const columns = 3 + (energy ? 2 : 0) + (mfu ? 1 : 0);
 	const body = element(doc, 'benchmark-rates');
 	let index = 0;
 	for (const [count, rate] of rates) {
@@ -952,11 +957,14 @@ function renderRates(
 			row = doc.createElement('tr');
 			const header = doc.createElement('th');
 			header.scope = 'row';
-			row.append(header, doc.createElement('td'), doc.createElement('td'));
+			row.append(header);
 			body.append(row);
 		}
-		if (energy && row.childElementCount === 3) {
-			row.append(doc.createElement('td'), doc.createElement('td'));
+		while (row.childElementCount < columns) {
+			row.append(doc.createElement('td'));
+		}
+		while (row.childElementCount > columns) {
+			row.children[columns].remove();
 		}
 		const [requests, throughput, cost, power, joules] = row.children;
 		requests.textContent = String(count);
@@ -966,9 +974,9 @@ function renderRates(
 		if (energy) {
 			power.textContent = energy[count]?.watts ?? '—';
 			joules.textContent = energy[count]?.joulesPerToken ?? '—';
-		} else if (power) {
-			power.remove();
-			joules.remove();
+		}
+		if (mfu) {
+			row.children[columns - 1].textContent = formatMfu(mfu[count]);
 		}
 		index += 1;
 	}

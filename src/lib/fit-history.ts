@@ -67,6 +67,34 @@ export interface StreamingMeasurement {
 	testedAt: string;
 }
 
+// Continuous arrivals, including fill and drain. Sampled power is not burst counter data.
+interface SustainedPoint {
+	approxGpuJPerOutput: number;
+	duration: number;
+	headCpuThreads: number;
+	maxMs: number;
+	meanGpuBusy: number;
+	p50Ms: number;
+	p95Ms: number;
+	p99Ms: number;
+	peakJunctionC: number;
+	peakVramGiB: number;
+	peerCpuThreads: number;
+	railFaults: number;
+	requests: number;
+	sampledGpuW: number;
+	sampledPreemptionsDelta: number;
+	textChunkGapP50Ms: number;
+	textChunkGapP95Ms: number;
+	textChunkGapP99Ms: number;
+	tpotP50Ms: number;
+	tpotP95Ms: number;
+	tpotP99Ms: number;
+	ttftP50Ms: number;
+	ttftP95Ms: number;
+	ttftP99Ms: number;
+}
+
 export interface ValidationResult {
 	endpoint?: string;
 	facts: [label: string, value: string][];
@@ -111,6 +139,14 @@ export interface HistoryEvent {
 	launchSettings?: Record<string, string>;
 	measuredAt?: string;
 	metrics?: string[];
+	// Estimated percent of dense GPU peak, by submitted concurrency.
+	mfu?: Record<number, number>;
+	mfuBasis?: {
+		inputTokens: number;
+		outputTokens: number;
+		fp8FlopsPerRequest: number;
+		bf16FlopsPerRequest: number;
+	};
 	modelScope?: true;
 	precision?: string;
 	previousWeights?: RevisionSource;
@@ -127,6 +163,7 @@ export interface HistoryEvent {
 		| 'untested';
 	streaming?: StreamingMeasurement;
 	supplemental?: boolean;
+	sustained?: { waves: number; seed: number; points: Record<number, SustainedPoint> };
 	throughput?: [concurrency: number, tokensPerSecond: string][];
 	validation?: ValidationResult;
 	workload?: string;
@@ -150,6 +187,7 @@ export interface ThroughputUpdate {
 	at: string;
 	bareMetal?: boolean;
 	energy?: HistoryEvent['energy'];
+	mfu?: HistoryEvent['mfu'];
 	throughput: NonNullable<HistoryEvent['throughput']>;
 }
 

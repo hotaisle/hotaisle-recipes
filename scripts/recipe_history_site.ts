@@ -9,6 +9,7 @@ import type { ServingRecipe } from '@/lib/serving-recipes.ts';
 import { ajaxRecipes } from '@/worker/ajax.ts';
 import { ajaxLauncher } from './ajax/launcher.ts';
 import { matchesSweep, mergeMeasurements } from './recipe_measurements.ts';
+import { estimateMfu } from './recipe_mfu.ts';
 import { withRecipeSecurity } from './recipe_security.ts';
 
 interface PublishedLaunch {
@@ -132,6 +133,17 @@ for (const [id, recipe] of ajaxRecipes) {
 	});
 }
 export const coverage = { ...publication.coverage, experimental: experimentalRecipes.size };
+// Enrich imported measurements, new retests and independent experiments identically.
+for (const { events } of histories) {
+	for (const event of events) {
+		if (event.throughput) {
+			const estimate = estimateMfu(event);
+			if (estimate) {
+				Object.assign(event, estimate);
+			}
+		}
+	}
+}
 const bySelection = new Map(histories.map(({ selection, events }) => [selection, events]));
 for (const choice of MODEL_CHOICES) {
 	if (choice.value !== choice.checkpoint && !bySelection.has(choice.id)) {
@@ -181,11 +193,11 @@ function withResults(choice: ModelChoice): ModelChoice {
 		if (!(test?.throughput && recipe.launcher)) {
 			throw new Error(`Review the tested build for ${choice.id}`);
 		}
-		const { at, throughput, energy, bareMetal } = test;
+		const { at, throughput, energy, mfu, bareMetal } = test;
 		return {
 			...choice,
 			benchmarks: {
-				retest: { at, throughput, energy, bareMetal },
+				retest: { at, throughput, energy, mfu, bareMetal },
 				testedLauncher: { command: recipe.commands[0], path: recipe.launcher },
 			},
 		};
@@ -193,16 +205,16 @@ function withResults(choice: ModelChoice): ModelChoice {
 	if (!current?.measuredAt) {
 		return choice;
 	}
-	const { measuredAt, throughput, energy, bareMetal, validation } = current;
+	const { measuredAt, throughput, energy, mfu, bareMetal, validation } = current;
 	const published = Date.parse(choice.testedAt);
 	const measured = Date.parse(measuredAt);
 	if (!throughput && validation && measured >= published) {
 		return { ...choice, validation: { at: measuredAt, ...validation } };
 	}
-	if (throughput && (measured > published || (energy && measured === published))) {
+	if (throughput && (measured > published || ((energy || mfu) && measured === published))) {
 		return {
 			...choice,
-			benchmarks: { retest: { at: measuredAt, throughput, energy, bareMetal } },
+			benchmarks: { retest: { at: measuredAt, throughput, energy, mfu, bareMetal } },
 		};
 	}
 	return choice;

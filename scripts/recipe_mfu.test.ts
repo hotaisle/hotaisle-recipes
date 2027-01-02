@@ -1,0 +1,123 @@
+import { describe, expect, test } from 'bun:test';
+import type { HistoryEvent } from '@/lib/fit-history.ts';
+import { formatMfu } from '@/lib/mfu.ts';
+import { outputCost } from '@/lib/output-cost.ts';
+import { histories } from './recipe_history_site.ts';
+import { mergeMeasurements } from './recipe_measurements.ts';
+import { estimateMfu } from './recipe_mfu.ts';
+
+const id = 'vllm-qwen-qwen3.8-2.4t-a95b-fp8';
+function measured(configuration: number) {
+	const event = histories
+		.find((history) => history.selection === id)
+		?.events.find((run) => run.configuration === configuration);
+	if (!event?.throughput) {
+		throw new Error(`Missing two-node measurement: ${configuration}`);
+	}
+	return event;
+}
+
+describe('two-server inference measurements', () => {
+	test('counts all 16 GPUs, not 8 per host or one GPU per client', () => {
+		const sweep = measured(2);
+		const repeat = measured(3);
+		// Independent mixed-precision calculation from the saved representative tensor shapes.
+		expect(sweep.mfu?.[768]).toBeCloseTo(9.423_048, 4);
+		expect(formatMfu(repeat.mfu?.[768])).toBe('9.32%');
+		expect(repeat.mfu?.[832]).toBeUndefined();
+		expect(sweep.energy).toBeUndefined();
+		expect(sweep.sustained?.points[768].meanGpuBusy).toBeCloseTo(99.57, 2);
+		expect(outputCost(sweep.gpu, '2,855.12')).toBe('$5.277');
+		expect(measured(1).mfu?.[64]).toBeCloseTo(3.475_116, 4);
+	});
+
+	test('retains a failed streaming attempt before the first completed request', () => {
+		const run = measured(2);
+		const attempt: HistoryEvent = {
+			...run,
+			status: 'failed',
+			throughput: undefined,
+			sustained: undefined,
+			mfu: undefined,
+			mfuBasis: undefined,
+			metrics: ['Timed out during capture'],
+		};
+		const { history } = mergeMeasurements({
+			choice: { id, checkpoint: run.checkpoint },
+			tests: [],
+			experiments: [attempt],
+		});
+		expect(history.events).toMatchObject([
+			{ workloadId: run.workloadId, status: 'failed', metrics: ['Timed out during capture'] },
+		]);
+	});
+
+	test('rejects an interior rate or a repeat relabeled as the full sweep', () => {
+		const run = measured(3);
+		const publish = (change: Partial<HistoryEvent>) =>
+			mergeMeasurements({
+				choice: { id, checkpoint: run.checkpoint },
+				tests: [],
+				experiments: [{ ...run, ...change }],
+			});
+		expect(() => publish({ workloadId: measured(2).workloadId })).toThrow('Review experiment');
+		expect(() =>
+			publish({
+				throughput: [
+					[64, '1,006.63'],
+					[768, '2,873.46'],
+				],
+			})
+		).toThrow('Review experiment');
+	});
+});
+
+describe('offline MFU', () => {
+	test('uses the workload and aggregate rate, independent of concurrency and display precision', () => {
+		const event = measured(1);
+		const rates: HistoryEvent['throughput'] = [
+			[1, '1,000.00'],
+			[64, '1000'],
+			[128, '0.1'],
+		];
+		const estimate = estimateMfu({ ...event, throughput: rates });
+		expect(estimate?.mfu[1]).toBeCloseTo(3.3004, 3);
+		expect(estimate?.mfu[64]).toBe(estimate?.mfu[1]);
+		expect(formatMfu(estimate?.mfu[128])).toBe('<0.01%');
+		const longer = estimateMfu({
+			...event,
+			workloadId: '4153d6ed732bca1f',
+			workload:
+				'Completion · 1024 input tokens + 64 output tokens = 1088 tokens per request · median of 5 batches',
+			throughput: rates,
+		});
+		expect(longer?.mfu[1]).toBeGreaterThan(10);
+		expect(longer?.mfuBasis.outputTokens).toBe(64);
+	});
+
+	test('does not borrow estimates from similar or unsupported runs', () => {
+		const event = measured(1);
+		const unsupported: Partial<HistoryEvent>[] = [
+			{ status: 'failed', throughput: [[1, '60.46']] },
+			{ status: 'skipped' },
+			{ revision: '0'.repeat(40) },
+			{ checkpoint: 'Unknown checkpoint' },
+			{ precision: 'BF16' },
+			{ gpu: '16 × MI355X' },
+			{ gpu: undefined },
+			{ workloadId: 'warm-38-40-in-128-out-v1' },
+			{ workload: 'Prefix cache' },
+			{
+				throughput: [
+					[1, '—'],
+					[16, '0'],
+					[64, '2,,340'],
+					[128, '999999.00'],
+				],
+			},
+		];
+		for (const change of unsupported) {
+			expect(estimateMfu({ ...event, ...change })).toBeUndefined();
+		}
+	});
+});

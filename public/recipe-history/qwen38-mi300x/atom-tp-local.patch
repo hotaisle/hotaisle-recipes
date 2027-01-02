@@ -1,0 +1,59 @@
+--- a/atom/config.py
++++ b/atom/config.py
+@@ -3003,7 +3003,12 @@
+         return self.tp_size_local < self.tp_world_size or self.tp_rank_start > 0
+ 
+     def _check_multinode_tp(self) -> None:
+-        if self._tp_node_slice() == (None, 0):
++        # The eight-device limit applies to the node's slice, not the TP group.
++        local_tp, start = self._tp_node_slice()
++        node_width = self.tensor_parallel_size if local_tp is None else local_tp
++        if not 1 <= node_width <= 8:
++            raise ValueError("Expected between 1 and 8 tensor parallel ranks per node")
++        if local_tp is None and start == 0:
+             return
+         pc = self.parallel_config
+         local, start, tp = self.tp_size_local, self.tp_rank_start, self.tp_world_size
+@@ -3550,7 +3555,6 @@
+                 "atom.model_engine.model_runner.RapidServeModelRunner"
+             )
+ 
+-        assert 1 <= self.tensor_parallel_size <= 8
+         self._check_multinode_tp()
+         if self.decode_context_parallel_size > 1:
+             assert self.tensor_parallel_size % self.decode_context_parallel_size == 0, (
+--- a/tests/test_tp_multinode.py
++++ b/tests/test_tp_multinode.py
+@@ -64,7 +64,8 @@
+         (8, 0, 2, None),  # one node, spelled out: no cross-node refusal
+         (4, 0, 1, None),
+         (4, 4, 1, None),
+-        (16, 0, 1, "must cut -tp 8"),
++        (16, 0, 1, "between 1 and 8"),
++        (3, 0, 1, "must cut -tp 8"),
+         (4, 2, 1, "must cut -tp 8"),
+         (4, 0, 2, "does not support data parallelism"),
+     ],
+@@ -251,6 +252,22 @@
+         Config(model="unused", tensor_parallel_size=8)
+ 
+ 
++@pytest.mark.parametrize("start", [0, 8])
++def test_tp16_accepts_eight_ranks_per_node(start):
++    config = _config(8, start)
++    config.tensor_parallel_size = 16
++    config._check_multinode_tp()
++    assert config.is_multinode_tp
++    assert (config.tp_rank_start, config.tp_size_local) == (start, 8)
++
++
++@pytest.mark.parametrize("local", [None, 16])
++def test_tp16_refuses_sixteen_ranks_on_one_node(local):
++    parallel = _config(local, 0).parallel_config
++    with pytest.raises(ValueError, match="between 1 and 8"):
++        Config(model="unused", tensor_parallel_size=16, parallel_config=parallel)
++
++
+ def _vllm_parallel_config(tp):
+     """What vLLM's own ParallelConfig carries that ATOM reads: none of the
+     cross-node TP fields, which exist only on ATOM's ParallelConfig."""

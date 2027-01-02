@@ -1,6 +1,7 @@
 import { comparisonBatches, comparisonPlot } from '@/lib/fit-chart-data.ts';
 import type { HistoryEvent } from '@/lib/fit-history.ts';
 import { historyDate } from '@/lib/fit-history.ts';
+import { formatMfu, MFU_HEADER } from '@/lib/mfu.ts';
 
 type Batches = ReturnType<typeof comparisonBatches>;
 type CreateRun = (
@@ -56,10 +57,16 @@ function hasSharedBatch(batches: Batches) {
 	return false;
 }
 
-function batchControls(doc: Document, name: string, batches: Batches, restored?: HistoryEvent) {
+function batchControls(
+	doc: Document,
+	name: string,
+	batches: Batches,
+	sustained: boolean,
+	restored?: HistoryEvent
+) {
 	const field = doc.createElement('fieldset');
 	const legend = doc.createElement('legend');
-	legend.textContent = 'Requests per batch';
+	legend.textContent = sustained ? 'Concurrent requests' : 'Requests per batch';
 	const choices = doc.createElement('div');
 	field.append(legend, choices);
 	const counts = [...batches.keys()].sort((a, b) => a - b);
@@ -96,16 +103,19 @@ function readingCell(point: HTMLElement, name: string, unit: string) {
 	difference.className = 'fit-difference';
 	cell.append(label, value, difference);
 	const price = name === OUTPUT ? doc.createElement('span') : null;
-	if (price) {
+	const mfu = name === OUTPUT ? doc.createElement('span') : null;
+	if (price && mfu) {
 		price.className = 'fit-price';
-		cell.append(price);
+		mfu.className = 'fit-mfu';
+		cell.append(price, mfu);
 	}
 	point.append(cell);
-	return (sample?: { text: string; delta: string; cost?: string }) => {
+	return (sample?: { text: string; delta: string; cost?: string; mfu?: string }) => {
 		value.textContent = sample ? `${sample.text} ${unit}` : '—';
 		difference.textContent = sample?.delta ?? '';
-		if (price) {
+		if (price && mfu) {
 			price.textContent = sample?.cost ? `${sample.cost} / 1M tokens` : '';
+			mfu.textContent = sample?.mfu ? `${MFU_HEADER} ${sample.mfu}` : '';
 		}
 	};
 }
@@ -228,14 +238,18 @@ function draw(
 		showAll || earlier.checked
 	);
 	showCostTrends(panel.changes, trends);
-	const batch = `${count} ${count === 1 ? 'request' : 'requests'}`;
+	const { sustained } = points[0].event;
+	const batch = `${count} ${sustained ? 'concurrent ' : ''}${count === 1 ? 'request' : 'requests'}`;
 	title.textContent = `Output tokens per second at ${batch}`;
 	coverage.hidden = samples.length === rows.size;
 	if (!coverage.hidden) {
-		coverage.textContent = `${samples.length} of ${rows.size} runs measured at this batch size.`;
+		const size = sustained ? 'concurrency' : 'batch size';
+		coverage.textContent = `${samples.length} of ${rows.size} runs measured at this ${size}.`;
 	}
 	list.setAttribute('aria-label', `Runs at ${batch}, newest first`);
 	article.toggleAttribute('data-single', points.length === 1);
+	const hasMfu = points.some(({ event }) => event.mfu?.[count] !== undefined);
+	article.toggleAttribute('data-mfu', hasMfu);
 	article.toggleAttribute(
 		'data-energy',
 		points.some(({ watts, joules }) => watts || joules)
@@ -258,7 +272,12 @@ function draw(
 		row.track.style.setProperty('--position', position);
 		const baseline = event === reference;
 		row.item.toggleAttribute('data-baseline', baseline);
-		row.output({ text, cost, delta: baseline ? 'Reference' : delta });
+		row.output({
+			text,
+			cost,
+			mfu: hasMfu ? formatMfu(event.mfu?.[count]) : undefined,
+			delta: baseline ? 'Reference' : delta,
+		});
 		row.watts(watts);
 		row.joules(joules);
 	}
@@ -288,7 +307,8 @@ export function showComparison(
 			restored = event;
 		}
 	}
-	const { field, selected } = batchControls(doc, name, batches, restored);
+	const sustained = !!runs[0].event.sustained;
+	const { field, selected } = batchControls(doc, name, batches, sustained, restored);
 	const panel = comparisonPanel(doc, field, lines);
 	const { article, earlier, list } = panel;
 	for (const { item } of rows.values()) {

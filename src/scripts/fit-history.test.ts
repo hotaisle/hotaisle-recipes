@@ -7,6 +7,7 @@ import { HistoryMeasurements } from '@/components/RecipeHistory.tsx';
 import type { ModelChoice } from '@/lib/fit-directory.ts';
 import type { FitHistory, HistoryEvent, StreamingPoint } from '@/lib/fit-history.ts';
 import { testAttribution, testedNightly } from '@/lib/fit-history.ts';
+import { MFU_METHOD } from '@/lib/mfu.ts';
 import { setupHistoryMeasurements } from '@/scripts/fit-history.ts';
 
 const recipe: ModelChoice = {
@@ -661,6 +662,47 @@ describe('Recipe history view', () => {
 		}
 	});
 
+	test('compares sustained MFU at the selected concurrency without borrowing estimates', async () => {
+		const { panel, show, toggle, reply, site } = fixture();
+		try {
+			show(recipe);
+			toggle();
+			const data = history(recipe);
+			const run = {
+				...data.events[0],
+				build: '1.0',
+				gpu: '1 × MI300X',
+				bareMetal: true,
+				workload: 'Sustained generation with unique prompts',
+				sustained: { waves: 6, seed: 151, points: {} },
+			};
+			data.events = [
+				{ ...run, configuration: 1, mfu: { 1: 1.25, 24: 9.42 } },
+				{ ...run, configuration: 2, mfu: { 1: 1.37 } },
+			];
+			await reply(0, data);
+			const [first, second] = panel.querySelectorAll('.fit-comparison li');
+			const method = panel.querySelector('#fit-history-method');
+			expect(panel.querySelector('legend')?.textContent).toBe('Concurrent requests');
+			expect(panel.querySelector('article h4')?.textContent).toContain(
+				'24 concurrent requests'
+			);
+			expect(method?.textContent).toBe(MFU_METHOD);
+			expect(first.textContent).toContain('Est. MFU 9.42%');
+			expect(second.textContent).toContain('Est. MFU —');
+			panel.querySelector<HTMLInputElement>('article input[value="1"]')?.click();
+			expect(first.textContent).toContain('Est. MFU 1.25%');
+			expect(second.textContent).toContain('Est. MFU 1.37%');
+			panel.querySelector<HTMLInputElement>('article input[value="4"]')?.click();
+			expect(first.textContent).toContain('215.00 tokens/s');
+			expect(panel.textContent).not.toContain('Est. MFU');
+			expect(method?.textContent).not.toContain(MFU_METHOD);
+			expect(panel.querySelector('#fit-history-notes:not([hidden])')).toBeNull();
+		} finally {
+			await site.happyDOM.close();
+		}
+	});
+
 	test('combines readings by run without borrowing missing power from another experiment', async () => {
 		const { panel, show, toggle, reply, site } = fixture();
 		try {
@@ -865,6 +907,35 @@ describe('Recipe history view', () => {
 		}
 	});
 
+	test('reports sustained rates and MFU without attributing counter measurements', async () => {
+		const { panel, show, toggle, reply, site } = fixture();
+		try {
+			show(recipe);
+			toggle();
+			const data = history(recipe);
+			const [run] = data.events;
+			run.sustained = { waves: 6, seed: 151, points: {} };
+			run.workload = 'Sustained generation with unique prompts';
+			run.mfu = { 24: 9.42 };
+			await reply(0, data);
+			expect(panel.textContent).toContain(run.workload);
+			expect(
+				Array.from(panel.querySelectorAll('thead th'), (cell) => cell.textContent)
+			).toEqual([
+				'Concurrent requests',
+				'Output tokens/s',
+				'Cost / 1M output tokens',
+				'Est. MFU',
+			]);
+			expect(panel.querySelector('tbody tr:last-child td:last-child')?.textContent).toBe(
+				'9.42%'
+			);
+			expect(panel.querySelector('#fit-history-method')?.textContent).toBe(MFU_METHOD);
+		} finally {
+			await site.happyDOM.close();
+		}
+	});
+
 	test('distinguishes request length, configured context and missing GPU readings', async () => {
 		const { panel, show, toggle, reply, site } = fixture();
 		try {
@@ -881,6 +952,7 @@ describe('Recipe history view', () => {
 				[64, '1,024.98'],
 			];
 			event.energy = { 16: { watts: '490', joulesPerToken: '2.28' } };
+			event.mfu = { 1: 1.25, 64: 9.42 };
 			await reply(0, data);
 			const scroll = panel.querySelector<HTMLElement>('li [role="region"]');
 			expect(scroll?.tabIndex).toBe(0);
@@ -896,18 +968,20 @@ describe('Recipe history view', () => {
 				'Cost / 1M output tokens',
 				'Avg GPU W',
 				'J/output token',
+				'Est. MFU',
 			]);
 			expect(
 				Array.from(panel.querySelectorAll('tbody tr'), (row) =>
 					Array.from(row.children, (cell) => cell.textContent)
 				)
 			).toEqual([
-				['1', '101.10', '$8.215', '—', '—'],
-				['16', '215.00', '$3.863', '490', '2.28'],
-				['64', '1,024.98', '$0.810', '—', '—'],
+				['1', '101.10', '$8.215', '—', '—', '1.25%'],
+				['16', '215.00', '$3.863', '490', '2.28', '—'],
+				['64', '1,024.98', '$0.810', '—', '—', '9.42%'],
 			]);
 			expect(panel.textContent).toContain(event.workload);
 			expect(panel.textContent).toContain('Max context: 8,192 tokens');
+			expect(panel.querySelector('#fit-history-method')?.textContent).toContain(MFU_METHOD);
 			expect(panel.textContent).toContain(
 				'all assigned GPUs, including idle draw, not the whole server'
 			);

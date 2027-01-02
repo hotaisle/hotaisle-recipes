@@ -5,7 +5,7 @@ import { mi300xPrice } from '@/lib/model-fit.ts';
 
 export const COST_HEADER = 'Cost / 1M output tokens';
 export const COST_METHOD =
-	'Estimates use today’s VM rate for 1, 2 or 4 GPUs and the bare metal rate for 8. They assume sustained throughput and exclude startup, idle time and rental minimums.';
+	'Estimates use today’s VM rate for 1, 2 or 4 GPUs and the bare metal rate per 8 GPUs. They assume sustained throughput and exclude startup, idle time and rental minimums.';
 const HARDWARE = /^(?<count>\d+) × MI300X$/u;
 const USD = new Intl.NumberFormat('en-US', {
 	style: 'currency',
@@ -15,15 +15,20 @@ const USD = new Intl.NumberFormat('en-US', {
 });
 const PERCENT = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 });
 
+export function mi300xCount(gpu: string) {
+	return Number(HARDWARE.exec(gpu)?.groups?.count);
+}
+
 // Historical runs can use a different GPU count than the page’s selected rental.
 export function outputCost(gpu: string | number | null | undefined, rate: string | number) {
-	const count = typeof gpu === 'string' ? Number(HARDWARE.exec(gpu)?.groups?.count) : gpu;
-	const price = mi300xPrice(count ?? null);
+	const count = typeof gpu === 'string' ? mi300xCount(gpu) : gpu;
+	const nodes = count === 16 ? 2 : 1;
+	const price = mi300xPrice(count ? count / nodes : null);
 	const tokens = typeof rate === 'string' ? Number(rate.replaceAll(',', '')) : rate;
 	if (!(price && Number.isFinite(tokens) && tokens > 0)) {
 		return;
 	}
-	const cost = (price.hourly * 10_000) / (3600 * tokens);
+	const cost = (price.hourly * nodes * 10_000) / (3600 * tokens);
 	return cost < 0.001 ? '<$0.001' : USD.format(cost);
 }
 

@@ -16,7 +16,16 @@ import {
 	trainingIndex,
 } from '@/recipe-index.ts';
 import { origin } from '@/site.ts';
-import { datasetHref, download, info, parameters, rows, training, verify } from '@/training.ts';
+import {
+	datasetHref,
+	download,
+	experiment,
+	info,
+	parameters,
+	rows,
+	training,
+	verify,
+} from '@/training.ts';
 
 export function getStaticPaths() {
 	return [
@@ -150,7 +159,9 @@ function trainingMarkdown() {
 		approval,
 		verification(info),
 		`- tinygrad commit: [${info.revision}](${info.revisionHref})\n- Dataset revision: [${parameters.revision}](${datasetHref})\n- Image: ${inline(info.images[0])}`,
-		'## Runner',
+		'## Separate 8-GPU replication of tinygrad PR #45',
+		`[See the measured attempts](${trainingIndex.url}?tab=history#upstream) and [upstream results](${origin}/api/tinygrad). Do not compare the new 1,142-step schedule with the 1,200-step configurations below. Verify [experiment.sh](${origin}${experiment.path}) against SHA-256 ${experiment.sha256}. Review the script and get launch approval. Run one seed at a time: \`bash experiment.sh 1234\` or \`bash experiment.sh 42\`. In each printed run directory, check \`bash /path/to/experiment.sh --verify SEED\`. Preserve failed attempts too. Do not substitute a live PR head.`,
+		'## Earlier 1,200-step runner',
 		'Choose one configuration below. Review its workflow before downloading. Match the exact UTF-8 command strings in the verified manifest, without adding a newline. Never pipe a download to a shell.',
 		command('Download', download),
 		command('Verify', verify),

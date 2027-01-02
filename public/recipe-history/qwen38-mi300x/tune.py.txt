@@ -1,0 +1,100 @@
+"""TP8 Qwen3.8 MI300X sparse expert sweep: AITER's assembly and CK stage dispatch."""
+import csv, importlib, json, statistics as st, sys, torch, random
+import torch.nn.functional as F
+from pathlib import Path
+from aiter.ops.shuffle import shuffle_weight
+from aiter.fused_moe import fused_moe, QuantType, ActivationType
+moe=importlib.import_module('aiter.fused_moe')
+torch.set_default_device('cuda');torch.manual_seed(141)
+info=torch.cuda.get_device_properties(0)
+assert 'gfx942' in info.gcnArchName and info.multi_processor_count==304
+fp8=torch.float8_e4m3fnuz;bf=torch.bfloat16
+d=8192; f=256; E=512; k=10
+
+def weight(n,m):
+    raw=(torch.randn(E,n,m,dtype=bf)*20).to(fp8)
+    scale=torch.rand(E,n//128,m//128)*.0004+.0001
+    w=shuffle_weight(raw,(16,16));w.is_shuffled=True
+    return w,scale,raw
+w1,s1,r1=weight(f*2,d);w2,s2,r2=weight(d,f)
+
+def project(w,scale,x,ix):
+    block=scale[ix].repeat_interleave(128,1).repeat_interleave(128,2)
+    return (w.view(torch.uint8)[ix].view(fp8).float()*block@x.unsqueeze(-1)).squeeze(-1)
+
+def check(i):
+    ix=ids[i];g,u=project(r1,s1,x[i].float().expand(k,-1),ix).chunk(2,-1)
+    return (project(r2,s2,F.silu(g)*u,ix)*p[i,:,None]).sum(0)
+
+def op():return fused_moe(x,w1,w2,p,ids,activation=ActivationType.Silu,quant_type=QuantType.per_128x128,w1_scale=s1,w2_scale=s2,dtype=bf)
+
+def select(cfg):
+    if cfg is None:table.pop(key,None)
+    else:
+        one,bm,ks,nt=cfg
+        table[key]=dict(run_1stage=one,block_m=bm,ksplit=ks,nt=nt,kernelName1='',kernelName2='')
+    moe.get_2stage_cfgs.cache_clear()
+
+def capture(cfg):
+    if flydsl:
+        def candidate():
+            if cfg is None:
+                return op()
+            return fly.run_flydsl_moe_fp8_blockscale_gfx942(x,w1,w2,p,ids,s1,s2,config_string=cfg)
+    else:
+        if not integrated:select(cfg)
+        candidate=op
+    y=candidate();torch.cuda.synchronize()
+    assert torch.isfinite(y).all()
+    cos=F.cosine_similarity(y[indices].float(),expect,dim=-1).min().item()
+    err=((y[indices].float()-expect).norm(dim=1)/expect.norm(dim=1)).max().item()
+    change=F.cosine_similarity(y.float(),baseline,dim=-1).min().item()
+    if cos<.99 or err>.14 or change<.99:
+        print('REJECT',n,cfg,cos,err,change);return None
+    graph=torch.cuda.CUDAGraph()
+    with torch.cuda.graph(graph):result=candidate()
+    graph.replay();torch.cuda.synchronize()
+    assert F.cosine_similarity(result.float(),baseline,dim=1).min()>.99
+    return (graph,result,dict(params=cfg,cosMin=cos,errorMax=err,similarity=change,us=[]))
+
+integrated=sys.argv[1]=='integrated'
+if integrated:del sys.argv[1]
+flydsl=sys.argv[1]=='flydsl'
+if flydsl:
+    import importlib.metadata as versions
+    from aiter.ops.flydsl import fused_moe_fp8_blockscale_gfx942 as fly
+    print('FlyDSL',versions.version('flydsl'),'torch',torch.__version__,'gfx',info.gcnArchName,'backend',fly.__file__)
+    assert versions.version('flydsl')=='0.6.1'
+    del sys.argv[1]
+else:
+    table=moe._default_cfg_2stages()[0]
+rand=random.Random(912)
+flush=torch.empty(512*1024*1024,dtype=torch.uint8)
+for n in map(int,sys.argv[1:]):
+    key=('gfx942',304,moe.get_padded_M(n),d,f,E,k,str(ActivationType.Silu),str(bf),str(fp8),str(fp8),str(QuantType.per_1x128),True,False)
+    if flydsl:
+        why=fly.shape_unsupported_reason(n,d,f,k,E)
+        if why:
+            print('UNSUPPORTED',n,why);continue
+    else:
+        assert key not in table,key
+    x=torch.randn(n,d,dtype=bf);values,ids=torch.randn(n,E).topk(k);ids=ids.int();p=values.softmax(-1)
+    indices=sorted({0,n//3,n//2,n-1});expect=torch.stack([check(i) for i in indices]);baseline=op().float()
+    opts=[None,(1,32,0,1),(1,32,0,0),(0,16,0,1),(0,32,0,1)]
+    if n<=32:opts.extend((0,16,ks,1) for ks in (2,4,8,16) if n*ks<=64)
+    if n>=512:opts.append((0,64,0,0))
+    if flydsl:opts=[None,*fly.get_tune_space()]
+    if integrated:opts=[None]
+    cases=[q for opt in opts if (q:=capture(opt)) is not None];assert cases[0][2]['params'] is None
+    order=list(cases);start,end=(torch.cuda.Event(enable_timing=True)for _ in range(2))
+    for rep in range(21):
+        rand.shuffle(order)
+        for g,_,stats in order:
+            flush.fill_(rep);start.record();g.replay();end.record();end.synchronize();stats['us'].append(round(start.elapsed_time(end)*1e3,3))
+    results=[a[2]for a in cases]
+    for r in results:r['medianUs']=st.median(r['us']);r['p90Us']=sorted(r['us'])[-3]
+    best=min(results,key=lambda r:r['medianUs'])
+    if not flydsl and not integrated:select(None)
+    Path(f'/out/m{n}.json').write_text(json.dumps(dict(key=key,variants=results),indent=2))
+    print('CHOICE',n,results[0]['medianUs'],best['params'],best['medianUs'],round(best['cosMin'],5),flush=True)
+    del cases,order,baseline
