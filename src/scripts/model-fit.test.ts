@@ -1126,7 +1126,7 @@ describe('Model details and imports', () => {
 			expect(field('serve-copy').dataset.copyCommandText).toContain('--node-rank 1');
 			expect(field('serve-label').textContent).toContain('Worker 1');
 			expect(field('sequences').value).toBe('8');
-			expect(field('memory-summary').textContent).toBe('Estimated fit: 16 × MI300X');
+			expect(field('memory-summary').textContent).toBe('Estimated total across 16 × MI300X');
 			expect(field('total').textContent).toContain('of 3072 GB');
 			expect(field('value-reserve').textContent).toBe('460.8 GB');
 			change('sequences', '128');
@@ -1134,6 +1134,24 @@ describe('Model details and imports', () => {
 				'Estimated demand exceeds 16 × MI300X'
 			);
 			expect(field('label-remaining').textContent).toBe('Short by');
+		} finally {
+			await site.happyDOM.close();
+		}
+	});
+
+	test('the pipeline cache follows shared and edited attention groups', async () => {
+		const { id } = modelChoice(`${SGLANG_ROOT}Qwen/Qwen3.8`);
+		const { site, field, change } = page(undefined, '?sequences=9&dp=8', id);
+		try {
+			expect(field('serve-copy').dataset.copyCommandText).toContain('--attn-dp-size 8');
+			// Four KV heads per attention group, versus eight replicated heads at TP8.
+			// Nine requests require two slots in each of the eight groups.
+			expect(field('value-cache').textContent).toBe('21.7 GB');
+			change('dp', 'off', 'change');
+			expect(field('value-cache').textContent).toBe('19.2 GB');
+			change('sequences', '8');
+			change('dp', '8', 'change');
+			expect(field('value-cache').textContent).toBe('10.9 GB');
 		} finally {
 			await site.happyDOM.close();
 		}

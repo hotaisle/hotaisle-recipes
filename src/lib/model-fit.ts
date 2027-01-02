@@ -127,7 +127,7 @@ function canShardKv(heads: number, count: number) {
 	return heads % count === 0 || count % heads === 0;
 }
 
-function canShard(model: RecipeLayout, count: number) {
+export function canShard(model: RecipeLayout, count: number) {
 	const recurrent = model.hybrid ?? model.linear;
 	return (
 		model.heads % count === 0 &&

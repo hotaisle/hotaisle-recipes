@@ -1283,7 +1283,14 @@ function setupPublished(calculator: HTMLElement, site: Window, published: Servin
 		replaceLink(site, url);
 	};
 	const saveNode = () => updateLink('node', selectedNode(node) || false);
+	let active = published;
+	let recalculate: (() => void) | undefined;
 	const render = (recipe: ServingRecipe) => {
+		const changed = active.distributed?.attentionGroups !== recipe.distributed?.attentionGroups;
+		active = recipe;
+		if (changed) {
+			recalculate?.();
+		}
 		const query = new URLSearchParams(site.location.search);
 		const anchor = START_ANCHOR.exec(site.location.hash)?.groups?.node;
 		const rank = anchor ?? sharedOption(query, 'node');
@@ -1322,8 +1329,9 @@ function setupPublished(calculator: HTMLElement, site: Window, published: Servin
 		const sequences = element<HTMLInputElement>(doc, 'sequences');
 		const calculate = () => {
 			element(doc, 'count').textContent = sequences.value;
-			renderWorkload(doc, published, context.value, sequences.value);
+			renderWorkload(doc, active, context.value, sequences.value);
 		};
+		recalculate = calculate;
 		const restoreWorkload = () => {
 			const params = new URLSearchParams(site.location.search);
 			const size = sharedOption(params, 'context');

@@ -141,22 +141,29 @@ function numericFlag(args: string[], names: string[], fallback: number) {
 	return value;
 }
 
-function gpuLayout(args: string[], multiNode: boolean) {
+function gpuLayout(
+	args: string[],
+	multiNode: boolean
+): Pick<ServingRecipe, 'gpus' | 'distributed'> {
 	if (args.includes('--omni')) {
 		return { gpus: numericFlag(args, ['--num-gpus'], 0) || null };
 	}
 	const tensor = numericFlag(args, ['--tensor-parallel-size', '-tp'], 1);
 	const pipeline = numericFlag(args, ['--pipeline-parallel-size', '-pp'], 1);
 	const replicas = numericFlag(args, ['--data-parallel-size', '-dp'], 1);
-	const gpus = tensor * pipeline * replicas;
-	if (!multiNode) {
-		return { gpus };
+	const prefill = numericFlag(args, ['--prefill-context-parallel-size', '-pcp'], 1);
+	const decode = numericFlag(args, ['--decode-context-parallel-size', '-dcp'], 1);
+	// Decode context parallelism reuses existing ranks, unlike prefill.
+	const gpus = tensor * pipeline * replicas * prefill;
+	requireRecipe(Number.isSafeInteger(gpus));
+	if (prefill > 1 || decode > 1) {
+		return { gpus, distributed: { tensor, weightsOnly: 'context' } };
 	}
-	const expertFlag = args.findLast((arg) =>
-		['-ep', '--enable-expert-parallel', '--no-enable-expert-parallel'].includes(optionName(arg))
-	);
-	const expertParallel = !!expertFlag && optionName(expertFlag) !== '--no-enable-expert-parallel';
-	return { gpus, distributed: { tensor, replicas, expertParallel } };
+	if (replicas > 1) {
+		// vLLM shards MoE layers across DP ranks even without --enable-expert-parallel.
+		return { gpus, distributed: { tensor, weightsOnly: 'data' } };
+	}
+	return { gpus, distributed: multiNode ? { tensor } : undefined };
 }
 
 function quote(value: string) {

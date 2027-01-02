@@ -86,7 +86,7 @@ function buildSglangRecipe(profile: Profile, source: string, note = profile.note
 		if (!Number.isSafeInteger(tensor) || tensor < 1 || profile.gpus % tensor !== 0) {
 			throw new ModelLookupError(UNSUPPORTED);
 		}
-		distributed = { tensor, replicas: 1 };
+		distributed = { tensor };
 	}
 	return withRecipeTest({
 		launchVersion: sglangVersion(profile),

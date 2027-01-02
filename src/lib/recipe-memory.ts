@@ -49,20 +49,23 @@ export function recipeMemory(
 	};
 	const weights = memory.weightBytes / GB;
 	if (commands.length > 1 && gpus) {
-		const { tensor = gpus, replicas = 1 } = distributed ?? {};
-		// Each replica must fit its own weights and the busiest shard of a balanced batch.
-		if (replicas > 1) {
-			settings.sequences = Math.ceil(sequences / replicas) * replicas;
+		const { tensor = gpus, attentionGroups = 1 } = distributed ?? {};
+		// SGLang splits attention, not weights, across the groups within each TP stage.
+		if (attentionGroups > 1) {
+			settings.sequences = Math.ceil(sequences / attentionGroups) * attentionGroups;
 		}
-		return memoryFor(memory.layout, weights * replicas, settings, gpus, tensor);
+		return memoryFor(memory.layout, weights, settings, gpus, tensor / attentionGroups);
 	}
 	return estimateMemory(memory.layout, weights, settings);
 }
 
-export function memorySummary({ memory }: ServingRecipe, fit?: MemoryEstimate) {
+export function memorySummary({ memory, commands }: ServingRecipe, fit?: MemoryEstimate) {
 	if (fit) {
-		return fit.remaining < 0
-			? `Estimated demand exceeds ${fit.gpus} × MI300X`
+		if (fit.remaining < 0) {
+			return `Estimated demand exceeds ${fit.gpus} × MI300X`;
+		}
+		return commands.length > 1
+			? `Estimated total across ${fit.gpus} × MI300X`
 			: `Estimated fit: ${fit.gpus} × MI300X`;
 	}
 	return memory
@@ -97,14 +100,17 @@ export function memoryExplanation({ checkpoint, memory, commands, distributed }:
 	if (checkpoint === PENANCE_MODEL) {
 		return 'This includes the Blackfrost base and Penance adapter weights. It is not a VRAM estimate. Engram uses host RAM, and active requests need additional memory.';
 	}
-	if (distributed?.expertParallel && distributed.replicas > 1) {
-		return 'This is the file size. We can’t estimate GPU memory without knowing how much of the model is split across experts and how much is copied to each replica.';
+	if (distributed?.weightsOnly === 'data') {
+		return 'This is the file size. We can’t tell from it which weights vLLM splits across data-parallel ranks and which it copies to every rank.';
+	}
+	if (distributed?.weightsOnly === 'context') {
+		return 'This is the file size. We don’t estimate GPU memory for context-parallel launches.';
 	}
 	if (!memory.layout) {
 		return 'This is the file size, not GPU memory use. The model may need other components, and we can’t yet estimate memory for active requests.';
 	}
 	if (commands.length > 1) {
-		return 'The total includes every GPU across the servers. We assume text requests and all weights on GPU. Each shard must fit on its own GPU.';
+		return 'This total can’t tell you whether each GPU has enough memory. Pipeline stages can hold different numbers of layers. We assume text requests and all weights on GPU.';
 	}
 	return 'This estimate assumes text requests and all weights on GPU. The recipe may use different settings or more GPUs for throughput.';
 }
@@ -128,9 +134,10 @@ export function recipeAssumptions({ engine, memory, commands, distributed }: Ser
 			? 'We use the GPU count in the distributed recipe, including a reserve on every GPU.'
 			: 'We show the smallest compatible tensor-parallel layout on one machine, or the largest if none fits.';
 	if (distributed) {
-		sizing += ` We calculate cache replication at tensor parallel size ${distributed.tensor}.`;
-		if (distributed.replicas > 1) {
-			sizing += ` Each of the ${distributed.replicas} replicas holds a copy of the weights. We split requests evenly and round up to a whole request per replica.`;
+		sizing += ` The tensor parallel size is ${distributed.tensor}.`;
+		if (engine === 'SGLang') {
+			sizing +=
+				' With DP attention, we divide that width by the number of attention groups and round the requests per group up to a whole number.';
 		}
 	}
 	return `We use the published weight size in decimal GB and assume each request fills its context. ${cache} ${note} ${sizing} Unpacking weights, images and speculative decoding can require more memory.`;
