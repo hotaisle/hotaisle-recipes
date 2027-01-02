@@ -58,6 +58,22 @@ export interface CatalogOption {
 	text: string;
 }
 
+export function catalogHardware(options: CatalogOption[]) {
+	const sizes = new Map<string, number>();
+	let machine = '';
+	for (const { gpu, nodes } of options) {
+		if (gpu) {
+			sizes.set(nodes > 1 ? `${nodes} × ${gpu}` : `${gpu}×`, gpu * nodes);
+			machine = gpu === 8 ? 'Bare metal' : 'VM';
+		}
+	}
+	const counts = [...sizes].sort((a, b) => a[1] - b[1]);
+	return {
+		label: counts.map(([label]) => label).join(', ') || 'N/A',
+		machine: counts.length === 1 ? machine : '',
+	};
+}
+
 export function isTestedStatus(status: string) {
 	return status === 'Tested' || status === 'Nightly tested';
 }

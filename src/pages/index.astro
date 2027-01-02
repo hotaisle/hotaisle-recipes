@@ -14,7 +14,12 @@ import { configurations, models, testedCount } from '@/catalog.ts';
 import { trellis, trellisSearch } from '@/compatibility.ts';
 import Publisher from '@/components/Publisher.astro';
 import Layout from '@/layouts/Layout.astro';
-import { catalogFamily, isTestedStatus, modelSearchText } from '@/lib/fit-search.ts';
+import {
+	catalogFamily,
+	catalogHardware,
+	isTestedStatus,
+	modelSearchText,
+} from '@/lib/fit-search.ts';
 import { mi300xRental } from '@/lib/model-fit.ts';
 import '@/styles/catalog.css';
 
@@ -82,18 +87,18 @@ const columns = ['MI300X GPUs', 'Engine', 'Test status', 'Hourly rate'];
         {models.map(({publisher,name,checkpoint,slug,configs,released}) => {
           const config = configs[0];
           const options = configs.map(c => ({
-            gpu: c.gpus, engine: c.engine, status: c.status, href: c.path, nodes: c.recipe?.commands.length ?? 1,
+            ...c.hardware, engine: c.engine, status: c.status, href: c.path,
             text: modelSearchText(`${checkpoint} ${c.choice.label} ${c.label} ${c.recipe?.task ?? ''} ${c.choice.tools ? 'tool calling' : ''} ${c.status}`),
           }));
           const labels = [...new Set(configs.map(c => c.engine).filter(Boolean))];
-          const counts = [...new Set(configs.map(c => c.gpus).filter(Boolean))].sort();
+          const {label, machine} = catalogHardware(options);
           return <li data-options={JSON.stringify(options)} data-release={released} data-name={name} data-family={catalogFamily({checkpoint})}>
             <a class="model-grid model-row" href={config.path} data-model={slug} data-event="model">
               <span class="identity"><Publisher publisher={publisher}/><span><strong>{name}</strong><small>{publisher}</small></span></span>
-              <span class="gpu-value">{counts.length ? counts.map(g => `${g}×`).join(', ') : 'N/A'}{counts.length === 1 && <small>{config.recipe?.commands.length === 2 ? '2 nodes' : config.gpus === 8 ? 'Bare metal' : 'VM'}</small>}</span>
+              <span class="gpu-value">{label}{machine && <small>{machine}</small>}</span>
               <span class="engine-value">{labels.join(', ') || 'N/A'}</span>
               <span class="status" data-tested={isTestedStatus(config.status)}><CircleCheck aria-hidden="true" size={15}/><span>{config.status}</span></span>
-              <span class="rate">{config.recipe?.commands.length === 1 ? mi300xRental(config.gpus)?.rate : 'N/A'}</span>
+              <span class="rate">{mi300xRental(config.hardware.gpu, config.hardware.nodes)?.rate ?? 'N/A'}</span>
               <ChevronRight className="go" size={18} aria-hidden="true"/>
             </a>
           </li>;

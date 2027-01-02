@@ -6,6 +6,7 @@ import { LAUNCH_BLOCKED, recipeBlocked } from '@/lib/fit-launch.ts';
 import { isTestedStatus } from '@/lib/fit-search.ts';
 import { withRecipeMemory } from '@/lib/recipe-snapshots.ts';
 import type { ServingRecipe } from '@/lib/serving-recipes.ts';
+import { atomResults } from '../scripts/qwen38_history.ts';
 import {
 	calculatorChoices,
 	calculatorDirectory,
@@ -37,9 +38,10 @@ export interface Configuration {
 	blockedReason?: string;
 	choice: ModelChoice;
 	current?: HistoryEvent;
-	engine: ServingRecipe['engine'] | null;
+	engine: ServingRecipe['engine'] | NonNullable<ModelChoice['resultsOnly']> | null;
 	enginePath: string;
 	gpus: number | null;
+	hardware: { gpu: number | null; nodes: number };
 	history?: FitHistory;
 	id: string;
 	label: string;
@@ -66,6 +68,9 @@ function configurationStatus(
 	if (hasRecipe) {
 		return choice.testedAt ? 'Earlier build' : 'Untested';
 	}
+	if (choice.resultsOnly) {
+		return 'Results only';
+	}
 	if (choice.live) {
 		return 'Live import';
 	}
@@ -86,6 +91,20 @@ function buildEvidence(recipe?: ServingRecipe, history?: FitHistory) {
 	return { current, tested, nightly };
 }
 
+function launchHardware(choice: ModelChoice, recipe?: ServingRecipe) {
+	const nodes = recipe?.commands.length ?? 1;
+	const gpus = recipe?.gpus ? recipe.gpus / nodes : null;
+	if (gpus && ![1, 2, 4, 8].includes(gpus)) {
+		throw new Error(`Unsupported node shape: ${choice.id}`);
+	}
+	// An import may specify hardware without a reviewed launcher or rental route.
+	const hardware =
+		!recipe && choice.bareMetalNodes
+			? { gpu: 8, nodes: choice.bareMetalNodes }
+			: { gpu: gpus, nodes };
+	return { gpus, hardware };
+}
+
 function configuration(base: string, choice: ModelChoice): Configuration {
 	const { id } = choice;
 	// Only a reviewed launcher can supersede a blocked stock configuration.
@@ -96,11 +115,8 @@ function configuration(base: string, choice: ModelChoice): Configuration {
 	const recipe = experiment ?? (!blocked && stock ? withRecipeMemory(stock) : undefined);
 	const history = evidence.get(id);
 	const { current, tested, nightly } = buildEvidence(recipe, history);
-	const gpus = recipe?.gpus ? recipe.gpus / recipe.commands.length : null;
-	if (gpus && ![1, 2, 4, 8].includes(gpus)) {
-		throw new Error(`Unsupported node shape: ${id}`);
-	}
-	const engine = recipe?.engine ?? (choice.live ? 'vLLM' : null);
+	const { gpus, hardware } = launchHardware(choice, recipe);
+	const engine = recipe?.engine ?? choice.resultsOnly ?? (choice.live ? 'vLLM' : null);
 	const nodePath = gpus ? `${base}/${gpus}` : `${base}/inspect`;
 	const enginePath = gpus && engine ? `${nodePath}/${engine.toLowerCase()}` : nodePath;
 	const path = `${enginePath}/${id}`;
@@ -117,6 +133,7 @@ function configuration(base: string, choice: ModelChoice): Configuration {
 		nodePath,
 		enginePath,
 		gpus,
+		hardware,
 		engine,
 		recipe,
 		history,
@@ -167,7 +184,7 @@ function model([checkpoint, choices]: [string, ModelChoice[]]): Model {
 }
 
 export const models = Array.from(
-	Map.groupBy(calculatorChoices, (choice) => choice.checkpoint),
+	Map.groupBy([...calculatorChoices, atomResults], (choice) => choice.checkpoint),
 	model
 );
 models.sort(

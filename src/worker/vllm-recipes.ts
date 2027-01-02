@@ -33,6 +33,8 @@ const INSPECTED_OPTIONS = [
 	'--pipeline-parallel-size',
 	'--num-gpus',
 	'--data-parallel-size',
+	'--prefill-context-parallel-size',
+	'--decode-context-parallel-size',
 	'--port',
 	'--host',
 	'--headless',
@@ -60,6 +62,8 @@ function serveArgs(value: unknown): string[] {
 		}
 		// A config file or second model argument can override the inspected checkpoint.
 		requireRecipe(name !== '--config' && name !== '--model' && name !== '--model-tag');
+		// -pc can be parsed as abbreviated -pcp or conflict with -p (port).
+		requireRecipe(name !== '-pc');
 		// argparse accepts long-option abbreviations. Only full spellings can
 		// be checked consistently here as vLLM adds and changes other options.
 		if (name.startsWith('--')) {
@@ -141,14 +145,29 @@ function numericFlag(args: string[], names: string[], fallback: number) {
 	return value;
 }
 
-function gpuCount(args: string[]) {
+function gpuLayout(
+	args: string[],
+	multiNode: boolean
+): Pick<ServingRecipe, 'gpus' | 'distributed'> {
 	if (args.includes('--omni')) {
-		return numericFlag(args, ['--num-gpus'], 0) || null;
+		return { gpus: numericFlag(args, ['--num-gpus'], 0) || null };
 	}
 	const tensor = numericFlag(args, ['--tensor-parallel-size', '-tp'], 1);
 	const pipeline = numericFlag(args, ['--pipeline-parallel-size', '-pp'], 1);
-	const data = numericFlag(args, ['--data-parallel-size', '-dp'], 1);
-	return tensor * pipeline * data;
+	const replicas = numericFlag(args, ['--data-parallel-size', '-dp'], 1);
+	const prefill = numericFlag(args, ['--prefill-context-parallel-size', '-pcp'], 1);
+	const decode = numericFlag(args, ['--decode-context-parallel-size', '-dcp'], 1);
+	// Decode context parallelism reuses existing ranks, unlike prefill.
+	const gpus = tensor * pipeline * replicas * prefill;
+	requireRecipe(Number.isSafeInteger(gpus));
+	if (prefill > 1 || decode > 1) {
+		return { gpus, distributed: { tensor, weightsOnly: 'context' } };
+	}
+	if (replicas > 1) {
+		// vLLM shards MoE layers across DP ranks even without --enable-expert-parallel.
+		return { gpus, distributed: { tensor, weightsOnly: 'data' } };
+	}
+	return { gpus, distributed: multiNode ? { tensor } : undefined };
 }
 
 function quote(value: string) {
@@ -257,7 +276,7 @@ export function buildRecipe(
 	const checkPort = router ? DEFAULT_PORT : port;
 	const image = nodes.length === 1 && data.docker_image ? data.docker_image : '';
 	requireRecipe(typeof image === 'string' && (!image || IMAGE.test(image)));
-	const gpus = gpuCount(head);
+	const { gpus, distributed } = gpuLayout(head, nodes.length > 1);
 	const servedModelName = SERVED_NAMES.get(head[2]);
 	if (servedModelName) {
 		// vLLM accepts multiple names. Keep one reviewed ID, never an arbitrary alias.
@@ -297,6 +316,7 @@ export function buildRecipe(
 		port: checkPort,
 		checkCommand: checkModels(checkPort),
 		gpus,
+		distributed,
 		runtime,
 		trustRemoteCode: nodes.some((args) =>
 			args.some((arg) => optionName(arg) === '--trust-remote-code')

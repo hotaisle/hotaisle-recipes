@@ -178,6 +178,7 @@ export interface ServingRecipe {
 	checkCommand: string;
 	checkpoint: string;
 	commands: string[];
+	distributed?: { tensor: number; attentionGroups?: number; weightsOnly?: 'data' | 'context' };
 	engine: RecipeLink['engine'];
 	example?: string;
 	gpus: number | null;

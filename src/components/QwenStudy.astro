@@ -1,18 +1,45 @@
 ---
+import type { Configuration } from '@/catalog.ts';
 import study from '@/data/recipes/qwen38-study.json';
+import { formatMfu } from '@/lib/mfu.ts';
+import { timelineDates } from '@/lib/timeline.ts';
 import '@/styles/benchmark-table.css';
 
+interface Props {
+	config: Configuration;
+}
+const { config } = Astro.props;
+const { engine, history, current } = config;
+const measured = history?.events.find(
+	({ studyRun }) => studyRun?.id === 'sg2' || studyRun?.id === 'at4'
+);
+const rate = measured?.throughput?.find(([count]) => count === 64)?.[1];
+const mfu = formatMfu(measured?.mfu?.[64]);
 const { runs, findings, downloads, nextTests, research } = study;
 const [csv, ...diagnostics] = downloads;
+const stamp = timelineDates('UTC');
 const seconds = (ms?: number | null) => (typeof ms === 'number' ? (ms / 1000).toFixed(2) : '—');
 ---
 <section id="two-servers" class="study" aria-labelledby="study-title">
-  <h2 id="study-title">Two servers, 16 MI300Xs</h2>
-  <p>{findings[0]}</p>
-  <p class="sources"><a href="/recipe-history/qwen38-mi300x.json" download>Full study (JSON)</a><a href={csv.path} download>{csv.label} (CSV)</a></p>
+  <h2 id="study-title">{engine} on 16 MI300Xs</h2>
+  {engine === 'SGLang' && <p>
+    After rebuilding AITER, we measured <strong>{rate} output tokens/s</strong> ({mfu} estimated MFU) in bursts of 64 requests.
+    We tested {measured?.build}, not the published {current?.build} recipe.
+  </p>}
+  {engine === 'ATOM' && <p>
+    ATOM sustained <strong>{rate} output tokens/s</strong> ({mfu} estimated MFU) with 64 concurrent requests.
+    This was a non-streaming test. We measured completion time, not time to first text.
+  </p>}
+  {engine === 'vLLM' && <p>{findings[0]}</p>}
+  <p class="sources">
+    <a href={`/recipe-history/${config.id}.json`} download>{engine} history (JSON)</a>
+    {engine === 'ATOM' && <a href="/recipe-history/qwen38-mi300x/atom-tp-local.patch" download>ATOM patch</a>}
+    <a href="/recipe-history/qwen38-mi300x.json" download>Full study (JSON)</a>
+    <a href={csv.path} download>{csv.label} (CSV)</a>
+  </p>
   <details>
     <summary>What changed performance</summary>
-    {findings.slice(1).map((finding) => <p>{finding}</p>)}
+    {findings.slice(engine === 'vLLM' ? 1 : 0).map((finding) => <p>{finding}</p>)}
     <h3>What to test next</h3>
     <ul>{nextTests.map((idea) => <li>{idea}</li>)}</ul>
   </details>
@@ -20,34 +47,43 @@ const seconds = (ms?: number | null) => (typeof ms === 'number' ? (ms / 1000).to
     <summary>All {runs.length} attempts · vLLM, SGLang and ATOM</summary>
     <p>512 input and 128 output tokens. Burst rates are medians of three batches. Sustained rates include prefill, ramp and drain. Compare only matching protocols, prompts and loads. MFU is estimated model work as a share of peak, not GPU busy time.</p>
     <p>{study.quality} The tables below include completed measurements only. Sample downloads include partial and excluded trials where available.</p>
-    {runs.map((run) => (
-      <details class="trial" id={`trial-${run.id}`}>
-        <summary><code>{run.id}</code> · {run.engine} · {run.change}{run.failure && <strong> Failed</strong>}</summary>
-        {run.failure && <p>{run.failure}</p>}
-        {run.excluded && <p>{run.excluded}</p>}
-        {run.repeatNote && <p>{run.repeatNote}</p>}
-        {run.chat && <p>Chat checks: {run.chat.correct}/{run.chat.requests} correct.{run.cache.map(({ correct, checks }) => ` Prefix checks: ${correct}/${checks} correct.`)}{run.retrieval && ` Retrieval: ${run.retrieval.correct}/${run.retrieval.requests} correct.`}</p>}
-        {run.burst && <div class="benchmark-table benchmark-batches" role="region" aria-label={`${run.id} burst measurements`} tabindex="0">
-          <table>
-            <caption>Burst medians · counter-based GPU energy</caption>
-            <thead><tr><th scope="col">Batch</th><th scope="col">Output tok/s</th><th scope="col">Est. MFU</th><th scope="col">Watts</th><th scope="col">J/token</th></tr></thead>
-            <tbody>{run.burst.points.map((point) => <tr>
-              <th scope="row">{point.concurrency}</th><td>{point.medianTps.toFixed(2)}</td><td>{point.mfuMixedReferencePct.toFixed(2)}%</td><td>{Math.round(point.watts)}</td><td>{point.joulesPerToken.toFixed(2)}</td>
-            </tr>)}</tbody>
-          </table>
-        </div>}
-        {run.sustained.length > 0 && <div class="benchmark-table benchmark-batches" role="region" aria-label={`${run.id} sustained measurements`} tabindex="0">
-          <table>
-            <caption>Sustained · p95 seconds to first visible text and completion</caption>
-            <thead><tr><th scope="col">Clients</th><th scope="col">Output tok/s</th><th scope="col">Est. MFU</th><th scope="col">First text</th><th scope="col">Total</th><th scope="col">Mode</th><th scope="col">Seed</th><th scope="col">Waves</th></tr></thead>
-            <tbody>{run.sustained.map((point) => <tr>
-              <th scope="row">{point.concurrency}</th><td>{point.overallTps.toFixed(2)}</td><td>{point.mfuMixedReferencePct.toFixed(2)}%</td><td>{seconds('ttftP95Ms' in point ? point.ttftP95Ms : null)}</td><td>{seconds(point.p95Ms)}</td><td>{point.protocol}</td><td>{point.seed}</td><td>{point.requests / point.concurrency}</td>
-            </tr>)}</tbody>
-          </table>
-        </div>}
-        {run.samples && <p><a href={run.samples.path} download>Download {run.id} samples (JSON.gz, {(run.samples.bytes / 1e6).toFixed(2)} MB)</a></p>}
-      </details>
-    ))}
+    <ol data-timeline aria-label="All attempts, earliest start first">
+      {runs.map(run => {
+        const { heading, time } = stamp(run.start);
+        return <li>
+          {heading && <h3 class="timeline-day">{heading}</h3>}
+          <div class="timeline-entry">
+            Started <time datetime={run.start}>{time}</time>
+            <details class="trial" id={`trial-${run.id}`}>
+              <summary><code>{run.id}</code> · {run.engine} · {run.change}{run.failure && <strong> Failed</strong>}</summary>
+              {run.failure && <p>{run.failure}</p>}
+              {run.excluded && <p>{run.excluded}</p>}
+              {run.repeatNote && <p>{run.repeatNote}</p>}
+              {run.chat && <p>Chat checks: {run.chat.correct}/{run.chat.requests} correct.{run.cache.map(({ correct, checks }) => ` Prefix checks: ${correct}/${checks} correct.`)}{run.retrieval && ` Retrieval: ${run.retrieval.correct}/${run.retrieval.requests} correct.`}</p>}
+              {run.burst && <div class="benchmark-table benchmark-batches" role="region" aria-label={`${run.id} burst measurements`} tabindex="0">
+                <table>
+                  <caption>Burst medians · counter-based GPU energy</caption>
+                  <thead><tr><th scope="col">Batch</th><th scope="col">Output tok/s</th><th scope="col">Est. MFU</th><th scope="col">Watts</th><th scope="col">J/token</th></tr></thead>
+                  <tbody>{run.burst.points.map((point) => <tr>
+                    <th scope="row">{point.concurrency}</th><td>{point.medianTps.toFixed(2)}</td><td>{point.mfuMixedReferencePct.toFixed(2)}%</td><td>{Math.round(point.watts)}</td><td>{point.joulesPerToken.toFixed(2)}</td>
+                  </tr>)}</tbody>
+                </table>
+              </div>}
+              {run.sustained.length > 0 && <div class="benchmark-table benchmark-batches" role="region" aria-label={`${run.id} sustained measurements`} tabindex="0">
+                <table>
+                  <caption>Sustained · p95 seconds to first visible text and completion</caption>
+                  <thead><tr><th scope="col">Clients</th><th scope="col">Output tok/s</th><th scope="col">Est. MFU</th><th scope="col">First text</th><th scope="col">Total</th><th scope="col">Mode</th><th scope="col">Seed</th><th scope="col">Waves</th></tr></thead>
+                  <tbody>{run.sustained.map((point) => <tr>
+                    <th scope="row">{point.concurrency}</th><td>{point.overallTps.toFixed(2)}</td><td>{point.mfuMixedReferencePct.toFixed(2)}%</td><td>{seconds('ttftP95Ms' in point ? point.ttftP95Ms : null)}</td><td>{seconds(point.p95Ms)}</td><td>{point.protocol}</td><td>{point.seed}</td><td>{point.requests / point.concurrency}</td>
+                  </tr>)}</tbody>
+                </table>
+              </div>}
+              {run.samples && <p><a href={run.samples.path} download>Download {run.id} samples (JSON.gz, {(run.samples.bytes / 1e6).toFixed(2)} MB)</a></p>}
+            </details>
+          </div>
+        </li>;
+      })}
+    </ol>
   </details>
   <details>
     <summary>Network and kernel trials, patches and sources</summary>
@@ -65,15 +101,17 @@ const seconds = (ms?: number | null) => (typeof ms === 'number' ? (ms / 1000).to
     margin-block-end:2rem;scroll-margin-block-start:5rem;
   }
   .study :is(p,li,summary,caption) {font-size:.9rem;line-height:1.55}
-  .study :is(p,ul,h3,.benchmark-table) {margin-block:.8rem}
+  .study :is(p,ul,h3:not(.timeline-day),.benchmark-table) {margin-block:.8rem}
   .study :is(p,li,caption) {color:var(--dim)}
+  .study strong {color:var(--ink)}
   ul {padding-inline-start:1.3rem;list-style:disc}
-  li + li {margin-top:.55rem}
+  ul li + li {margin-top:.55rem}
   .study a {color:var(--warm);text-decoration:underline;text-underline-offset:.22em;overflow-wrap:anywhere}
   .sources {display:flex;flex-wrap:wrap;gap:.5rem 1.25rem}
   details {border-block-start:1px solid var(--rule)}
   summary {padding-block:.8rem;font-weight:550}
-  .trial summary {font-weight:400}
+  .trial {border:0}
+  .trial summary {padding-block:.25rem;color:var(--ink);font-weight:400}
   .trial code {color:var(--warm)}
   caption {text-align:start;padding:.6rem}
 </style>

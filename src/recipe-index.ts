@@ -51,7 +51,7 @@ interface RecipeIndex {
 }
 
 export async function selection(config: Configuration) {
-	const { choice, id, gpus, engine, label, status, blockedReason } = config;
+	const { choice, id, engine, label, status, blockedReason } = config;
 	const files = await manifest(config);
 	const { url, path, sha256 } = files;
 	const manifestUrl = origin + path;
@@ -72,8 +72,8 @@ export async function selection(config: Configuration) {
 	}
 	const entry: InferenceEntry = {
 		selection: id,
-		gpusPerNode: gpus,
-		nodes: config.recipe?.commands.length,
+		gpusPerNode: config.hardware.gpu,
+		nodes: config.hardware.gpu ? config.hardware.nodes : undefined,
 		engine,
 		description: label,
 		status,

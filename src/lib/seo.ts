@@ -76,6 +76,18 @@ function modelPage({
 		return blockedCard(checkpoint, publisher, headline, engine, blockedReason);
 	}
 	if (!recipe) {
+		if (choice.resultsOnly) {
+			return {
+				title: `${checkpoint}: ${engine} benchmark results`,
+				description: `See ${engine} throughput, latency, power and failed launches for ${checkpoint} on 16 MI300X GPUs across two servers.`,
+				card: {
+					publisher,
+					headline,
+					accent: `${engine} results`,
+					detail: '2 servers, 16 MI300X GPUs',
+				},
+			};
+		}
 		if (choice.live) {
 			return {
 				title: `${checkpoint}: ${setup} live import`,

@@ -1,3 +1,4 @@
+import data from '@/data/recipes/model-work.json';
 import type { HistoryEvent } from '@/lib/fit-history.ts';
 import { requestContext } from '@/lib/fit-history.ts';
 import { mi300xCount } from '@/lib/output-cost.ts';
@@ -33,6 +34,29 @@ function dimensions(run: HistoryEvent) {
 			return burst;
 		}
 	}
+}
+
+const unavailable = new Map<string, string>();
+for (const [reason, pins] of Object.entries(data.unavailable)) {
+	for (const pin of pins) {
+		unavailable.set(pin, reason);
+	}
+}
+
+export function missingMfuReason(event: HistoryEvent) {
+	if (event.sample) {
+		return 'The replay records token totals, not the lengths of individual requests';
+	}
+	if (event.workloadId === '20b337228a0c28a6') {
+		return 'These warm prompts vary in length and cache reuse was not measured';
+	}
+	if (!dimensions(event)) {
+		return 'This workload has no verified count of uncached input and generated tokens';
+	}
+	return (
+		unavailable.get(`${event.checkpoint}@${event.revision}`) ??
+		'No verified work estimate matches this revision, precision and measurement'
+	);
 }
 
 export function estimateMfu(event: HistoryEvent) {

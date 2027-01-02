@@ -51,12 +51,9 @@ interface Props {
 }
 const { model, config } = Astro.props;
 const { checkpoint, configs } = model;
-const { choice, id, gpus, engine, recipe, tested, path, history, current, nightly } = config;
-const sustained = configs.find((candidate) =>
-	candidate.history?.events.some(
-		(event) => event.sustained && event.status === 'passed' && event.gpu === '16 × MI300X'
-	)
-);
+const { choice, id, hardware, engine, recipe, tested, path, history, current, nightly } = config;
+const { gpu: gpus, nodes } = hardware;
+const twoServerStudy = history?.events.some((event) => event.studyRun);
 const warning = !nightly && launchWarning(recipe);
 const info = await manifest(config);
 const steps = lifecycle({
@@ -68,19 +65,35 @@ const steps = lifecycle({
 	recipe,
 	blockedReason: config.blockedReason,
 });
-const nodes = recipe?.commands.length ?? 1;
-const rental = mi300xRental(gpus);
+const rental = mi300xRental(gpus, nodes);
 const byGpu = new Map<number | null, Configuration>();
 const byEngine = new Map<string, Configuration>();
+const clusters = new Map<string, Configuration>();
 for (const candidate of configs) {
-	if (!byGpu.has(candidate.gpus)) {
-		byGpu.set(candidate.gpus, candidate);
+	const shape = candidate.hardware;
+	if (shape.nodes > 1) {
+		const label = `${shape.nodes} × ${shape.gpu}-GPU ${shape.gpu === 8 ? 'bare metal' : 'VM'}`;
+		if (!clusters.has(label)) {
+			clusters.set(label, candidate);
+		}
+	} else if (!byGpu.has(shape.gpu)) {
+		byGpu.set(shape.gpu, candidate);
 	}
-	if (candidate.gpus === gpus && candidate.engine && !byEngine.has(candidate.engine)) {
+	if (
+		shape.gpu === gpus &&
+		shape.nodes === nodes &&
+		candidate.engine &&
+		!byEngine.has(candidate.engine)
+	) {
 		byEngine.set(candidate.engine, candidate);
 	}
 }
-const variants = configs.filter((candidate) => candidate.enginePath === config.enginePath);
+const variants = configs.filter(
+	(candidate) =>
+		candidate.hardware.gpu === gpus &&
+		candidate.hardware.nodes === nodes &&
+		(!gpus || candidate.engine === engine)
+);
 const variantPrefix = /^[ ·]+/u;
 function configLabel(candidate: Configuration) {
 	if (!(candidate.recipe && candidate.engine)) {
@@ -115,26 +128,31 @@ const runLabel = steps.length > 1 ? 'Run with an agent' : 'Inspect with an agent
           <span class="fixed-choice"></span>
           <p><a class="text-link" data-event="configuration" href={path}>Reset to published settings</a></p>
         </div>}
-        <section class="published-setting" id="published-hardware"><h3>GPUs per machine</h3>
-        {byGpu.size === 1 ? (
+        <section class="published-setting" id="published-hardware"><h3>{clusters.size ? 'Hardware' : 'GPUs per machine'}</h3>
+        {byGpu.size === 1 && !clusters.size ? (
           <span class="fixed-choice">{gpus ? `${gpus} × MI300X · ${gpus === 8 ? 'Bare metal' : 'VM'}` : 'Not yet determined'}</span>
         ) : (
           <>
-            <div class="bundles">
+            {Array.from(byGpu.keys()).some(Boolean) && <div class="bundles">
               {[1,2,4,8].map(size => {
                 const target = byGpu.get(size);
                 const detail = <><strong>{size}×</strong><span>{size === 8 ? 'Bare metal' : 'VM'}</span></>;
-                if (size === gpus) return <span aria-current="true">{detail}</span>;
+                if (nodes === 1 && size === gpus) return <span aria-current="true">{detail}</span>;
                 return target ? <a href={target.path} data-event="gpu">{detail}</a> : <span title="No published configuration" aria-disabled="true">{detail}</span>;
               })}
-            </div>
+            </div>}
+            {Array.from(clusters, ([label, target]) => byGpu.size + clusters.size === 1
+              ? <span class="fixed-choice">{label}</span>
+              : target.hardware.gpu === gpus && target.hardware.nodes === nodes
+                ? <span class="choice inspect-choice" aria-current="true">{label}</span>
+                : <a class="choice inspect-choice" data-event="gpu" href={target.path}>{label}</a>)}
             {byGpu.has(null) && (gpus === null
               ? <span class="choice inspect-choice" aria-current="true">Estimates &amp; imports</span>
               : <a class="choice inspect-choice" data-event="inspect" href={byGpu.get(null)?.path}>Estimates &amp; imports</a>)}
           </>
         )}
         {!gpus && <p>Check requirements before choosing hardware.</p>}
-        {nodes > 1 && <p>Requires {nodes} separately billed machines on a private network.</p>}
+        {nodes > 1 && <p>{nodes * gpus!} MI300X GPUs total. Connect the servers on a private network.</p>}
         </section>
         {gpus && <section class="published-setting"><h3>Inference engine</h3>
           {byEngine.size === 1 ? <span class="fixed-choice">{engine}</span> :
@@ -142,16 +160,20 @@ const runLabel = steps.length > 1 ? 'Run with an agent' : 'Inspect with an agent
               ? <span class="choice" aria-current="true">{name}<Check size={16} aria-hidden="true"/></span>
               : <a class="choice" href={target.path} data-event="engine">{name}</a>)}</div>}
         </section>}
-        <section class="published-setting"><h3>Configuration</h3>
+        {nodes > 1 && variants.length === 1 ? (
+          <section class="published-setting"><h3>Launch instructions</h3>
+            <span class="fixed-choice">{choice.resultsOnly ? 'Benchmark results only' : choice.live ? 'Publisher import · Inspect only' : 'Hot Aisle recipe'}</span>
+          </section>
+        ) : <section class="published-setting"><h3>Configuration</h3>
           {variants.length === 1 ? <span class="fixed-choice">{configLabel(config)}</span> :
             <div class="choices">{variants.map(candidate => candidate.id === id
               ? <span class="choice" aria-current="page">{configLabel(candidate)}<Check size={16} aria-hidden="true"/></span>
               : <a class="choice" href={candidate.path} data-event="configuration">{configLabel(candidate)}</a>)}</div>}
-        </section>
+        </section>}
         {rental && <section class="rental">
-          <div class="price"><strong>{rental.rate}</strong><span>{nodes > 1 ? 'per machine' : `${gpus! * 192} GB total HBM3`}</span></div>
-          <p>{rental.terms}</p>
-          {steps.length > 1 && <a class="button" data-event="console" href={`${consoleUrl}?gpus=${gpus}`}>Rent in Console <ArrowUpRight size={17} aria-hidden="true"/></a>}
+          <div class="price"><strong>{rental.rate}</strong><span>{nodes > 1 ? `for ${nodes} servers` : `${gpus! * 192} GB total HBM3`}</span></div>
+          <p>{rental.terms}{nodes > 1 && '. Servers are billed separately.'}</p>
+          {steps.length > 1 && <a class="button" data-event="console" href={`${consoleUrl}?gpus=${gpus}`}>{nodes > 1 ? 'Rent each server in Console' : 'Rent in Console'} <ArrowUpRight size={17} aria-hidden="true"/></a>}
         </section>}
       </Configurator>
       <div class="activity">
@@ -173,9 +195,12 @@ const runLabel = steps.length > 1 ? 'Run with an agent' : 'Inspect with an agent
           <div class="heading-row"><h2>{runLabel}</h2><span class="status" data-tested={isTestedStatus(config.status)}><CircleCheck size={16} aria-hidden="true"/>{config.status}</span></div>
           {tested && current && <p class="evidence">We tested this build on {current.gpu}{current.bareMetal == null ? '' : current.bareMetal ? ' (bare metal)' : ' (VM)'}{current.measuredAt && ` on ${runDate(current.measuredAt)}`}. <a href="?tab=history" data-event="history">See results</a></p>}
           {nightly && <p class="evidence">{nightly.description} <a href="?tab=history" data-event="history">See results</a></p>}
-          {sustained && <p class="evidence">We also tested this model on two 8-GPU servers. <a href={`${sustained.path}?tab=history#two-servers`} data-event="history">See the vLLM, SGLang and ATOM results</a></p>}
+          {twoServerStudy && <p class="evidence">
+            {choice.resultsOnly ? 'We tested a patched ATOM build. There’s no reviewed launch command for it.' : `We measured ${engine} with different launch settings.`}
+            {' '}<a href="?tab=history#two-servers" data-event="history">See {engine} results and failed attempts</a>
+          </p>}
           {config.blockedReason && <p class="caution">{config.blockedReason}</p>}
-          {!recipe && !config.blockedReason && <p class="explain">{choice.live ? 'The commands below come from the publisher. Review them before renting a machine.' : choice.lookup ? 'We check the published weight files. File size alone doesn’t tell us how much GPU memory you’ll need.' : 'Choose an engine and a workload below to estimate memory use and rental cost.'}</p>}
+          {!recipe && !config.blockedReason && !choice.resultsOnly && <p class="explain">{choice.live ? 'The commands below come from the publisher. Review them before renting a machine.' : choice.lookup ? 'We check the published weight files. File size alone doesn’t tell us how much GPU memory you’ll need.' : 'Choose an engine and a workload below to estimate memory use and rental cost.'}</p>}
           {warning && <p class="caution">{warning}</p>}
           {recipe?.trustRemoteCode && <p class="caution">
             {PUBLISHER_CODE} <a class="inline-link" href={info.revisionHref} data-event="source">Review the files for this version</a> before you rent or start the model. <a class="inline-link" href="/security#publisher-code" data-event="inspect">What to check</a>
@@ -192,7 +217,7 @@ const runLabel = steps.length > 1 ? 'Run with an agent' : 'Inspect with an agent
             {recipe.task && <div><small>Task</small>{recipe.task}</div>}
           </div>}
           </div>
-          {!config.blockedReason && <ModelFit config={config}/>}
+          {!config.blockedReason && !choice.resultsOnly && <ModelFit config={config}/>}
           <details id="commands" class="fold">
             <summary><Terminal size={19} aria-hidden="true"/>{recipe ? 'Manual commands' : 'Inspect manifest locally'}</summary>
             <div id="published-commands">
@@ -205,7 +230,7 @@ const runLabel = steps.length > 1 ? 'Run with an agent' : 'Inspect with an agent
           <div class="related"><a class="quiet" href={source} data-event="source">Upstream source <ExternalLink size={14} aria-hidden="true"/></a></div>
         </section>
         <section id="history" class="pane" role="tabpanel" aria-labelledby="tab-history" tabindex="0">
-          {sustained?.id === id && checkpoint === 'Qwen/Qwen3.8-2.4T-A95B-FP8' && <QwenStudy/>}
+          {twoServerStudy && <QwenStudy config={config}/>}
           <Timeline config={config}/>
         </section>
       </div>

@@ -1,11 +1,82 @@
 import { describe, expect, test } from 'bun:test';
 import { FIT_MODELS, repositoryId } from '@/lib/fit-models.ts';
-import { contextOptions, estimateFit, estimateMemory, GB, parseSettings } from '@/lib/model-fit.ts';
+import {
+	contextOptions,
+	estimateFit,
+	estimateMemory,
+	GB,
+	mi300xRental,
+	parseSettings,
+} from '@/lib/model-fit.ts';
+import { memoryExplanation, memorySummary, recipeMemory } from '@/lib/recipe-memory.ts';
+import { withRecipeMemory } from '@/lib/recipe-snapshots.ts';
+import { buildRecipe } from '@/worker/vllm-recipes.ts';
 
 const [model] = FIT_MODELS;
 const defaults = { context: 8192, sequences: 4, precision: 'bf16', engine: 'vllm' } as const;
 
 describe('MI300X inference estimates', () => {
+	test('multi-node vLLM reports aggregate demand only for supported layouts', () => {
+		const distributed = (checkpoint: string, ...flags: string[]) => {
+			const args = ['vllm', 'serve', checkpoint, ...flags];
+			const recipe = buildRecipe(
+				{
+					deploy_type: 'multi_node',
+					node_count: 2,
+					head_argv: args,
+					worker_argvs: [[...args, '--headless']],
+					env: {},
+				},
+				`https://recipes.vllm.ai/${checkpoint}`
+			);
+			return withRecipeMemory(recipe);
+		};
+		const kimi = 'moonshotai/Kimi-K2-Instruct';
+		const pp = distributed(kimi, '-tp', '8', '--pipeline-parallel-size', '2');
+		const pipeline = recipeMemory(pp, 131_072, 6);
+		expect(pipeline?.capacity).toBe(3072);
+		expect(pipeline?.cache).toBeCloseTo((70_272 * 131_072 * 8 * 6) / GB);
+		expect(pipeline?.weights).toBeCloseTo(1029.204);
+
+		// Five full-attention layers can't be balanced evenly over two stages.
+		const gemma = distributed('google/gemma-4-26B-A4B-it', '-tp', '8', '-pp', '2');
+		const uneven = recipeMemory(gemma, 262_144, 110);
+		expect(memorySummary(gemma, uneven)).toBe('Estimated total across 16 × MI300X');
+		expect(memoryExplanation(gemma)).toContain('Pipeline stages');
+
+		const incompatible = distributed('Qwen/Qwen3-14B', '-tp', '16');
+		expect(recipeMemory(incompatible)).toBeUndefined();
+		for (const flags of [[], ['--enable-expert-parallel'], ['--no-enable-expert-parallel']]) {
+			const dp = distributed(kimi, '-tp', '8', '-dp', '2', ...flags);
+			expect(recipeMemory(dp, 131_072, 7)).toBeUndefined();
+			expect(memoryExplanation(dp)).toContain('data-parallel');
+		}
+		for (const flag of ['-pcp', '--prefill-context-parallel-size']) {
+			const prefill = distributed(kimi, '-tp', '8', flag, '2');
+			expect(prefill.gpus).toBe(16);
+			expect(recipeMemory(prefill)).toBeUndefined();
+		}
+		for (const flag of ['-dcp', '--decode_context_parallel_size']) {
+			const decode = distributed(kimi, '-tp', '16', flag, '2');
+			expect(decode.gpus).toBe(16);
+			expect(recipeMemory(decode)).toBeUndefined();
+		}
+		for (const flag of [
+			'-pc',
+			'--prefill-context-parallel-siz',
+			'--decode_context_parallel_siz',
+		]) {
+			expect(() => distributed(kimi, '-tp', '8', flag, '2')).toThrow();
+			expect(() => distributed(kimi, '-tp', '8', `${flag}=2`)).toThrow();
+		}
+	});
+
+	test('prices both eight-GPU servers for the full minimum rental', () => {
+		const rental = mi300xRental(8, 2);
+		expect(rental?.rate).toBe('$54.24/hr');
+		expect(rental?.terms).toContain('8-hour minimum ($433.92)');
+	});
+
 	test.each([
 		{ sequences: 1, gpus: 1, rate: '$2.99/hr', minimum: '1-minute minimum ($0.05)' },
 		{ sequences: 4, gpus: 2, rate: '$5.98/hr', minimum: '1-hour minimum ($5.98)' },

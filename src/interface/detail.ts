@@ -50,11 +50,24 @@ function showComparison(comparing: boolean) {
 	}
 }
 
-function navigate(view: string, compare = false, prompt?: string, replace = false) {
+function navigate(
+	view: string,
+	{
+		compare,
+		prompt,
+		replace,
+		hash = '',
+	}: {
+		compare?: boolean;
+		prompt?: string;
+		replace?: boolean;
+		hash?: string;
+	}
+) {
 	const url = new URL(location.href);
-	url.hash = '';
+	url.hash = hash;
 	url.searchParams.set('tab', view);
-	setOption(url.searchParams, 'compare', compare && 1);
+	setOption(url.searchParams, 'compare', compare ? 1 : false);
 	if (prompt) {
 		setOption(
 			url.searchParams,
@@ -85,8 +98,8 @@ const groups = Array.from(document.querySelectorAll<HTMLElement>('[data-tabs]'),
 	for (const { tab, panel } of items) {
 		const select = (replace: boolean) =>
 			prompts
-				? navigate('details', false, panel.id, replace)
-				: navigate(panel.id, false, undefined, replace);
+				? navigate('details', { prompt: panel.id, replace })
+				: navigate(panel.id, { replace });
 		tab.addEventListener('click', () => select(false));
 		panel.addEventListener('beforematch', (event) => {
 			if (event.target === panel) {
@@ -113,7 +126,7 @@ for (const link of document.querySelectorAll<HTMLAnchorElement>('.detail a[href^
 			return;
 		}
 		event.preventDefault();
-		navigate(view, link === open);
+		navigate(view, { compare: link === open, hash: link.hash });
 		if (link === open || link === back) {
 			(link === open ? back : open)?.focus({ preventScroll: true });
 		} else {
@@ -129,7 +142,7 @@ for (const link of document.querySelectorAll<HTMLAnchorElement>('.detail a[href^
 
 function scrollTarget(url: URL) {
 	const target = elementById(url.hash.slice(1));
-	// Old tab links name the panel, not a scroll destination.
+	// Old tab links name the panel. A comparison can also be a scroll destination.
 	if (!target?.matches('.pane, .prompt, #compare')) {
 		return target;
 	}
@@ -145,7 +158,16 @@ function scrollTarget(url: URL) {
 		url.searchParams.set('prompt', target.id.slice('prompt-'.length));
 	}
 	url.hash = '';
-	return null;
+	return target === comparison ? target : null;
+}
+
+function revealTarget(target: Element | null) {
+	for (let ancestor = target; ancestor; ancestor = ancestor.parentElement) {
+		if (ancestor instanceof HTMLDetailsElement) {
+			ancestor.open = true;
+		}
+	}
+	target?.scrollIntoView({ block: 'start' });
 }
 
 function reveal() {
@@ -158,7 +180,7 @@ function reveal() {
 	const historyView = destination
 		? destination === 'history'
 		: tab === 'history' || (!tab && wantsComparison);
-	const comparing = historyView && wantsComparison && !target;
+	const comparing = historyView && wantsComparison && (!target || target === comparison);
 	const view = historyView ? 'history' : 'details';
 	if (destination || wantsComparison || query.has('tab')) {
 		query.set('tab', view);
@@ -183,15 +205,10 @@ function reveal() {
 		link.search = historyView ? '?tab=history' : '';
 	}
 	showComparison(comparing);
-	for (let ancestor = target; ancestor; ancestor = ancestor.parentElement) {
-		if (ancestor instanceof HTMLDetailsElement) {
-			ancestor.open = true;
-		}
-	}
-	target?.scrollIntoView({ block: 'start' });
+	revealTarget(target);
 }
 
-for (const fold of document.querySelectorAll<HTMLDetailsElement>('.fold, .run-settings')) {
+for (const fold of document.querySelectorAll<HTMLDetailsElement>('.fold, .run-settings[id]')) {
 	rememberDisclosure(fold, fold.id.replace(/^fit-/u, ''), undefined, fold.open);
 }
 reveal();

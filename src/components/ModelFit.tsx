@@ -3,7 +3,6 @@ import {
 	ArrowUpRight,
 	Calculator,
 	ChartNoAxesCombined,
-	ChevronDown,
 	CircleQuestionMark,
 	CloudCog,
 	MemoryStick,
@@ -102,9 +101,11 @@ const OPEN_LICENSES = OPEN_UNCENSORED.map(({ checkpoint, license, terms, adapter
 const [DEFAULT_MODEL] = FIT_MODELS;
 // Only /import needs to resolve pasted public links. Never send the catalog with a model.
 const imports = JSON.stringify(
-	configurations.map(({ choice, path }) => {
+	configurations.flatMap(({ choice, path }) => {
 		const { id, value, checkpoint, lookup, experimental, live } = choice;
-		return { id, value, checkpoint, lookup, experimental, live, path };
+		return choice.resultsOnly
+			? []
+			: { id, value, checkpoint, lookup, experimental, live, path };
 	})
 );
 const SETTINGS = {
@@ -170,17 +171,10 @@ function SelectField({
 	...props
 }: Omit<ComponentProps<'select'>, 'multiple' | 'size'>) {
 	return (
-		<span className={`relative block ${className}`}>
-			<select
-				{...props}
-				className={`${FIELD} block appearance-none pe-10 text-ellipsis disabled:cursor-not-allowed disabled:opacity-60 forced-colors:appearance-auto forced-colors:pe-3`}
-			/>
-			<ChevronDown
-				aria-hidden="true"
-				className="pointer-events-none absolute inset-e-3 top-1/2 -translate-y-1/2 forced-colors:hidden"
-				size={16}
-			/>
-		</span>
+		<select
+			{...props}
+			className={`${FIELD} appearance-auto text-ellipsis disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
+		/>
 	);
 }
 
@@ -863,7 +857,7 @@ function CopyBlock({
 	text?: string;
 }) {
 	return (
-		<div className="fit-command bg-background border-border mt-3 min-w-0 border px-3 pb-4">
+		<div className="fit-command bg-background border-border mt-3 min-w-0 border px-3">
 			<div className="flex items-center justify-between gap-2">
 				<p className="font-medium" id={`${id}-label`}>
 					{label}
@@ -902,9 +896,11 @@ function CommandBlock({ command, id, label }: { command: string; id: string; lab
 				<code id={id}>{command}</code>
 			</pre>
 			<div id={`${id}-hints`} />
-			<details className="text-muted-foreground mt-2 text-sm">
-				<summary>Command SHA-256</summary>
-				<code className="break-all" id={`${id}-hash`}>
+			<details className="border-border text-muted-foreground mt-2 border-t text-sm">
+				<summary className="py-2.5 leading-5 pointer-coarse:py-3.5">
+					Command SHA-256
+				</summary>
+				<code className="block pb-3 break-all" id={`${id}-hash`}>
 					{command ? sha256(command) : ''}
 				</code>
 			</details>
@@ -969,15 +965,15 @@ function ThroughputTable({
 							<tr>
 								<th scope="col">{BATCH_HEADER}</th>
 								<th scope="col">Total output tokens/s</th>
+								<th hidden={!mfu} id="fit-mfu-heading" scope="col">
+									{MFU_HEADER}
+								</th>
 								<th scope="col">{COST_HEADER}</th>
 								<th hidden={!energy} id="fit-power-heading" scope="col">
 									{POWER_HEADER}
 								</th>
 								<th hidden={!energy} id="fit-energy-heading" scope="col">
 									{ENERGY_HEADER}
-								</th>
-								<th hidden={!mfu} id="fit-mfu-heading" scope="col">
-									{MFU_HEADER}
 								</th>
 							</tr>
 						</thead>
@@ -986,6 +982,7 @@ function ThroughputTable({
 								<tr key={count}>
 									<th scope="row">{count}</th>
 									<td id={`fit-throughput-${count}`}>{rate}</td>
+									{mfu ? <td>{formatMfu(mfu[count])}</td> : null}
 									<td>{outputCost(gpu, rate) ?? '—'}</td>
 									{energy ? (
 										<>
@@ -993,7 +990,6 @@ function ThroughputTable({
 											<td>{energy[count]?.joulesPerToken ?? '—'}</td>
 										</>
 									) : null}
-									{mfu ? <td>{formatMfu(mfu[count])}</td> : null}
 								</tr>
 							))}
 						</tbody>
@@ -1018,6 +1014,7 @@ function RecipeBenchmark({
 	const run = nightly?.run;
 	const energy = run ? run.energy : updates?.retest.energy;
 	const mfu = run ? run.mfu : updates?.retest.mfu;
+	const missing = run ? run.mfuUnavailable : updates?.retest.mfuUnavailable;
 	const host = run?.gpu ?? (benchmark && benchmarkHost(benchmark, updates?.retest.bareMetal));
 	return (
 		<div
@@ -1033,6 +1030,7 @@ function RecipeBenchmark({
 				mfu={mfu}
 				rates={run ? run.throughput : benchmark && benchmarkRates(benchmark, updates)}
 			/>
+			{missing ? <p className="mt-2 text-sm">MFU unavailable: {missing}.</p> : null}
 			<details className="tool-row" id="fit-throughput-method">
 				<summary>
 					<ChartNoAxesCombined aria-hidden="true" size={19} />
@@ -1104,7 +1102,10 @@ function RecipePrompt() {
 				AI prompt
 			</summary>
 			<CopyBlock id="fit-prompt" label={step.title} text={step.prompt}>
-				<p className="font-mono text-sm wrap-anywhere whitespace-pre-wrap" id="fit-prompt">
+				<p
+					className="pb-4 font-mono text-sm wrap-anywhere whitespace-pre-wrap"
+					id="fit-prompt"
+				>
 					{step.prompt}
 				</p>
 			</CopyBlock>
@@ -1156,6 +1157,7 @@ export function LaunchCommands({
 					/>
 				</div>
 			) : null}
+			<NodePicker recipe={recipe} />
 			<CommandBlock
 				command={recipe?.commands[0] ?? ''}
 				id="fit-serve"
@@ -1277,12 +1279,17 @@ function CloudInit({ initial }: { initial: ReturnType<typeof initialSelection> }
 function NodePicker({ recipe }: { recipe?: ServingRecipe }) {
 	return (
 		<div
-			className="border-border border-t py-4"
+			className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"
 			hidden={!recipe || recipe.commands.length <= 1}
 			id="fit-node-picker"
 		>
-			<SettingHeading className="font-medium" name="node" />
-			<SelectField className="mt-2" id="fit-node" />
+			<SettingHeading className="font-medium" group name="node" />
+			<div
+				aria-labelledby="fit-label-node"
+				className="flex flex-wrap gap-2"
+				id="fit-node"
+				role="radiogroup"
+			/>
 		</div>
 	);
 }
@@ -1373,7 +1380,6 @@ function PublishedRecipe({ config, recipe }: { config: Configuration; recipe: Se
 					/>
 				) : null}
 				<RecipeValidation validation={validation} />
-				<NodePicker recipe={recipe} />
 				<CloudInit initial={initial} />
 			</div>
 		</div>
@@ -1608,7 +1614,6 @@ export function ModelFit({ config }: { config?: Configuration }) {
 							Ask about larger deployments
 						</a>
 					</div>
-					<NodePicker />
 					{!config && <RecipePrompt />}
 					<LaunchCommands />
 					<CloudInit initial={initial} />

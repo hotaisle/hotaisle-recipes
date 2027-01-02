@@ -370,6 +370,10 @@ export function playgroundRecipe(
 	return {
 		...original,
 		commands,
+		distributed:
+			original.distributed && settings && settings.dp > 1
+				? { ...original.distributed, attentionGroups: settings.dp }
+				: original.distributed,
 		gpus: launch.gpus,
 		source,
 		benchmark: undefined,

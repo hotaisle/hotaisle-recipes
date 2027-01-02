@@ -311,14 +311,15 @@ test('falls back from deferred quota failure and permits only predefined filter 
 			},
 		});
 		initializeMetrics(doc);
-		doc.body.innerHTML = `<select data-event="engine"><option>SGLang</option><option>private</option></select>`;
+		doc.body.innerHTML = `<select data-event="engine"><option>SGLang</option><option>ATOM</option><option>private</option></select>`;
 		const select = doc.querySelector('select') as HTMLSelectElement;
-		for (const index of [0, 1]) {
+		for (const index of [0, 1, 2]) {
 			select.selectedIndex = index;
 			select.dispatchEvent(new site.Event('change', { bubbles: true }) as unknown as Event);
 		}
 		expect(calls[1]).toMatchObject({ type: 'change', id: 'engine', option: 'sglang' });
-		expect(calls[2]).not.toHaveProperty('option');
+		expect(calls[2]).toMatchObject({ type: 'change', id: 'engine', option: 'atom' });
+		expect(calls[3]).not.toHaveProperty('option');
 		expect(JSON.stringify(calls)).not.toContain('private');
 	} finally {
 		await close();

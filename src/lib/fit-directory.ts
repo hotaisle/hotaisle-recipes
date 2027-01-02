@@ -29,6 +29,7 @@ export interface ModelDirectoryEntry {
 }
 
 export interface ModelChoice {
+	bareMetalNodes?: number;
 	benchmarks?: BenchmarkUpdates;
 	blocked?: true;
 	blockedReason?: string;
@@ -41,6 +42,7 @@ export interface ModelChoice {
 	lookup?: true;
 	manualOnly?: boolean;
 	repository?: string;
+	resultsOnly?: 'ATOM';
 	testedAt?: string;
 	testedVersion?: string;
 	tools?: ToolCalling;
@@ -85,6 +87,7 @@ function recipeChoice(
 }
 
 function liveChoice({
+	bareMetalNodes,
 	checkpoint,
 	label,
 	model,
@@ -95,6 +98,7 @@ function liveChoice({
 	const blocked = !!gguf || launchBlocked(checkpoint, 'vLLM');
 	return {
 		checkpoint,
+		bareMetalNodes: blocked ? undefined : bareMetalNodes,
 		blocked: blocked || undefined,
 		blockedReason: gguf ? GGUF_UNAVAILABLE : undefined,
 		detail: blocked ? 'vLLM · Launch unavailable' : VLLM_DETAIL,

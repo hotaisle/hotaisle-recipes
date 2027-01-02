@@ -70,9 +70,27 @@ function verification(
 	return lines.join('\n');
 }
 
+function measurementNote(config: Configuration, url: string) {
+	const { choice, current, tested, history, engine, nightly } = config;
+	if (tested && current?.measuredAt) {
+		const device = current.gpu ? ` on ${inline(current.gpu)}` : '';
+		return `Measured ${inline(current.measuredAt)}${device}. Results apply to that build, hardware and workload only.`;
+	}
+	if (history?.events.some((event) => event.studyRun)) {
+		const note = choice.resultsOnly
+			? 'No reviewed launch command is available.'
+			: 'The experiments used different settings and do not verify the published launch.';
+		return `${link(`${engine} measurements and failed attempts`, `${url}?tab=history`)} on two 8-GPU servers. ${note}`;
+	}
+	if (nightly) {
+		return `${inline(nightly.description)} ${link('See results', `${url}?tab=history`)}`;
+	}
+	return 'No measurement for this build. Older runs and published weight sizes do not establish fit or performance.';
+}
+
 async function inferenceMarkdown(config: Configuration) {
 	const { entry, files, recipe, workflow } = await selection(config);
-	const { choice, current, tested, blockedReason } = config;
+	const { choice, blockedReason } = config;
 	const sections = [
 		`# ${inline(choice.checkpoint)} on AMD Instinct MI300X`,
 		`**${entry.status}. ${entry.access}.**`,
@@ -81,21 +99,11 @@ async function inferenceMarkdown(config: Configuration) {
 	if (blockedReason) {
 		sections.push(`Blocker: ${inline(blockedReason)}`);
 	}
-	if (tested && current?.measuredAt) {
-		const device = current.gpu ? ` on ${inline(current.gpu)}` : '';
-		sections.push(
-			`Measured ${inline(current.measuredAt)}${device}. Results apply to that build, hardware and workload only.`
-		);
-	} else if (config.nightly) {
-		sections.push(
-			`${inline(config.nightly.description)} ${link('See results', `${entry.url}?tab=history`)}`
-		);
-	} else {
-		sections.push(
-			'No measurement for this build. Older runs and published weight sizes do not establish fit or performance.'
-		);
-	}
-	sections.push(contributorLinks, verification(files, !recipe));
+	sections.push(
+		measurementNote(config, entry.url),
+		contributorLinks,
+		verification(files, !recipe)
+	);
 	if (files.revision && files.revisionHref) {
 		sections.push(`- Model revision: [${files.revision}](${files.revisionHref})`);
 	}

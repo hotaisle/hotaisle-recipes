@@ -2,12 +2,63 @@ import { expect, test } from 'bun:test';
 import { configurations, defaultConfig, models } from './catalog.ts';
 import shortcuts from './generated/redirects.json';
 import selections from './generated/selections.json';
+import { catalogHardware } from './lib/fit-search.ts';
+import { recipeMemory } from './lib/recipe-memory.ts';
 import { resolveLink } from './routing.ts';
 import { origin } from './site.ts';
 
 function resolve(path: string) {
 	return resolveLink(new URL(path, origin), selections, shortcuts);
 }
+
+test('Qwen FP8 has one two-server setup with distinct recipe, import and results-only links', () => {
+	const model = models.find((entry) => entry.checkpoint === 'Qwen/Qwen3.8-2.4T-A95B-FP8');
+	if (!model) {
+		throw new Error('Missing two-server Qwen model');
+	}
+	const options = model.configs.map(({ hardware, engine, path, status }) => ({
+		...hardware,
+		engine,
+		href: path,
+		status,
+		text: '',
+	}));
+	expect(catalogHardware(options)).toEqual({ label: '2 × 8', machine: 'Bare metal' });
+	expect(options.map(({ engine, gpu, nodes }) => [engine, gpu, nodes])).toEqual([
+		['SGLang', 8, 2],
+		['vLLM', 8, 2],
+		['ATOM', 8, 2],
+	]);
+	const atom = model.configs.find(({ engine }) => engine === 'ATOM');
+	expect(atom?.path).toContain('/inspect/');
+	expect(atom?.status).toBe('Results only');
+	expect(atom?.recipe).toBeUndefined();
+	expect(atom?.tested).toBeFalse();
+	expect(
+		atom?.history?.events.some((event) => event.engine === 'ATOM' && event.throughput)
+	).toBeTrue();
+	const imported = model.configs.find(({ choice }) => choice.live);
+	expect(imported?.path).toContain('/inspect/');
+	expect(imported?.recipe).toBeUndefined();
+	expect(imported?.history?.events.some((run) => run.sustained)).toBeTrue();
+	expect(imported?.history?.eligibility).toMatchObject([
+		{ kind: 'historical', blocker: 'multiNode', status: 'skipped' },
+	]);
+	for (const { history } of model.configs) {
+		expect(history?.events.some((run) => run.blocker === 'multiNode')).toBeFalse();
+	}
+});
+
+test('the SGLang pipeline reserves 16 GPUs but only replicates KV heads across TP8', () => {
+	const recipe = configurations.find(({ id }) => id === 'sglang-qwen3-8-2-4t-a95b-fp8')?.recipe;
+	if (!recipe) {
+		throw new Error('Missing distributed SGLang recipe');
+	}
+	const fit = recipeMemory(recipe, 8192, 48);
+	expect(fit?.capacity).toBe(3072);
+	expect(fit?.cache).toBeCloseTo(102.3, 1);
+	expect(fit?.remaining).toBeGreaterThan(0);
+});
 
 test('every saved selection and original guide setting restores the same model', () => {
 	for (const model of models) {

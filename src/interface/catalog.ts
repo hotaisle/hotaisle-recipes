@@ -1,6 +1,6 @@
 import { requiredAttribute, requiredElement } from '@/interface/dom.ts';
 import type { CatalogOption } from '@/lib/fit-search.ts';
-import { catalogFilter, isTestedStatus, orderModels } from '@/lib/fit-search.ts';
+import { catalogFilter, catalogHardware, isTestedStatus, orderModels } from '@/lib/fit-search.ts';
 import { MI300X_BARE_METAL_CENTS, MI300X_VM_CENTS } from '@/lib/pricing.ts';
 
 interface Family {
@@ -193,15 +193,14 @@ function showFamilies(resultCount: number) {
 
 function showMatch(link: HTMLAnchorElement, options: CatalogOption[]) {
 	const [first] = options;
-	const counts = [...new Set(options.flatMap((o) => (o.gpu ? [o.gpu] : [])))].sort();
+	const { label, machine } = catalogHardware(options);
 	const engines = new Set(options.flatMap((o) => (o.engine ? [o.engine] : [])));
 	link.setAttribute('href', first.href);
 	const gpu = requiredElement(link, '.gpu-value');
-	gpu.textContent = counts.map((count) => `${count}×`).join(', ') || 'N/A';
-	if (counts.length === 1) {
+	gpu.textContent = label;
+	if (machine) {
 		const note = document.createElement('small');
-		const machine = first.gpu === 8 ? 'Bare metal' : 'VM';
-		note.textContent = first.nodes > 1 ? `${first.nodes} nodes` : machine;
+		note.textContent = machine;
 		gpu.append(note);
 	}
 	requiredElement(link, '.engine-value').textContent = [...engines].join(', ') || 'N/A';
@@ -209,8 +208,9 @@ function showMatch(link: HTMLAnchorElement, options: CatalogOption[]) {
 	status.dataset.tested = String(isTestedStatus(first.status));
 	requiredElement(status, 'span').textContent = first.status;
 	const rate = first.gpu === 8 ? MI300X_BARE_METAL_CENTS : MI300X_VM_CENTS;
-	requiredElement(link, '.rate').textContent =
-		first.gpu && first.nodes === 1 ? `$${((rate * first.gpu) / 100).toFixed(2)}/hr` : 'N/A';
+	requiredElement(link, '.rate').textContent = first.gpu
+		? `$${((rate * first.gpu * first.nodes) / 100).toFixed(2)}/hr`
+		: 'N/A';
 }
 
 function update() {
@@ -237,8 +237,8 @@ function update() {
 				return compareNames(a.row.li, b.row.li);
 			}
 			return (
-				(a.found[0].gpu ?? Number.POSITIVE_INFINITY) -
-				(b.found[0].gpu ?? Number.POSITIVE_INFINITY)
+				(a.found[0].gpu ?? Number.POSITIVE_INFINITY) * a.found[0].nodes -
+				(b.found[0].gpu ?? Number.POSITIVE_INFINITY) * b.found[0].nodes
 			);
 		});
 	}

@@ -78,6 +78,16 @@ export function deepseekAiterRecipe() {
 
 function buildSglangRecipe(profile: Profile, source: string, note = profile.note): ServingRecipe {
 	const port = profile.port ?? PORT;
+	const multiNode = profile.options.nodes === 'multi-2';
+	let distributed: ServingRecipe['distributed'];
+	if (multiNode) {
+		const flag = profile.flags.find((value) => value.startsWith('--tp-size '));
+		const tensor = Number(flag?.split(' ')[1]);
+		if (!Number.isSafeInteger(tensor) || tensor < 1 || profile.gpus % tensor !== 0) {
+			throw new ModelLookupError(UNSUPPORTED);
+		}
+		distributed = { tensor };
+	}
 	return withRecipeTest({
 		launchVersion: sglangVersion(profile),
 		engine: 'SGLang',
@@ -86,10 +96,10 @@ function buildSglangRecipe(profile: Profile, source: string, note = profile.note
 		note,
 		spx: profile.spx,
 		source,
-		commands:
-			profile.options.nodes === 'multi-2'
-				? [launchSglang(profile, 0), launchSglang(profile, 1)]
-				: [launchSglang(profile)],
+		distributed,
+		commands: multiNode
+			? [launchSglang(profile, 0), launchSglang(profile, 1)]
+			: [launchSglang(profile)],
 		runtime: 'Docker',
 		trustRemoteCode: profile.flags.includes(TRUST_REMOTE_CODE),
 		port,

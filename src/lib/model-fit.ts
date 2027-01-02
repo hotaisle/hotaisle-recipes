@@ -108,8 +108,15 @@ function cacheBytesPerRequest(model: RecipeLayout, context: number, gpus: number
 
 type Workload = Pick<FitSettings, 'context' | 'sequences' | 'engine'>;
 
-function memoryFor(model: RecipeLayout, weights: number, settings: Workload, gpus: number) {
-	const cache = (cacheBytesPerRequest(model, settings.context, gpus) * settings.sequences) / GB;
+export function memoryFor(
+	model: RecipeLayout,
+	weights: number,
+	settings: Workload,
+	gpus: number,
+	tensor = gpus
+) {
+	// Layers are already counted across all pipeline stages. Only TP replicates KV heads.
+	const cache = (cacheBytesPerRequest(model, settings.context, tensor) * settings.sequences) / GB;
 	const capacity = gpus * GPU_GB;
 	const reserve = gpus * ENGINES[settings.engine].reserve;
 	const remaining = capacity - reserve - weights - cache;
@@ -120,7 +127,7 @@ function canShardKv(heads: number, count: number) {
 	return heads % count === 0 || count % heads === 0;
 }
 
-function canShard(model: RecipeLayout, count: number) {
+export function canShard(model: RecipeLayout, count: number) {
 	const recurrent = model.hybrid ?? model.linear;
 	return (
 		model.heads % count === 0 &&
@@ -214,12 +221,13 @@ export function mi300xPrice(gpus: number | null) {
 	return { size, bareMetal, hourly };
 }
 
-export function mi300xRental(gpus: number | null) {
+export function mi300xRental(gpus: number | null, nodes = 1) {
 	const price = mi300xPrice(gpus);
 	if (!price) {
 		return null;
 	}
-	const { size, bareMetal, hourly } = price;
+	const { size, bareMetal } = price;
+	const hourly = price.hourly * nodes;
 	const minutes = MI300X_MINIMUM_MINUTES[size];
 	const minimum = ((hourly * minutes) / 6000).toFixed(2);
 	const duration = minutes === 1 ? '1-minute' : `${minutes / 60}-hour`;

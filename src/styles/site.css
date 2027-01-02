@@ -433,6 +433,56 @@ main {
 .foot-identity > a:first-child {
 	color: var(--ink);
 }
+[data-timeline] {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.timeline-day {
+	display: flex;
+	align-items: center;
+	gap: 1rem;
+	margin: 0;
+	padding-block: 1.25rem 0.75rem;
+	color: var(--ink);
+	font:
+		600 1rem / 1.5 Inter,
+		sans-serif;
+	letter-spacing: normal;
+}
+.timeline-day::after {
+	content: "";
+	flex: 1;
+	border-block-start: 1px solid var(--edge);
+}
+.timeline-entry {
+	position: relative;
+	padding-block-end: 1.25rem;
+	padding-inline-start: 1.5rem;
+}
+.timeline-entry::before,
+.timeline-entry::after {
+	position: absolute;
+	inset-block-start: 0.75rem;
+	content: "";
+}
+.timeline-entry::before {
+	inset-block-end: -0.75rem;
+	inset-inline-start: 0.3125rem;
+	border-inline-start: 1px solid var(--edge);
+}
+li:is(:last-child, :has(+ li > .timeline-day)) > .timeline-entry::before {
+	inset-block-end: 0;
+}
+.timeline-entry::after {
+	inset-inline-start: 0;
+	inline-size: 0.6875rem;
+	block-size: 0.6875rem;
+	background: var(--panel);
+	border: 2px solid var(--dim);
+	border-radius: 50%;
+	transform: translateY(-50%);
+}
 #build-history {
 	text-align: start;
 }
@@ -461,8 +511,7 @@ html:has(#changes:modal) {
 }
 #changes header,
 #changes > a,
-#changes p,
-#changes li a {
+#changes p {
 	padding: 1rem clamp(1rem, 4vw, 1.5rem);
 }
 #changes header {
@@ -484,21 +533,22 @@ html:has(#changes:modal) {
 	color: var(--dim);
 }
 #changes ol {
-	margin: 0;
-	padding: 0;
+	padding-inline: clamp(1rem, 4vw, 1.5rem);
+	padding-block-end: 1.25rem;
 	overflow-y: auto;
-	list-style: none;
-}
-#changes li + li {
-	border-top: 1px solid var(--rule);
 }
 #changes li a {
 	display: grid;
-	grid-template-columns: 3.5rem 1fr auto;
+	grid-template-columns: 1fr auto;
 	align-items: baseline;
-	gap: 0.5rem;
+	gap: 0.25rem 0.5rem;
 	overflow-wrap: anywhere;
-	outline-offset: -3px;
+}
+#changes li a > span:first-child {
+	grid-column: 1 / -1;
+	font-size: 0.84rem;
+	line-height: 1.5rem;
+	color: var(--dim);
 }
 #changes .pr-number {
 	font: 500 0.84rem var(--mono);

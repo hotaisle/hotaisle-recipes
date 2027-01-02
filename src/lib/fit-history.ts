@@ -72,6 +72,7 @@ interface SustainedPoint {
 	approxGpuJPerOutput: number;
 	duration: number;
 	headCpuThreads: number;
+	inputSha256: string;
 	maxMs: number;
 	meanGpuBusy: number;
 	p50Ms: number;
@@ -83,16 +84,16 @@ interface SustainedPoint {
 	railFaults: number;
 	requests: number;
 	sampledGpuW: number;
-	sampledPreemptionsDelta: number;
-	textChunkGapP50Ms: number;
-	textChunkGapP95Ms: number;
-	textChunkGapP99Ms: number;
-	tpotP50Ms: number;
-	tpotP95Ms: number;
-	tpotP99Ms: number;
-	ttftP50Ms: number;
-	ttftP95Ms: number;
-	ttftP99Ms: number;
+	sampledPreemptionsDelta: number | null;
+	textChunkGapP50Ms: number | null;
+	textChunkGapP95Ms: number | null;
+	textChunkGapP99Ms: number | null;
+	tpotP50Ms: number | null;
+	tpotP95Ms: number | null;
+	tpotP99Ms: number | null;
+	ttftP50Ms: number | null;
+	ttftP95Ms: number | null;
+	ttftP99Ms: number | null;
 }
 
 export interface ValidationResult {
@@ -147,6 +148,7 @@ export interface HistoryEvent {
 		fp8FlopsPerRequest: number;
 		bf16FlopsPerRequest: number;
 	};
+	mfuUnavailable?: string;
 	modelScope?: true;
 	precision?: string;
 	previousWeights?: RevisionSource;
@@ -162,8 +164,15 @@ export interface HistoryEvent {
 		| 'unavailable'
 		| 'untested';
 	streaming?: StreamingMeasurement;
+	studyRun?: { id: string; samples?: { path: string; bytes: number; sha256: string } };
 	supplemental?: boolean;
-	sustained?: { waves: number; seed: number; points: Record<number, SustainedPoint> };
+	sustained?: {
+		protocol: 'stream' | 'nonstream';
+		// Non-streaming passes varied the number of requests per slot by load level.
+		waves: number | null;
+		seed: number;
+		points: Record<number, SustainedPoint>;
+	};
 	throughput?: [concurrency: number, tokensPerSecond: string][];
 	validation?: ValidationResult;
 	workload?: string;
@@ -188,6 +197,7 @@ export interface ThroughputUpdate {
 	bareMetal?: boolean;
 	energy?: HistoryEvent['energy'];
 	mfu?: HistoryEvent['mfu'];
+	mfuUnavailable?: string;
 	throughput: NonNullable<HistoryEvent['throughput']>;
 }
 
@@ -277,6 +287,7 @@ export interface FitHistory {
 		| { label: string; source: RevisionSource; gpu?: string; workload?: string }
 	)[];
 	configurations?: Record<number, string[]>;
+	eligibility?: HistoryEvent[];
 	events: HistoryEvent[];
 	selection: string;
 }

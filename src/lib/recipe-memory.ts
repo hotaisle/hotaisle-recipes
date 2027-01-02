@@ -7,6 +7,7 @@ import {
 	estimateMemory,
 	formatGB,
 	GB,
+	memoryFor,
 } from '@/lib/model-fit.ts';
 import { PENANCE_MODEL } from '@/lib/penance.ts';
 import type { ServingRecipe } from '@/lib/serving-recipes.ts';
@@ -34,7 +35,7 @@ export interface RecipeSnapshot {
 }
 
 export function recipeMemory(
-	{ memory, engine }: ServingRecipe,
+	{ memory, engine, commands, gpus, distributed }: ServingRecipe,
 	context = DEFAULT_CONTEXT,
 	sequences = DEFAULT_SEQUENCES
 ): MemoryEstimate | undefined {
@@ -46,13 +47,25 @@ export function recipeMemory(
 		sequences,
 		engine: engine === 'SGLang' ? 'sglang' : 'vllm',
 	};
-	return estimateMemory(memory.layout, memory.weightBytes / GB, settings);
+	const weights = memory.weightBytes / GB;
+	if (commands.length > 1 && gpus) {
+		const { tensor = gpus, attentionGroups = 1 } = distributed ?? {};
+		// SGLang splits attention, not weights, across the groups within each TP stage.
+		if (attentionGroups > 1) {
+			settings.sequences = Math.ceil(sequences / attentionGroups) * attentionGroups;
+		}
+		return memoryFor(memory.layout, weights, settings, gpus, tensor / attentionGroups);
+	}
+	return estimateMemory(memory.layout, weights, settings);
 }
 
-export function memorySummary({ memory }: ServingRecipe, fit?: MemoryEstimate) {
+export function memorySummary({ memory, commands }: ServingRecipe, fit?: MemoryEstimate) {
 	if (fit) {
-		return fit.remaining < 0
-			? `Estimated demand exceeds ${fit.gpus} × MI300X`
+		if (fit.remaining < 0) {
+			return `Estimated demand exceeds ${fit.gpus} × MI300X`;
+		}
+		return commands.length > 1
+			? `Estimated total across ${fit.gpus} × MI300X`
 			: `Estimated fit: ${fit.gpus} × MI300X`;
 	}
 	return memory
@@ -74,7 +87,7 @@ export function weightFiles(recipe?: ServingRecipe) {
 		: `${checkpointUrl(recipe.checkpoint)}/tree/${recipe.memory.revision}`;
 }
 
-export function memoryExplanation({ checkpoint, memory }: ServingRecipe) {
+export function memoryExplanation({ checkpoint, memory, commands, distributed }: ServingRecipe) {
 	if (!memory) {
 		return 'We couldn’t verify a complete set of weight files for this checkpoint, so we can’t estimate its GPU memory needs.';
 	}
@@ -87,13 +100,22 @@ export function memoryExplanation({ checkpoint, memory }: ServingRecipe) {
 	if (checkpoint === PENANCE_MODEL) {
 		return 'This includes the Blackfrost base and Penance adapter weights. It is not a VRAM estimate. Engram uses host RAM, and active requests need additional memory.';
 	}
+	if (distributed?.weightsOnly === 'data') {
+		return 'This is the file size. We can’t tell from it which weights vLLM splits across data-parallel ranks and which it copies to every rank.';
+	}
+	if (distributed?.weightsOnly === 'context') {
+		return 'This is the file size. We don’t estimate GPU memory for context-parallel launches.';
+	}
 	if (!memory.layout) {
 		return 'This is the file size, not GPU memory use. The model may need other components, and we can’t yet estimate memory for active requests.';
+	}
+	if (commands.length > 1) {
+		return 'This total can’t tell you whether each GPU has enough memory. Pipeline stages can hold different numbers of layers. We assume text requests and all weights on GPU.';
 	}
 	return 'This estimate assumes text requests and all weights on GPU. The recipe may use different settings or more GPUs for throughput.';
 }
 
-export function recipeAssumptions({ engine, memory }: ServingRecipe) {
+export function recipeAssumptions({ engine, memory, commands, distributed }: ServingRecipe) {
 	const layout = memory?.layout;
 	let cache =
 		'We count BF16 keys and values for the full context. Sliding windows can reduce usage.';
@@ -107,5 +129,16 @@ export function recipeAssumptions({ engine, memory }: ServingRecipe) {
 			'Each GPU holds a copy of the compressed BF16 cache, including index storage where applicable.';
 	}
 	const { note } = engine === 'SGLang' ? ENGINES.sglang : ENGINES.vllm;
-	return `We use the published weight size in decimal GB and assume each request fills its context. ${cache} ${note} We show the smallest compatible tensor-parallel layout on one machine, or the largest if none fits. Unpacking weights, images and speculative decoding can require more memory.`;
+	let sizing =
+		commands.length > 1
+			? 'We use the GPU count in the distributed recipe, including a reserve on every GPU.'
+			: 'We show the smallest compatible tensor-parallel layout on one machine, or the largest if none fits.';
+	if (distributed) {
+		sizing += ` The tensor parallel size is ${distributed.tensor}.`;
+		if (engine === 'SGLang') {
+			sizing +=
+				' With DP attention, we divide that width by the number of attention groups and round the requests per group up to a whole number.';
+		}
+	}
+	return `We use the published weight size in decimal GB and assume each request fills its context. ${cache} ${note} ${sizing} Unpacking weights, images and speculative decoding can require more memory.`;
 }

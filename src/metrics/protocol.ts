@@ -10,7 +10,7 @@ export const gpus = ['1', '2', '4', '8'] as const;
 // No text, arbitrary DOM ids, free-form values, query strings or fragments in events.
 export const filterOptions: Record<string, string[]> = {
 	gpu: [...gpus, 'all'],
-	engine: ['vllm', 'sglang', 'pytorch', 'llama.cpp', 'all'],
+	engine: ['vllm', 'sglang', 'atom', 'pytorch', 'llama.cpp', 'all'],
 	sort: ['recent', 'name', 'gpus', 'family', 'all'],
 	tested: ['on', 'off'],
 };

@@ -8,6 +8,7 @@ import type { ModelChoice } from '@/lib/fit-directory.ts';
 import type { FitHistory, HistoryEvent, StreamingPoint } from '@/lib/fit-history.ts';
 import { testAttribution, testedNightly } from '@/lib/fit-history.ts';
 import { MFU_METHOD } from '@/lib/mfu.ts';
+import { localizeTimelines } from '@/lib/timeline.ts';
 import { setupHistoryMeasurements } from '@/scripts/fit-history.ts';
 
 const recipe: ModelChoice = {
@@ -105,6 +106,38 @@ function fixture(suffix = '') {
 }
 
 describe('Recipe history view', () => {
+	test('moves the day boundary to local midnight without changing run links or instants', async () => {
+		const site = new TestWindow();
+		try {
+			const doc = site.document as unknown as Document;
+			const times = [6, -3, -5].map((minute) => new Date(2027, 0, 2, 0, minute));
+			doc.body.innerHTML = `<ol data-timeline>${times
+				.map(
+					(time, i) =>
+						`<li id="run-${i}">${i === 1 ? '' : '<h3 class="timeline-day">UTC date</h3>'}<a href="#run-${i}"><time datetime="${time.toISOString()}"></time></a></li>`
+				)
+				.join('')}</ol>`;
+			localizeTimelines(doc);
+			const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+			const clock = new Intl.DateTimeFormat(undefined, { timeStyle: 'medium' });
+			const headings = Array.from(doc.querySelectorAll('h3'), (el) => [
+				el.parentElement?.id,
+				el.textContent,
+			]);
+			expect(headings).toEqual([
+				['run-0', day.format(times[0])],
+				['run-1', day.format(times[1])],
+			]);
+			for (const [i, time] of times.entries()) {
+				const link = doc.querySelector(`#run-${i} a[href="#run-${i}"] time`);
+				expect(link?.getAttribute('datetime')).toBe(time.toISOString());
+				expect(link?.textContent).toBe(clock.format(time));
+			}
+		} finally {
+			await site.happyDOM.close();
+		}
+	});
+
 	test('loads the selected experiment only on demand and reuses its measurements', async () => {
 		const { show, toggle, reply, site, pending, panel } = fixture('?sequences=8&tab=history');
 		try {
@@ -674,7 +707,7 @@ describe('Recipe history view', () => {
 				gpu: '1 × MI300X',
 				bareMetal: true,
 				workload: 'Sustained generation with unique prompts',
-				sustained: { waves: 6, seed: 151, points: {} },
+				sustained: { protocol: 'stream' as const, waves: 6, seed: 151, points: {} },
 			};
 			data.events = [
 				{ ...run, configuration: 1, mfu: { 1: 1.25, 24: 9.42 } },
@@ -914,7 +947,7 @@ describe('Recipe history view', () => {
 			toggle();
 			const data = history(recipe);
 			const [run] = data.events;
-			run.sustained = { waves: 6, seed: 151, points: {} };
+			run.sustained = { protocol: 'stream', waves: 6, seed: 151, points: {} };
 			run.workload = 'Sustained generation with unique prompts';
 			run.mfu = { 24: 9.42 };
 			await reply(0, data);
@@ -924,10 +957,10 @@ describe('Recipe history view', () => {
 			).toEqual([
 				'Concurrent requests',
 				'Output tokens/s',
-				'Cost / 1M output tokens',
 				'Est. MFU',
+				'Cost / 1M output tokens',
 			]);
-			expect(panel.querySelector('tbody tr:last-child td:last-child')?.textContent).toBe(
+			expect(panel.querySelector('tbody tr:last-child td:nth-child(3)')?.textContent).toBe(
 				'9.42%'
 			);
 			expect(panel.querySelector('#fit-history-method')?.textContent).toBe(MFU_METHOD);
@@ -965,19 +998,19 @@ describe('Recipe history view', () => {
 			).toEqual([
 				'Batch (requests)',
 				'Output tokens/s',
+				'Est. MFU',
 				'Cost / 1M output tokens',
 				'Avg GPU W',
 				'J/output token',
-				'Est. MFU',
 			]);
 			expect(
 				Array.from(panel.querySelectorAll('tbody tr'), (row) =>
 					Array.from(row.children, (cell) => cell.textContent)
 				)
 			).toEqual([
-				['1', '101.10', '$8.215', '—', '—', '1.25%'],
-				['16', '215.00', '$3.863', '490', '2.28', '—'],
-				['64', '1,024.98', '$0.810', '—', '—', '9.42%'],
+				['1', '101.10', '1.25%', '$8.215', '—', '—'],
+				['16', '215.00', '—', '$3.863', '490', '2.28'],
+				['64', '1,024.98', '9.42%', '$0.810', '—', '—'],
 			]);
 			expect(panel.textContent).toContain(event.workload);
 			expect(panel.textContent).toContain('Max context: 8,192 tokens');
@@ -1113,7 +1146,7 @@ describe('Recipe history view', () => {
 		run.revision = 'a'.repeat(40);
 		data.events = Array.from({ length: 10 }, (_, index) => ({
 			...run,
-			at: new Date(Date.parse(run.at) - index * 1000).toISOString(),
+			at: new Date(2026, 11, 28, 0, 0, 8 - index).toISOString(),
 			gpu: '1 × MI300X',
 			build: '1.0',
 			workload: 'Completion',
@@ -1160,6 +1193,10 @@ describe('Recipe history view', () => {
 			expect(group?.querySelector('h4 a')?.getAttribute('href')).toBe('#run-historical-8');
 			expect(group?.closest('details, [hidden]')).toBeNull();
 			expect(group?.querySelectorAll('li')).toHaveLength(2);
+			const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+			expect(
+				Array.from(panel.querySelectorAll('article li h5'), (el) => el.textContent)
+			).toEqual([day.format(new Date(2026, 11, 28)), day.format(new Date(2026, 11, 27))]);
 			expect(group?.querySelector<HTMLAnchorElement>('li a')?.href).toBe(
 				`${recipe.value}/tree/${run.revision}`
 			);
