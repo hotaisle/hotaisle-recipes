@@ -29,6 +29,7 @@ import {
 	testedNightly,
 } from '@/lib/fit-history.ts';
 import { groupBy, trendGroups, workloadKey } from '@/lib/fit-trends.ts';
+import { formatMfu, MFU_HEADER, MFU_METHOD } from '@/lib/mfu.ts';
 import { COST_HEADER, outputCost } from '@/lib/output-cost.ts';
 import { patchText, pullRequestUrl } from '@/lib/recipe-patches.ts';
 import { configurationReport } from '@/lib/run-settings.ts';
@@ -68,8 +69,6 @@ const FILTERS: [string, (event: HistoryEvent) => boolean][] = [
 const CONTEXT = new Intl.NumberFormat('en-US');
 const DAY = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 const CLOCK = new Intl.DateTimeFormat(undefined, { timeStyle: 'medium' });
-const RATE_HEADERS = [BATCH_HEADER, 'Output tokens/s', COST_HEADER];
-const ENERGY_HEADERS = [...RATE_HEADERS, POWER_HEADER, ENERGY_HEADER];
 const STREAM_HEADERS = ['Metric', 'n', ...PERCENTILES];
 
 function measurementTable(doc: Document, columns: string[], name: string) {
@@ -172,13 +171,26 @@ function throughputTable(
 	at: string,
 	event: HistoryEvent
 ) {
-	const { energy, gpu } = event;
+	const { energy, gpu, mfu, sustained } = event;
 	const measured = measurementDate(at);
+	const columns = [
+		sustained ? 'Concurrent requests' : BATCH_HEADER,
+		'Output tokens/s',
+		COST_HEADER,
+	];
+	if (energy) {
+		columns.push(POWER_HEADER, ENERGY_HEADER);
+	}
+	const hasMfu = mfu && rates.some(([batch]) => mfu[batch] !== undefined);
+	if (hasMfu) {
+		columns.push(MFU_HEADER);
+	}
 	const { scroll, table, body } = measurementTable(
 		doc,
-		energy ? ENERGY_HEADERS : RATE_HEADERS,
+		columns,
 		`Throughput${energy ? ' and energy' : ''} measured ${measured}`
 	);
+	scroll.toggleAttribute('data-mfu', !!hasMfu);
 	table.setAttribute('aria-describedby', 'fit-history-method');
 	const caption = table.createCaption();
 	caption.className = 'sr-only';
@@ -192,6 +204,9 @@ function throughputTable(
 		if (energy) {
 			row.insertCell().textContent = reading?.watts ?? '—';
 			row.insertCell().textContent = reading?.joulesPerToken ?? '—';
+		}
+		if (hasMfu) {
+			row.insertCell().textContent = formatMfu(mfu[concurrency]);
 		}
 	}
 	return scroll;
@@ -528,7 +543,7 @@ function historyRow(
 	row.append(header);
 	runNotes(row, event, { revisionShown: shared || !!trend, grouped: !!trend, summarized });
 	const rates = trend ?? event.throughput;
-	if (trend && !event.energy) {
+	if (trend && !event.energy && !event.mfu && !event.sustained) {
 		row.append(trendMeasurements(doc, trend, event));
 	} else if (rates) {
 		const table = throughputTable(doc, rates, at, event);
@@ -819,7 +834,7 @@ function showTrend(
 	const note = doc.createElement('p');
 	note.className = 'text-muted-foreground mt-1';
 	note.textContent =
-		'Percentages compare each batch with the previous run of the same configuration.';
+		'Throughput changes compare the same request count with the previous run of this configuration.';
 	header.append(note);
 	const list = doc.createElement('ol');
 	list.setAttribute('aria-label', `${title.textContent} runs, newest first`);
@@ -921,13 +936,26 @@ function setupTimeline(doc: Document, site: Window) {
 			entries.append(historyRow(doc, event, options, previousDay === day ? undefined : day));
 			previousDay = day;
 		}
-		const rates = page.some((event) => event.throughput);
-		notes.hidden = !rates;
-		method.textContent = rates ? BATCH_METHOD : '';
-		if (page.some((event) => event.energy)) {
-			method.append(` ${ENERGY_METHOD}`);
-		}
 		rows.replaceChildren(entries);
+		const batches = page.some((event) => event.throughput?.length && !event.sustained);
+		const energy = page.some((event) => event.energy);
+		const hasMfu = page.some((event) => event.mfu);
+		const updateMethod = () => {
+			const mfu =
+				hasMfu && (rows.querySelector('[data-mfu]') || trends.querySelector('[data-mfu]'));
+			method.textContent = [
+				batches && BATCH_METHOD,
+				energy && ENERGY_METHOD,
+				mfu && MFU_METHOD,
+			]
+				.filter(Boolean)
+				.join(' ');
+			notes.hidden = !method.textContent;
+		};
+		updateMethod();
+		if (hasMfu && trends.childElementCount) {
+			trends.addEventListener('change', updateMethod, { signal: pageCharts.signal });
+		}
 		range.textContent = controls.hidden ? '' : `${start + 1}–${end} of ${visible.length}`;
 		const singlePage = visible.length <= PAGE_SIZE;
 		previous.hidden = singlePage;

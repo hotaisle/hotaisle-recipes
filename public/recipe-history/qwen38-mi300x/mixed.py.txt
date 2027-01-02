@@ -1,0 +1,32 @@
+"""No model required. torchrun --nnodes 2 --nproc-per-node 8 ... mixed.py"""
+from datetime import timedelta
+import os,torch,torch.distributed as dist
+rank=int(os.environ['RANK']);local=int(os.environ['LOCAL_RANK'])
+torch.cuda.set_device(local)
+dist.init_process_group('nccl',timeout=timedelta(seconds=40),device_id=torch.device('cuda',local))
+world=dist.get_world_size();target=world*(world+1)//2
+print('SETUP',rank,world,torch.cuda.nccl.version(),os.getenv('NCCL_GRAPH_MIXING_SUPPORT'),flush=True)
+stream=torch.cuda.Stream()
+with torch.cuda.stream(stream):
+    decode=torch.empty(1,8192,dtype=torch.bfloat16,device='cuda')
+    prefill=torch.empty(512,8192,dtype=torch.bfloat16,device='cuda')
+    def one(t):
+        t.fill_(rank+1)
+        work=dist.all_reduce(t,async_op=True)
+        work.wait()
+    for _ in range(4):one(decode);one(prefill)
+    stream.synchronize()
+    g=torch.cuda.CUDAGraph()
+    with torch.cuda.graph(g,stream=stream):
+        for _ in range(8):one(decode)
+    g.replay();stream.synchronize()
+    assert (decode==target).all().item()
+    print('GRAPH_ONLY_OK',rank,flush=True)
+    for i in range(200):
+        g.replay();one(prefill)
+        if i%8==7:
+            stream.synchronize()
+            assert (decode==target).all().item() and (prefill==target).all().item()
+    print('MIXED_OK',rank,flush=True)
+del g
+dist.destroy_process_group()

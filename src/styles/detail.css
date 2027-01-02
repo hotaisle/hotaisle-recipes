@@ -233,7 +233,8 @@
 [data-initial-view="details"] #history,
 [data-initial-view="history"] #details,
 [data-initial-view] .prompt ~ .prompt,
-[data-initial-compare] #history .timeline {
+[data-initial-compare] #history :is(.timeline, .timeline-mfu, .study),
+#history:has(#compare:not([hidden])) :is(.timeline-mfu, .study) {
 	display: none;
 }
 [data-initial-view="history"] #tab-details {

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Configuration } from '@/catalog.ts';
+import study from '@/data/recipes/qwen38-study.json';
 import {
 	pinnedCloudInitPath,
 	recipeCloudInitPath,
@@ -24,8 +25,15 @@ export interface Artifact {
 	sha256: string;
 }
 
-function staticArtifacts({ id, recipe, history }: Configuration) {
+function staticArtifacts({ id, recipe, history, choice }: Configuration) {
 	const artifacts: Artifact[] = [];
+	if (choice.checkpoint === study.model) {
+		artifacts.push({
+			label: 'Two-server study',
+			path: '/recipe-history/qwen38-mi300x.json',
+			sha256: sha256(JSON.stringify(study)),
+		});
+	}
 	if (recipe?.checkpoint === RIVER_MODEL) {
 		artifacts.push(riverRunner);
 	}

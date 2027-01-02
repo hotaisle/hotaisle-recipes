@@ -4,6 +4,7 @@ import type { Configuration } from '@/catalog.ts';
 import { HistoryMeasurements } from '@/components/RecipeHistory.tsx';
 import type { HistoryEvent } from '@/lib/fit-history.ts';
 import { historyDate, testAttribution } from '@/lib/fit-history.ts';
+import { formatMfu, MFU_HEADER, MFU_METHOD } from '@/lib/mfu.ts';
 import { COST_METHOD, outputCost } from '@/lib/output-cost.ts';
 import { patchText } from '@/lib/recipe-patches.ts';
 import { runDate } from '@/lib/run-date.ts';
@@ -39,6 +40,7 @@ function runId(event: HistoryEvent) {
 </div>
 {attribution && <p class="explain">{attribution}</p>}
 {events.some(event => event.throughput?.length || event.sample) && <p class="explain">{COST_METHOD}</p>}
+{events.some(({ throughput, mfu }) => mfu && throughput?.some(([batch]) => mfu[batch] !== undefined)) && <p class="explain timeline-mfu">{MFU_METHOD}</p>}
 <p id="custom-history" class="caution" hidden>We haven’t tested your custom settings. These results are for the published recipe and the experiments listed here.</p>
 {measured > 0 && <div id="compare" hidden data-path={config.path} data-checkpoint={choice.checkpoint} data-version={choice.testedVersion} data-tested-launcher={!!choice.benchmarks?.testedLauncher}>
   <div id="fit-history" class="@container text-sm wrap-anywhere"><HistoryMeasurements/></div>
@@ -82,11 +84,17 @@ function runId(event: HistoryEvent) {
       {workload && <p>{workload}</p>}
       {throughput && <div class="measurements">{throughput.map(([batch, rate]) => {
         const cost = outputCost(gpu, rate);
+        const point = event.sustained?.points[batch];
         return <div>
-          <small>{batch} {batch === 1 ? 'request' : 'requests'}</small>
+          <small>{batch} {event.sustained && 'concurrent '}{batch === 1 ? 'request' : 'requests'}</small>
           <strong>{rate} <span>tok/s</span></strong>
           {cost && <small>{cost} / 1M output tokens</small>}
           {energy?.[batch] && <small>{energy[batch].watts} W, {energy[batch].joulesPerToken} J/token</small>}
+          {event.mfu?.[batch] !== undefined && <small>{MFU_HEADER} {formatMfu(event.mfu[batch])}</small>}
+          {point && <>
+            <small>p95 first text {(point.ttftP95Ms / 1000).toFixed(2)} s</small>
+            <small>{point.meanGpuBusy.toFixed(1)}% GPU busy · ~{point.approxGpuJPerOutput.toFixed(2)} J/token</small>
+          </>}
         </div>;
       })}</div>}
       {validation && <p><b>{validation.task}</b> {validation.facts.map(([key, value]) => `${key}: ${value}`).join(', ')}</p>}

@@ -1,0 +1,84 @@
+--- a/vllm/platforms/rocm.py
++++ b/vllm/platforms/rocm.py
+@@ -397,6 +397,26 @@
+     return 0.0
+ 
+ 
++def _maybe_enable_rccl_graph_mixing(vllm_config: "VllmConfig") -> None:
++    """Keep graph and eager collectives ordered on cross-node TP groups."""
++    from vllm.config.compilation import CUDAGraphMode
++
++    pc = vllm_config.parallel_config
++    if (
++        pc.nnodes_within_dp <= 1
++        or pc.local_world_size % pc.tensor_parallel_size == 0
++        or vllm_config.compilation_config.cudagraph_mode == CUDAGraphMode.NONE
++        or "NCCL_GRAPH_MIXING_SUPPORT" in os.environ
++    ):
++        return
++
++    # An eager prefill may follow a pending decode graph on the same
++    # communicator. RCCL defaults to graphUsageMode=0 and can deadlock here.
++    # https://github.com/ROCm/rocm-systems/issues/17323
++    os.environ["NCCL_GRAPH_MIXING_SUPPORT"] = "1"
++    logger.info_once("Enabled RCCL graph mixing for cross-node tensor parallelism.")
++
++
+ def _maybe_default_dsv4_mxfp4_indexer(vllm_config: "VllmConfig") -> None:
+     """Default DeepSeek-V4's sparse indexer K cache to MXFP4 on CDNA4.
+ 
+@@ -1202,6 +1222,7 @@
+             )
+             scheduler_config.disable_chunked_mm_input = True
+ 
++        _maybe_enable_rccl_graph_mixing(vllm_config)
+         _maybe_default_dsv4_mxfp4_indexer(vllm_config)
+ 
+         if parallel_config.all2all_backend == "mori":
+--- /dev/null
++++ b/tests/rocm/test_rccl_graph_mixing.py
+@@ -0,0 +1,44 @@
++# SPDX-License-Identifier: Apache-2.0
++# SPDX-FileCopyrightText: Copyright contributors to the vLLM project
++
++import os
++from types import SimpleNamespace
++
++import pytest
++
++from vllm.config.compilation import CUDAGraphMode
++from vllm.config.parallel import ParallelConfig
++from vllm.platforms import current_platform
++
++
++@pytest.mark.skipif(not current_platform.is_rocm(), reason="RCCL requires ROCm")
++@pytest.mark.parametrize(
++    "tp,pp,nodes,mode,override,expected",
++    [
++        (16, 1, 2, CUDAGraphMode.FULL_AND_PIECEWISE, None, "1"),
++        (16, 1, 2, CUDAGraphMode.PIECEWISE, None, "1"),
++        (16, 1, 2, CUDAGraphMode.NONE, None, None),
++        (8, 2, 2, CUDAGraphMode.FULL, None, None),
++        (8, 1, 1, CUDAGraphMode.FULL, None, None),
++        (16, 1, 2, CUDAGraphMode.FULL, "0", "0"),
++        (16, 1, 2, CUDAGraphMode.FULL, "1", "1"),
++    ],
++)
++def test_cross_node_tp_graph_mixing(monkeypatch, tp, pp, nodes, mode, override, expected):
++    from vllm.platforms.rocm import _maybe_enable_rccl_graph_mixing
++
++    name = "NCCL_GRAPH_MIXING_SUPPORT"
++    monkeypatch.setenv(name, override or "")
++    if override is None:
++        monkeypatch.delenv(name)
++    config = SimpleNamespace(
++        parallel_config=ParallelConfig(
++            tensor_parallel_size=tp,
++            pipeline_parallel_size=pp,
++            nnodes=nodes,
++            distributed_executor_backend="mp",
++        ),
++        compilation_config=SimpleNamespace(cudagraph_mode=mode),
++    )
++    _maybe_enable_rccl_graph_mixing(config)
++    assert os.environ.get(name) == expected

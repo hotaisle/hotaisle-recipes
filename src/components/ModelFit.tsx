@@ -31,6 +31,7 @@ import { FIT_MODELS, MODEL_LOOKUP_PATH, presetModel } from '@/lib/fit-models.ts'
 import { presetTools, recipeTools, TOOL_LABELS } from '@/lib/fit-tools.ts';
 import { demoPath, PRIVATE_INFERENCE } from '@/lib/inference-recipes.ts';
 import { inlineCode } from '@/lib/inline-code.ts';
+import { formatMfu, MFU_HEADER, MFU_METHOD } from '@/lib/mfu.ts';
 import type { MemoryEstimate } from '@/lib/model-fit.ts';
 import {
 	contextOptions,
@@ -932,6 +933,7 @@ function RouterSetup({ command }: { command?: string }) {
 function ThroughputTable({
 	rates,
 	energy,
+	mfu,
 	context,
 	build,
 	gpu,
@@ -939,6 +941,7 @@ function ThroughputTable({
 	gpu: number | string | null | undefined;
 	rates?: ThroughputUpdate['throughput'];
 	energy?: ThroughputUpdate['energy'];
+	mfu?: ThroughputUpdate['mfu'];
 	context: string;
 	build?: string;
 }) {
@@ -973,6 +976,9 @@ function ThroughputTable({
 								<th hidden={!energy} id="fit-energy-heading" scope="col">
 									{ENERGY_HEADER}
 								</th>
+								<th hidden={!mfu} id="fit-mfu-heading" scope="col">
+									{MFU_HEADER}
+								</th>
 							</tr>
 						</thead>
 						<tbody id="fit-benchmark-rates">
@@ -987,6 +993,7 @@ function ThroughputTable({
 											<td>{energy[count]?.joulesPerToken ?? '—'}</td>
 										</>
 									) : null}
+									{mfu && <td>{formatMfu(mfu[count])}</td>}
 								</tr>
 							))}
 						</tbody>
@@ -1010,6 +1017,7 @@ function RecipeBenchmark({
 	const benchmark = recipe?.benchmark;
 	const run = nightly?.run;
 	const energy = run ? run.energy : updates?.retest.energy;
+	const mfu = run ? run.mfu : updates?.retest.mfu;
 	const host = run?.gpu ?? (benchmark && benchmarkHost(benchmark, updates?.retest.bareMetal));
 	return (
 		<div
@@ -1022,6 +1030,7 @@ function RecipeBenchmark({
 				context={run ? (run.workload ?? '') : benchmarkContext(benchmark?.workload)}
 				energy={energy}
 				gpu={run ? run.gpu : recipe?.gpus}
+				mfu={mfu}
 				rates={run ? run.throughput : benchmark && benchmarkRates(benchmark, updates)}
 			/>
 			<details className="tool-row" id="fit-throughput-method">
@@ -1075,6 +1084,10 @@ function RecipeBenchmark({
 					<div className="has-[dd:empty]:hidden">
 						<dt>Energy</dt>
 						<dd id="fit-energy-method">{energy ? ENERGY_METHOD : null}</dd>
+					</div>
+					<div className="has-[dd:empty]:hidden">
+						<dt>Est. MFU</dt>
+						<dd id="fit-mfu-method">{mfu ? MFU_METHOD : null}</dd>
 					</div>
 				</dl>
 			</details>

@@ -18,6 +18,7 @@ import Integrity from '@/components/Integrity.astro';
 import { LaunchCommands, ModelFit, StrategyControls } from '@/components/ModelFit.tsx';
 import Prompts from '@/components/Prompts.astro';
 import Publisher from '@/components/Publisher.astro';
+import QwenStudy from '@/components/QwenStudy.astro';
 import Timeline from '@/components/Timeline.astro';
 import Layout from '@/layouts/Layout.astro';
 import { isTestedStatus } from '@/lib/fit-search.ts';
@@ -51,6 +52,11 @@ interface Props {
 const { model, config } = Astro.props;
 const { checkpoint, configs } = model;
 const { choice, id, gpus, engine, recipe, tested, path, history, current, nightly } = config;
+const sustained = configs.find((candidate) =>
+	candidate.history?.events.some(
+		(event) => event.sustained && event.status === 'passed' && event.gpu === '16 × MI300X'
+	)
+);
 const warning = !nightly && launchWarning(recipe);
 const info = await manifest(config);
 const steps = lifecycle({
@@ -167,6 +173,7 @@ const runLabel = steps.length > 1 ? 'Run with an agent' : 'Inspect with an agent
           <div class="heading-row"><h2>{runLabel}</h2><span class="status" data-tested={isTestedStatus(config.status)}><CircleCheck size={16} aria-hidden="true"/>{config.status}</span></div>
           {tested && current && <p class="evidence">We tested this build on {current.gpu}{current.bareMetal == null ? '' : current.bareMetal ? ' (bare metal)' : ' (VM)'}{current.measuredAt && ` on ${runDate(current.measuredAt)}`}. <a href="?tab=history" data-event="history">See results</a></p>}
           {nightly && <p class="evidence">{nightly.description} <a href="?tab=history" data-event="history">See results</a></p>}
+          {sustained && <p class="evidence">We also tested this model on two 8-GPU servers. <a href={`${sustained.path}?tab=history#two-servers`} data-event="history">See the vLLM, SGLang and ATOM results</a></p>}
           {config.blockedReason && <p class="caution">{config.blockedReason}</p>}
           {!recipe && !config.blockedReason && <p class="explain">{choice.live ? 'The commands below come from the publisher. Review them before renting a machine.' : choice.lookup ? 'We check the published weight files. File size alone doesn’t tell us how much GPU memory you’ll need.' : 'Choose an engine and a workload below to estimate memory use and rental cost.'}</p>}
           {warning && <p class="caution">{warning}</p>}
@@ -197,7 +204,10 @@ const runLabel = steps.length > 1 ? 'Run with an agent' : 'Inspect with an agent
           <Integrity info={info}/>
           <div class="related"><a class="quiet" href={source} data-event="source">Upstream source <ExternalLink size={14} aria-hidden="true"/></a></div>
         </section>
-        <section id="history" class="pane" role="tabpanel" aria-labelledby="tab-history" tabindex="0"><Timeline config={config}/></section>
+        <section id="history" class="pane" role="tabpanel" aria-labelledby="tab-history" tabindex="0">
+          {sustained?.id === id && checkpoint === 'Qwen/Qwen3.8-2.4T-A95B-FP8' && <QwenStudy/>}
+          <Timeline config={config}/>
+        </section>
       </div>
     </div>
   </article>

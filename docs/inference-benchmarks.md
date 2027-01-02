@@ -62,6 +62,24 @@ Use the **same median-rate burst** for every calculation at a given batch size. 
 
 Watts divided by output tokens/s should equal J/token before rounding. The price comparison assumes sustained throughput at the published batch rate. Use the hourly rate for the whole equivalent rental, not a per-GPU price or a second GPU-count multiplier. It is **not an invoice**: it excludes startup, idle time between bursts, minimum charges and other billing adjustments.
 
+### Read estimated model FLOPs utilization (MFU)
+
+MFU estimates the share of theoretical matrix throughput used for useful model work. It does **not** measure GPU busy time. A GPU can be busy moving weights, routing tokens or waiting on another pipeline stage without approaching peak arithmetic throughput.
+
+For a fixed request, let *F8* and *F16* be its FP8 and BF16-reference operations. Divide the measured **aggregate** output tokens/s by generated tokens per request to get requests/s. Using [AMD's dense MI300X peaks](https://www.amd.com/content/dam/amd/en/documents/instinct-tech-docs/data-sheets/amd-instinct-mi300x-data-sheet.pdf), the estimate in percent is:
+
+```text
+100 × requests/s × (F8 / 2.6149e15 + F16 / 1.3074e15) / assigned GPUs
+```
+
+Count the nominal input (excluding an optional start token), then one fewer decode forward than output tokens: the prompt produces the first sample. Include all sampled logits, causal attention and active experts, not every expert in the checkpoint. Count a multiply-add as two operations. The reference uses the pinned model, not a trace of which kernels the runtime actually chose. Quantized storage alone does not imply FP8 math.
+
+The site calculates `mfu` by concurrency when publishing history, including future retests. Don't enter it in the raw results. Under **Files & checksums → History**, `mfuBasis` gives the token counts and FLOPs per request for each precision. For example, the Qwen3.8 2.4T FP8 run used 59.18 TFLOPs of FP8 work and 58.78 TFLOPs of BF16 work per 512-in/128-out request. At 2,855.12 output tokens/s on 16 GPUs, that gives 9.42% MFU.
+
+For new weights, match the exact `checkpoint@revision` in [model-work.json](../src/data/recipes/model-work.json). Use its source URL templates to review the pinned text decoder, layer schedule, active experts and projection dtypes before adding a pin. FP16 and BF16 use the same peak. Weight-only quantization with 16-bit activations uses the BF16 reference, including GPT-OSS MXFP4. Unknown layouts, unmatched workloads, variable-length replays and warm prompts with unmeasured cache reuse have no estimate. Compare like workloads and precision policies.
+
+For sustained streaming tests, each client submits a new request when the previous one finishes. Report the full interval, including fill and drain. Keep each seed and request count separate from the median-of-three burst benchmark. In `sustained.points`, `duration` is seconds, `ttft` is time to first nonempty text, `tpot` is time per subsequent output token, and `p50Ms`/`p95Ms`/`p99Ms` are end-to-end request times. GPU busy percentage and power are samples across both servers. Approximate J/token is sampled GPU watts divided by aggregate output tokens/s, not the burst energy counter.
+
 ## Review the files and publish only the summary
 
 - `rates.jsonl` contains each throughput burst's monotonic `startNs` and `endNs`, seconds, token counts, rate and raw `energySamples` by GPU. `measure.json` records the workload, UTC completion time, seed, prompt digest, rates and `points[].medianBurst`. Match every `energy` entry to that burst's `energyBursts` evidence and the raw window. Never use a partial GPU sum, rated power, zero or a reading from another run.

@@ -174,8 +174,13 @@ li:is(:last-child, :has(+ li > h3)) > .fit-run::before {
 		font-size: 1rem;
 	}
 
+	fieldset {
+		min-inline-size: 0;
+	}
+
 	fieldset > div {
 		display: flex;
+		flex-wrap: wrap;
 		margin-block-start: 0.375rem;
 	}
 
@@ -291,13 +296,15 @@ li:is(:last-child, :has(+ li > h3)) > .fit-run::before {
 		color: var(--muted-foreground);
 	}
 
-	.fit-price {
+	.fit-price,
+	.fit-mfu {
 		font-size: 0.8125rem;
 		color: var(--muted-foreground);
 	}
 
 	.fit-difference:empty,
 	.fit-price:empty,
+	.fit-mfu:empty,
 	.fit-cost-trends:empty {
 		display: none;
 	}

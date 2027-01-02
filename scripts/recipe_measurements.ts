@@ -86,9 +86,52 @@ function matchesBenchmark(recipe: ServingRecipe, run: HistoryEvent, tests: reado
 	);
 }
 
+export function streamDimensions({ sustained, workloadId, workload }: HistoryEvent) {
+	if (!sustained) {
+		return;
+	}
+	const { waves, seed } = sustained;
+	if (
+		workloadId === `stream-512-in-128-out-${waves}x-seed${seed}-v1` &&
+		workload === `Streaming · 512 random input tokens + 128 output tokens · ${waves} requests per slot · seed ${seed}`
+	) {
+		return [512, 128] as const;
+	}
+}
+
+function completeStream(run: HistoryEvent) {
+	const { sustained, throughput, energy } = run;
+	const shape = streamDimensions(run);
+	if (!shape || !sustained || !throughput?.length || energy) {
+		return false;
+	}
+	const { points, waves } = sustained;
+	let previous = 0;
+	return (
+		Number.isSafeInteger(waves) &&
+		waves > 0 &&
+		Object.keys(points).length === throughput.length &&
+		throughput.every(([count, rate]) => {
+			const point = points[count];
+			if (!point || !Number.isSafeInteger(count) || count <= previous) {
+				return false;
+			}
+			previous = count;
+			return (
+				point.requests === count * waves &&
+				point.duration > 0 &&
+				formatThroughput((point.requests * shape[1]) / point.duration) === rate
+			);
+		})
+	);
+}
+
 function validExperiment(run: HistoryEvent) {
 	if (run.kind !== 'experiment' || run.status === 'current') {
 		return false;
+	}
+	if (run.sustained || run.workloadId?.startsWith('stream-512-in-128-out-')) {
+		return run.status === 'passed' && completeStream(run);
 	}
 	const standard = run.workloadId === SWEEP_ID || run.workloadId === SWEEP;
 	return run.status !== 'passed' || !standard || completeSweep(run);
