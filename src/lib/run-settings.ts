@@ -1,5 +1,5 @@
 import type { FitHistory, HistoryEvent } from '@/lib/fit-history.ts';
-import { historyDate } from '@/lib/fit-history.ts';
+import { benchmarkPrecision, historyDate } from '@/lib/fit-history.ts';
 
 type Fact = [string, string];
 interface ConfigurationRow {
@@ -56,8 +56,9 @@ function machineFacts(settings: string[], event?: HistoryEvent) {
 	if (event.bareMetal !== undefined) {
 		facts.set('Machine', event.bareMetal ? 'Bare metal' : 'VM');
 	}
-	if (event.precision) {
-		facts.set('Precision', event.precision);
+	const precision = benchmarkPrecision(event);
+	if (precision) {
+		facts.set('Precision', precision);
 	}
 	if (event.context) {
 		facts.set('Resolved context', `${event.context.toLocaleString('en-US')} tokens`);

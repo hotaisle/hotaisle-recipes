@@ -71,8 +71,13 @@ def _llama_chunk(event, previous):
     stop = event.get('stop')
     if type(stop) is not bool or type(total) is not int or not previous <= total <= OUTPUT:
         raise ValueError('Invalid llama.cpp stream counter or stop flag')
-    if stop and event.get('truncated') is not False:
-        raise ValueError('Missing or truncated llama.cpp context')
+    if stop:
+        if event.get('truncated') is not False or event.get('stop_type') != 'limit':
+            raise ValueError('Truncated or incomplete llama.cpp generation')
+        timings = event.get('timings')
+        predicted = timings.get('predicted_n') if isinstance(timings, dict) else None
+        if type(predicted) is not int or predicted != total:
+            raise ValueError('Missing or inconsistent llama.cpp generation count')
     delta = total - previous
     ids = event.get('tokens', ())
     if 'tokens' in event:
@@ -93,10 +98,7 @@ def _llama_chunk(event, previous):
     # At the prediction limit a final UTF-8 prefix (at most three bytes)
     # can remain unsent. send_final_response clears both payloads in stream
     # mode. Its generation count is evidence of work, NOT a token arrival.
-    timings = event.get('timings')
-    if (stop and 1 <= delta <= 3 and 'tokens' in event and event.get('content') == ''
-            and event.get('stop_type') == 'limit'
-            and isinstance(timings, dict) and timings.get('predicted_n') == total):
+    if stop and 1 <= delta <= 3 and 'tokens' in event and event.get('content') == '':
         return 0
     raise ValueError(f'Unaccounted llama.cpp output: {previous} delivered, {total} predicted')
 

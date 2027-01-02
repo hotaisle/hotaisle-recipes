@@ -8,7 +8,7 @@ import {
 	benchmarkRates,
 	historyDate,
 } from '@/lib/fit-history.ts';
-import type { ServingRecipe } from '@/lib/serving-recipes.ts';
+import type { ServingBenchmark, ServingRecipe } from '@/lib/serving-recipes.ts';
 import { pinnedRevision } from '@/worker/recipe-commands.ts';
 import type { TestRun } from '@/worker/recipe-tests.ts';
 import { latestRecipeTest } from '@/worker/recipe-tests.ts';
@@ -28,6 +28,19 @@ function checkConfiguration(history: FitHistory, run: HistoryEvent) {
 	return configuration;
 }
 
+export function matchesSweep(run: HistoryEvent, benchmark: ServingBenchmark) {
+	const rates: Record<number, number> = benchmark.outputTokensPerSecond;
+	return (
+		typeof run.bareMetal === 'boolean' &&
+		run.bareMetal === benchmark.bareMetal &&
+		run.workload ===
+			`Completion · ${benchmarkContext('random-512-in-128-out-v1')} · median of 3 batches` &&
+		Object.keys(rates).length === 3 &&
+		[1, 16, 64].every((size) => Number.isFinite(rates[size]) && rates[size] > 0) &&
+		isDeepStrictEqual(run.throughput, benchmarkRates(benchmark))
+	);
+}
+
 function matchesBenchmark(recipe: ServingRecipe, run: HistoryEvent, tests: readonly TestRun[]) {
 	const revision = pinnedRevision(recipe.checkpoint);
 	const test = tests.find(
@@ -42,7 +55,6 @@ function matchesBenchmark(recipe: ServingRecipe, run: HistoryEvent, tests: reado
 		test.workload === 'random-512-in-128-out-v1' &&
 		run.workloadId ===
 			createHash('sha256').update(JSON.stringify(test.workload)).digest('hex').slice(0, 16) &&
-		run.workload === `Completion · ${benchmarkContext(test.workload)} · median of 3 batches` &&
 		run.kind === 'catalog' &&
 		run.status === 'current' &&
 		run.revision === revision &&
@@ -50,10 +62,7 @@ function matchesBenchmark(recipe: ServingRecipe, run: HistoryEvent, tests: reado
 		run.engine === test.engine &&
 		run.gpu === `${test.gpus} × MI300X` &&
 		(test.precision === undefined || benchmarkPrecision(run) === benchmarkPrecision(test)) &&
-		typeof run.bareMetal === 'boolean' &&
-		run.bareMetal === test.benchmark.bareMetal &&
-		run.throughput?.length &&
-		isDeepStrictEqual(run.throughput, benchmarkRates(test.benchmark))
+		matchesSweep(run, test.benchmark)
 	);
 }
 

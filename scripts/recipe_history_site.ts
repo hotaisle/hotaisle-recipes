@@ -1,16 +1,14 @@
 import { readFileSync } from 'node:fs';
-import { isDeepStrictEqual } from 'node:util';
 import tests from '@/data/recipes/test-runs.json';
 import { MODEL_PAGES } from '@/lib/fit-catalog.ts';
 import type { ModelChoice } from '@/lib/fit-directory.ts';
 import { groupDirectory, MODEL_CHOICES, MODEL_DIRECTORY } from '@/lib/fit-directory.ts';
 import type { FitHistory, HistoryEvent } from '@/lib/fit-history.ts';
-import { benchmarkContext, benchmarkRates } from '@/lib/fit-history.ts';
 import { recipeTools } from '@/lib/fit-tools.ts';
 import type { ServingRecipe } from '@/lib/serving-recipes.ts';
 import { ajaxRecipes } from '@/worker/ajax.ts';
 import { ajaxLauncher } from './ajax/launcher.ts';
-import { mergeMeasurements } from './recipe_measurements.ts';
+import { matchesSweep, mergeMeasurements } from './recipe_measurements.ts';
 import { withRecipeSecurity } from './recipe_security.ts';
 
 interface PublishedLaunch {
@@ -119,11 +117,7 @@ for (const [id, recipe] of ajaxRecipes) {
 		measured.engine !== recipe.engine ||
 		measured.gpu !== `${recipe.gpus} × MI300X` ||
 		(benchmark &&
-			(measured.bareMetal !== benchmark.bareMetal ||
-				measured.workloadId !== benchmark.workload ||
-				measured.workload !==
-					`Completion · ${benchmarkContext(benchmark.workload)} · median of 3 batches` ||
-				!isDeepStrictEqual(measured.throughput, benchmarkRates(benchmark)))) ||
+			(measured.workloadId !== benchmark.workload || !matchesSweep(measured, benchmark))) ||
 		measured.checkpoint !== checkpoint ||
 		measured.revision !== memory.revision ||
 		measured.build !== recipe.launchVersion ||

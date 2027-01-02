@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import tests from '@/data/recipes/test-runs.json';
 import type { HistoryEvent } from '@/lib/fit-history.ts';
 import { costTrends } from '@/lib/output-cost.ts';
+import { configurationReport } from '@/lib/run-settings.ts';
 import { formatThroughput, launchWarning } from '@/lib/serving-recipes.ts';
 import { fitExample } from '@/worker/fit-examples.ts';
 import {
@@ -36,50 +37,60 @@ function localMeasurement() {
 }
 
 describe('local measurements', () => {
-	test('a GGUF retest stays comparable with its original quantization, not other weights', () => {
-		const choice = {
-			id: 'llama-cpp-step-3-5-flash-int4',
-			checkpoint: 'stepfun-ai/Step-3.5-Flash-INT4',
-		};
-		const recipe = fitExample(choice.checkpoint);
-		const first = current.get(choice.id)?.[0];
-		const run = tests.find((item) => item.source === recipe?.source && item.command);
-		if (!(recipe && first && run)) {
-			throw new Error('Missing Step 3.5 Flash GGUF fixture');
-		}
-		const testedAt = '2030-01-01T00:00:00Z';
-		const next = {
-			...first,
-			measuredAt: testedAt,
-			configuration: 100,
-			throughput: [
-				[1, '120.00'],
-				[16, '175.00'],
-				[64, '160.00'],
-			],
-		} satisfies HistoryEvent;
-		const { history } = mergeMeasurements({
-			choice,
-			recipe: { ...recipe, testedAt },
-			retests: [next],
-			tests: [
-				{
-					...run,
-					testedAt,
-					benchmark: {
-						bareMetal: true,
-						outputTokensPerSecond: { 1: 120, 16: 175, 64: 160 },
+	test.each([true, false])(
+		'GGUF retests compare only matching quantizations (bare metal: %s)',
+		(bareMetal) => {
+			const choice = {
+				id: 'llama-cpp-step-3-5-flash-int4',
+				checkpoint: 'stepfun-ai/Step-3.5-Flash-INT4',
+			};
+			const recipe = fitExample(choice.checkpoint);
+			const measured = current.get(choice.id)?.[0];
+			const run = tests.find((item) => item.source === recipe?.source && item.command);
+			if (!(recipe && measured && run)) {
+				throw new Error('Missing Step 3.5 Flash GGUF fixture');
+			}
+			const first = { ...measured, bareMetal, precision: 'GGUF Q4_K_S', configuration: 1 };
+			const testedAt = '2030-01-01T00:00:00Z';
+			const next = {
+				...first,
+				measuredAt: testedAt,
+				configuration: 100,
+				throughput: [
+					[1, '120.00'],
+					[16, '175.00'],
+					[64, '160.00'],
+				],
+			} satisfies HistoryEvent;
+			const { history } = mergeMeasurements({
+				choice,
+				recipe: { ...recipe, testedAt },
+				retests: [next],
+				tests: [
+					{
+						...run,
+						testedAt,
+						benchmark: {
+							bareMetal,
+							outputTokensPerSecond: { 1: 120, 16: 175, 64: 160 },
+						},
 					},
-				},
-			],
-		});
-		const start = { event: first, value: 101.56 };
-		const retest = { event: { ...history.events[0], precision: run.precision }, value: 120 };
-		expect(costTrends([start, retest])[0]?.change).toBe('15.4% lower');
-		expect(
-			costTrends([start, { ...retest, event: { ...retest.event, precision: 'Q8_0' } }])
-		).toEqual([]);
-	});
+				],
+			});
+			const start = { event: first, value: 101.56 };
+			const retest = {
+				event: { ...history.events[0], precision: run.precision },
+				value: 120,
+			};
+			expect(costTrends([start, retest])[0]?.change).toBe('15.4% lower');
+			const report = (event: HistoryEvent) =>
+				configurationReport({ ...history, events: [first, event] });
+			expect(report(retest.event).shared).toContainEqual(['Precision', 'Q4_K_S']);
+			const different = { ...retest.event, precision: 'Q8_0' };
+			expect(costTrends([start, { ...retest, event: different }])).toEqual([]);
+			expect(report(different).rows[1].differences).toContainEqual(['Precision', 'Q8_0']);
+		}
+	);
 
 	test('a second retest retains the first measurement and its original publication link', () => {
 		const { choice, recipe, first, evidence } = localMeasurement();
@@ -150,6 +161,25 @@ describe('local measurements', () => {
 				})
 			).toThrow('Review retest');
 		}
+		const shortSweep: HistoryEvent = {
+			...first,
+			throughput: [
+				[1, '100.00'],
+				[4, '200.00'],
+			],
+		};
+		const benchmark = {
+			bareMetal: !!first.bareMetal,
+			outputTokensPerSecond: { 1: 100, 4: 200 },
+		};
+		expect(() =>
+			mergeMeasurements({
+				choice,
+				recipe,
+				retests: [shortSweep],
+				tests: [{ ...evidence, benchmark }],
+			})
+		).toThrow('Review retest');
 		const mismatches: HistoryEvent[] = [
 			{ ...first, bareMetal: !first.bareMetal },
 			{ ...first, workload: 'Completion · 38–40 input tokens + 128 output tokens' },
