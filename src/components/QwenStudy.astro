@@ -4,7 +4,7 @@ import '@/styles/benchmark-table.css';
 
 const { runs, findings, downloads, nextTests, research } = study;
 const [csv, ...diagnostics] = downloads;
-const seconds = (ms?: number | null) => ms == null ? '—' : (ms / 1000).toFixed(2);
+const seconds = (ms?: number | null) => (typeof ms === 'number' ? (ms / 1000).toFixed(2) : '—');
 ---
 <section id="two-servers" class="study" aria-labelledby="study-title">
   <h2 id="study-title">Two servers, 16 MI300Xs</h2>

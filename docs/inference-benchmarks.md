@@ -66,7 +66,7 @@ Watts divided by output tokens/s should equal J/token before rounding. The price
 
 MFU estimates the share of theoretical matrix throughput used for useful model work. It does **not** measure GPU busy time. A GPU can be busy moving weights, routing tokens or waiting on another pipeline stage without approaching peak arithmetic throughput.
 
-For a fixed request, let *F8* and *F16* be its FP8 and BF16-reference operations. Divide the measured **aggregate** output tokens/s by generated tokens per request to get requests/s. Using [AMD's dense MI300X peaks](https://www.amd.com/content/dam/amd/en/documents/instinct-tech-docs/data-sheets/amd-instinct-mi300x-data-sheet.pdf), the estimate in percent is:
+For a fixed request, let _F8_ and _F16_ be its FP8 and BF16-reference operations. Divide the measured **aggregate** output tokens/s by generated tokens per request to get requests/s. Using [AMD's dense MI300X peaks](https://www.amd.com/content/dam/amd/en/documents/instinct-tech-docs/data-sheets/amd-instinct-mi300x-data-sheet.pdf), the estimate in percent is:
 
 ```text
 100 × requests/s × (F8 / 2.6149e15 + F16 / 1.3074e15) / assigned GPUs

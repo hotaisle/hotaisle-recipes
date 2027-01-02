@@ -1,6 +1,13 @@
 ---
 import Command from '@/components/Command.astro';
-import { resultNote, scoreCells, scoreLabels, snapshot, upstreamFeed, upstreamSource } from '@/lib/tinygrad-results.ts';
+import {
+	resultNote,
+	scoreCells,
+	scoreLabels,
+	snapshot,
+	upstreamFeed,
+	upstreamSource,
+} from '@/lib/tinygrad-results.ts';
 import { origin } from '@/site.ts';
 import { experiment, historyPath, replicationNotes, replications } from '@/training.ts';
 
@@ -56,7 +63,10 @@ const verify = `printf '%s  experiment.sh\\n' '${experiment.sha256}' | sha256sum
   .replication summary {color:var(--warm);padding-block:.5rem}
   .replication h3 {margin-top:1.25rem;font-size:1rem}
   .replication .source {font-size:.8rem}
-  .replication tbody th {white-space:normal;min-width:6rem;max-width:9rem}
+  .replication tbody :global(th) {white-space:normal;min-width:6rem}
+  @container (inline-size >= 35rem) {
+    .replication tbody :global(th) {max-width:9rem}
+  }
   @container (inline-size < 35rem) {
     .replication thead {position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)}
     .replication tbody :global(tr) {display:grid;grid-template-columns:1fr 1fr;border-block-start:1px solid var(--rule)}
