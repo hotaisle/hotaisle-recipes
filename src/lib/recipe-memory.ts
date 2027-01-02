@@ -7,6 +7,7 @@ import {
 	estimateMemory,
 	formatGB,
 	GB,
+	memoryFor,
 } from '@/lib/model-fit.ts';
 import { PENANCE_MODEL } from '@/lib/penance.ts';
 import type { ServingRecipe } from '@/lib/serving-recipes.ts';
@@ -34,7 +35,7 @@ export interface RecipeSnapshot {
 }
 
 export function recipeMemory(
-	{ memory, engine }: ServingRecipe,
+	{ memory, engine, commands, gpus }: ServingRecipe,
 	context = DEFAULT_CONTEXT,
 	sequences = DEFAULT_SEQUENCES
 ): MemoryEstimate | undefined {
@@ -46,7 +47,11 @@ export function recipeMemory(
 		sequences,
 		engine: engine === 'SGLang' ? 'sglang' : 'vllm',
 	};
-	return estimateMemory(memory.layout, memory.weightBytes / GB, settings);
+	const weights = memory.weightBytes / GB;
+	// The distributed recipe fixes the world size. Include every rank's cache and reserve.
+	return commands.length > 1 && gpus
+		? memoryFor(memory.layout, weights, settings, gpus)
+		: estimateMemory(memory.layout, weights, settings);
 }
 
 export function memorySummary({ memory }: ServingRecipe, fit?: MemoryEstimate) {
@@ -74,7 +79,7 @@ export function weightFiles(recipe?: ServingRecipe) {
 		: `${checkpointUrl(recipe.checkpoint)}/tree/${recipe.memory.revision}`;
 }
 
-export function memoryExplanation({ checkpoint, memory }: ServingRecipe) {
+export function memoryExplanation({ checkpoint, memory, commands }: ServingRecipe) {
 	if (!memory) {
 		return 'We couldn’t verify a complete set of weight files for this checkpoint, so we can’t estimate its GPU memory needs.';
 	}
@@ -90,10 +95,13 @@ export function memoryExplanation({ checkpoint, memory }: ServingRecipe) {
 	if (!memory.layout) {
 		return 'This is the file size, not GPU memory use. The model may need other components, and we can’t yet estimate memory for active requests.';
 	}
+	if (commands.length > 1) {
+		return 'The total includes every GPU across the servers. We assume text requests and all weights on GPU. Each shard must fit on its own GPU.';
+	}
 	return 'This estimate assumes text requests and all weights on GPU. The recipe may use different settings or more GPUs for throughput.';
 }
 
-export function recipeAssumptions({ engine, memory }: ServingRecipe) {
+export function recipeAssumptions({ engine, memory, commands }: ServingRecipe) {
 	const layout = memory?.layout;
 	let cache =
 		'We count BF16 keys and values for the full context. Sliding windows can reduce usage.';
@@ -107,5 +115,9 @@ export function recipeAssumptions({ engine, memory }: ServingRecipe) {
 			'Each GPU holds a copy of the compressed BF16 cache, including index storage where applicable.';
 	}
 	const { note } = engine === 'SGLang' ? ENGINES.sglang : ENGINES.vllm;
-	return `We use the published weight size in decimal GB and assume each request fills its context. ${cache} ${note} We show the smallest compatible tensor-parallel layout on one machine, or the largest if none fits. Unpacking weights, images and speculative decoding can require more memory.`;
+	const sizing =
+		commands.length > 1
+			? 'We use the GPU count in the distributed recipe, including a reserve on every GPU.'
+			: 'We show the smallest compatible tensor-parallel layout on one machine, or the largest if none fits.';
+	return `We use the published weight size in decimal GB and assume each request fills its context. ${cache} ${note} ${sizing} Unpacking weights, images and speculative decoding can require more memory.`;
 }

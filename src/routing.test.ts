@@ -2,12 +2,48 @@ import { expect, test } from 'bun:test';
 import { configurations, defaultConfig, models } from './catalog.ts';
 import shortcuts from './generated/redirects.json';
 import selections from './generated/selections.json';
+import { catalogHardware } from './lib/fit-search.ts';
 import { resolveLink } from './routing.ts';
 import { origin } from './site.ts';
 
 function resolve(path: string) {
 	return resolveLink(new URL(path, origin), selections, shortcuts);
 }
+
+test('Qwen FP8 has one two-server setup with distinct recipe, import and results-only links', () => {
+	const model = models.find((entry) => entry.checkpoint === 'Qwen/Qwen3.8-2.4T-A95B-FP8');
+	if (!model) {
+		throw new Error('Missing two-server Qwen model');
+	}
+	const options = model.configs.map(({ hardware, engine, path, status }) => ({
+		...hardware,
+		engine,
+		href: path,
+		status,
+		text: '',
+	}));
+	expect(catalogHardware(options)).toEqual({ label: '2 × 8', machine: 'Bare metal' });
+	expect(options.map(({ engine, gpu, nodes }) => [engine, gpu, nodes])).toEqual([
+		['SGLang', 8, 2],
+		['vLLM', 8, 2],
+		['ATOM', 8, 2],
+	]);
+	const atom = model.configs.find(({ engine }) => engine === 'ATOM');
+	expect(atom?.path).toContain('/inspect/');
+	expect(atom?.status).toBe('Results only');
+	expect(atom?.recipe).toBeUndefined();
+	expect(atom?.tested).toBeFalse();
+	expect(
+		atom?.history?.events.some((event) => event.engine === 'ATOM' && event.throughput)
+	).toBeTrue();
+	const imported = model.configs.find(({ choice }) => choice.live);
+	expect(imported?.path).toContain('/inspect/');
+	expect(imported?.recipe).toBeUndefined();
+	expect(imported?.history?.events.some((run) => run.sustained)).toBeTrue();
+	for (const { history } of model.configs) {
+		expect(history?.events.some((run) => run.blocker === 'multiNode')).toBeFalse();
+	}
+});
 
 test('every saved selection and original guide setting restores the same model', () => {
 	for (const model of models) {

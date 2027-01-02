@@ -1,11 +1,24 @@
 import { describe, expect, test } from 'bun:test';
 import { FIT_MODELS, repositoryId } from '@/lib/fit-models.ts';
-import { contextOptions, estimateFit, estimateMemory, GB, parseSettings } from '@/lib/model-fit.ts';
+import {
+	contextOptions,
+	estimateFit,
+	estimateMemory,
+	GB,
+	mi300xRental,
+	parseSettings,
+} from '@/lib/model-fit.ts';
 
 const [model] = FIT_MODELS;
 const defaults = { context: 8192, sequences: 4, precision: 'bf16', engine: 'vllm' } as const;
 
 describe('MI300X inference estimates', () => {
+	test('prices both eight-GPU servers for the full minimum rental', () => {
+		const rental = mi300xRental(8, 2);
+		expect(rental?.rate).toBe('$54.24/hr');
+		expect(rental?.terms).toContain('8-hour minimum ($433.92)');
+	});
+
 	test.each([
 		{ sequences: 1, gpus: 1, rate: '$2.99/hr', minimum: '1-minute minimum ($0.05)' },
 		{ sequences: 4, gpus: 2, rate: '$5.98/hr', minimum: '1-hour minimum ($5.98)' },

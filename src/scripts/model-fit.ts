@@ -388,7 +388,7 @@ function renderCloudInit(
 	const role = node ? 'worker 1' : 'the head node';
 	renderInstruction(
 		start,
-		`This file is for ${role}. Select each machine above to get both files. On a private network, run \`sudo hotaisle-fit\` on each machine and enter the head IP and local interface.`
+		`This file is for ${role}. Choose each machine in the launch commands to get both files. On a private network, run \`sudo hotaisle-fit\` on each machine and enter the head IP and local interface.`
 	);
 }
 
@@ -948,7 +948,8 @@ function renderRates(
 	element(doc, 'energy-method').textContent = energy ? ENERGY_METHOD : '';
 	element(doc, 'mfu-heading').hidden = !mfu;
 	element(doc, 'mfu-method').textContent = mfu ? MFU_METHOD : '';
-	const columns = 3 + (energy ? 2 : 0) + (mfu ? 1 : 0);
+	const cost = mfu ? 3 : 2;
+	const columns = cost + (energy ? 3 : 1);
 	const body = element(doc, 'benchmark-rates');
 	let index = 0;
 	for (const [count, rate] of rates) {
@@ -966,17 +967,17 @@ function renderRates(
 		while (row.childElementCount > columns) {
 			row.children[columns].remove();
 		}
-		const [requests, throughput, cost, power, joules] = row.children;
+		const [requests, throughput] = row.children;
 		requests.textContent = String(count);
 		throughput.id = `fit-throughput-${count}`;
 		throughput.textContent = rate;
-		cost.textContent = outputCost(gpus, rate) ?? '—';
-		if (energy) {
-			power.textContent = energy[count]?.watts ?? '—';
-			joules.textContent = energy[count]?.joulesPerToken ?? '—';
-		}
 		if (mfu) {
-			row.children[columns - 1].textContent = formatMfu(mfu[count]);
+			row.children[2].textContent = formatMfu(mfu[count]);
+		}
+		row.children[cost].textContent = outputCost(gpus, rate) ?? '—';
+		if (energy) {
+			row.children[cost + 1].textContent = energy[count]?.watts ?? '—';
+			row.children[cost + 2].textContent = energy[count]?.joulesPerToken ?? '—';
 		}
 		index += 1;
 	}
@@ -1043,6 +1044,35 @@ function renderCustomHardware(doc: Document, recipe: ServingRecipe, edited: bool
 	label.textContent = machines > 1 ? `${machines} machines, each with ${spec}` : spec;
 }
 
+function selectedNode(group: HTMLElement) {
+	for (const input of group.querySelectorAll('input')) {
+		if (input.checked) {
+			return Number(input.value);
+		}
+	}
+	return 0;
+}
+
+function renderNodeOptions(group: HTMLElement, count: number, sharedNode?: string) {
+	group.replaceChildren();
+	if (count < 2) {
+		return;
+	}
+	const doc = group.ownerDocument;
+	for (let index = 0; index < count; index += 1) {
+		const label = doc.createElement('label');
+		const input = doc.createElement('input');
+		input.type = 'radio';
+		input.name = 'node';
+		input.value = String(index);
+		input.dataset.event = 'node';
+		input.setAttribute('aria-controls', 'fit-serve');
+		label.append(input, nodeLabel(index));
+		group.append(label);
+		input.checked = index === 0 || input.value === sharedNode;
+	}
+}
+
 function renderRecipe(
 	doc: Document,
 	recipe: ServingRecipe,
@@ -1098,26 +1128,15 @@ function renderRecipe(
 	element(doc, 'recipe-gated').hidden = !presetModel(recipe.checkpoint)?.gated;
 	element(doc, 'cluster').hidden = !cluster;
 	element(doc, 'runtime').textContent = recipeRuntime(recipe);
-	const node = element<HTMLSelectElement>(doc, 'node');
-	node.replaceChildren(
-		...commands.map((_, index) => {
-			const option = doc.createElement('option');
-			option.textContent = nodeLabel(index);
-			option.value = String(index);
-			return option;
-		})
-	);
-	node.selectedIndex = Math.max(
-		0,
-		commands.findIndex((_, index) => String(index) === sharedNode)
-	);
+	const node = element(doc, 'node');
+	renderNodeOptions(node, commands.length, sharedNode);
 	const showMachine = () => {
-		const index = node.selectedIndex;
+		const index = selectedNode(node);
 		if (published) {
 			element(doc, 'serve').parentElement?.setAttribute('id', `start-${index}`);
 		}
 		element(doc, 'serve-label').textContent = cluster
-			? `${node.options[index].textContent} · ${startLabel}`
+			? `${nodeLabel(index)} · ${startLabel}`
 			: startLabel;
 		renderCommand(doc, 'serve', commands[index], engine);
 		renderCloudInit(
@@ -1210,7 +1229,7 @@ function showCheckpoint(doc: Document, model?: Selection, blockedId?: string) {
 	}
 }
 
-function clearRecipeCommands(doc: Document, node: HTMLSelectElement, recipe: ServingRecipe) {
+function clearRecipeCommands(doc: Document, node: HTMLElement, recipe: ServingRecipe) {
 	node.onchange = null;
 	renderCommand(doc, 'serve', '');
 	renderCommand(doc, 'verify', '');
@@ -1250,7 +1269,7 @@ function renderWorkload(doc: Document, recipe: ServingRecipe, context: string, s
 
 function setupPublished(calculator: HTMLElement, site: Window, published: ServingRecipe) {
 	const doc = calculator.ownerDocument;
-	const node = element<HTMLSelectElement>(doc, 'node');
+	const node = element(doc, 'node');
 	const replay = element<HTMLSelectElement>(doc, 'replay-point');
 	const cloud = element<HTMLDetailsElement>(doc, 'cloud-init');
 	const omp = element<HTMLInputElement>(doc, 'cloud-omp');
@@ -1259,10 +1278,11 @@ function setupPublished(calculator: HTMLElement, site: Window, published: Servin
 		const url = new URL(site.location.href);
 		setOption(url.searchParams, key, value);
 		if (key === 'node' && url.hash.startsWith('#start-')) {
-			url.hash = `start-${node.selectedIndex}`;
+			url.hash = `start-${value || 0}`;
 		}
 		replaceLink(site, url);
 	};
+	const saveNode = () => updateLink('node', selectedNode(node) || false);
 	const render = (recipe: ServingRecipe) => {
 		const query = new URLSearchParams(site.location.search);
 		const anchor = START_ANCHOR.exec(site.location.hash)?.groups?.node;
@@ -1274,7 +1294,7 @@ function setupPublished(calculator: HTMLElement, site: Window, published: Servin
 		renderRecipe(doc, recipe, rank, published);
 		// A tab change drops the command anchor, not the selected machine.
 		if (anchor !== undefined) {
-			updateLink('node', node.selectedIndex > 0 && node.selectedIndex);
+			saveNode();
 		}
 		renderTools(doc, recipeTools(recipe));
 		if (cloud.hidden) {
@@ -1292,9 +1312,7 @@ function setupPublished(calculator: HTMLElement, site: Window, published: Servin
 		cloud.open = true;
 	}
 	omp.addEventListener('change', () => updateLink('omp', omp.checked && 1));
-	node.addEventListener('change', () =>
-		updateLink('node', node.selectedIndex > 0 && node.selectedIndex)
-	);
+	node.addEventListener('change', saveNode);
 	replay.addEventListener('change', () =>
 		updateLink('replay', replay.selectedIndex > 0 && replay.value)
 	);
@@ -1375,7 +1393,7 @@ export function initializeModelFit(doc: Document) {
 	const fp8 = element<HTMLInputElement>(doc, 'fp8');
 	const sglang = element<HTMLInputElement>(doc, 'sglang');
 	const omp = element<HTMLInputElement>(doc, 'cloud-omp');
-	const node = element<HTMLSelectElement>(doc, 'node');
+	const node = element(doc, 'node');
 	const replayPoint = element<HTMLSelectElement>(doc, 'replay-point');
 	const settingsPanel = element(doc, 'settings');
 	const workload = element(doc, 'workload');
@@ -1412,11 +1430,7 @@ export function initializeModelFit(doc: Document) {
 			'sequences',
 			sizing && Number(sequences.value) !== DEFAULT_SEQUENCES && sequences.value
 		);
-		setOption(
-			query,
-			'node',
-			!recipePanel.hidden && node.selectedIndex > 0 && node.selectedIndex
-		);
+		setOption(query, 'node', (!recipePanel.hidden && selectedNode(node)) || false);
 		setOption(
 			query,
 			'replay',

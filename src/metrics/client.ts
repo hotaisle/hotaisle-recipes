@@ -37,7 +37,6 @@ const fitIds: Record<string, string> = {
 	'fit-precision': 'precision',
 	'fit-context': 'context',
 	'fit-sequences': 'sequences',
-	'fit-node': 'node',
 	'fit-replay-point': 'replay',
 	'fit-cloud-omp': 'omp',
 	'fit-quick-start': 'quick-start',

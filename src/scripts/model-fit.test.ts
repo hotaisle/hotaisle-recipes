@@ -863,7 +863,9 @@ describe('Model details and imports', () => {
 			expect(field('serve').textContent).toContain('Qwen/Qwen4-35B-A3B');
 			expect(field('benchmark').hidden).toBeFalse();
 			expect(field('throughput-64').textContent).toBe('2,455.38');
-			expect(field('throughput-64').nextElementSibling?.textContent).toBe('$0.338');
+			const mfu = field('throughput-64').nextElementSibling;
+			expect(mfu?.textContent).toBe('5.61%');
+			expect(mfu?.nextElementSibling?.textContent).toBe('$0.338');
 			expect(field('benchmark-summary').textContent).toContain('12.98');
 			expect(field('recipe-memory').textContent).toContain('113.6 GB');
 			expect(
@@ -1117,13 +1119,21 @@ describe('Model details and imports', () => {
 
 	test('restores the workload and machine on a shared distributed launch', async () => {
 		const { id } = modelChoice(`${SGLANG_ROOT}Qwen/Qwen3.8`);
-		const { site, field } = page(undefined, '?sequences=8&node=1', id);
+		const { site, field, change } = page(undefined, '?sequences=8&node=1', id);
 		try {
 			expect(field('node-picker').hidden).toBe(false);
-			expect(field('node').value).toBe('1');
+			expect(field('node').querySelector<HTMLInputElement>(':checked')?.value).toBe('1');
 			expect(field('serve-copy').dataset.copyCommandText).toContain('--node-rank 1');
 			expect(field('serve-label').textContent).toContain('Worker 1');
 			expect(field('sequences').value).toBe('8');
+			expect(field('memory-summary').textContent).toBe('Estimated fit: 16 × MI300X');
+			expect(field('total').textContent).toContain('of 3072 GB');
+			expect(field('value-reserve').textContent).toBe('460.8 GB');
+			change('sequences', '128');
+			expect(field('memory-summary').textContent).toBe(
+				'Estimated demand exceeds 16 × MI300X'
+			);
+			expect(field('label-remaining').textContent).toBe('Short by');
 		} finally {
 			await site.happyDOM.close();
 		}
@@ -1502,7 +1512,7 @@ describe('Model details and imports', () => {
 	});
 
 	test('shows and copies the selected Qwen machine’s launch command', async () => {
-		const { site, field, change } = page(
+		const { site, field, get } = page(
 			undefined,
 			'',
 			modelChoice(`${SGLANG_ROOT}Qwen/Qwen3.8`).id
@@ -1520,10 +1530,16 @@ describe('Model details and imports', () => {
 			expect(await site.navigator.clipboard.readText()).toBe(command);
 		};
 		try {
+			const commands = field('node').closest('details');
+			expect(commands?.id).toBe('commands');
+			expect(commands?.contains(field('serve'))).toBeTrue();
+			commands?.setAttribute('open', '');
 			await checkCommand(0, 'Head node');
-			change('node', '1', 'change');
+			get('#fit-node input[value="1"]').click();
+			expect(new URL(site.location.href).searchParams.get('node')).toBe('1');
 			await checkCommand(1, 'Worker 1');
-			change('node', '0', 'change');
+			get('#fit-node input[value="0"]').click();
+			expect(new URL(site.location.href).searchParams.has('node')).toBe(false);
 			await checkCommand(0, 'Head node');
 		} finally {
 			await site.happyDOM.close();

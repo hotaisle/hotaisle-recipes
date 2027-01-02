@@ -108,7 +108,7 @@ function cacheBytesPerRequest(model: RecipeLayout, context: number, gpus: number
 
 type Workload = Pick<FitSettings, 'context' | 'sequences' | 'engine'>;
 
-function memoryFor(model: RecipeLayout, weights: number, settings: Workload, gpus: number) {
+export function memoryFor(model: RecipeLayout, weights: number, settings: Workload, gpus: number) {
 	const cache = (cacheBytesPerRequest(model, settings.context, gpus) * settings.sequences) / GB;
 	const capacity = gpus * GPU_GB;
 	const reserve = gpus * ENGINES[settings.engine].reserve;
@@ -214,12 +214,13 @@ export function mi300xPrice(gpus: number | null) {
 	return { size, bareMetal, hourly };
 }
 
-export function mi300xRental(gpus: number | null) {
+export function mi300xRental(gpus: number | null, nodes = 1) {
 	const price = mi300xPrice(gpus);
 	if (!price) {
 		return null;
 	}
-	const { size, bareMetal, hourly } = price;
+	const { size, bareMetal } = price;
+	const hourly = price.hourly * nodes;
 	const minutes = MI300X_MINIMUM_MINUTES[size];
 	const minimum = ((hourly * minutes) / 6000).toFixed(2);
 	const duration = minutes === 1 ? '1-minute' : `${minutes / 60}-hour`;
