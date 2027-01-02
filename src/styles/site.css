@@ -439,6 +439,9 @@ main {
 	list-style: none;
 }
 .timeline-day {
+	display: flex;
+	align-items: center;
+	gap: 1rem;
 	margin: 0;
 	padding-block: 1.25rem 0.75rem;
 	color: var(--ink);
@@ -446,6 +449,11 @@ main {
 		600 1rem / 1.5 Inter,
 		sans-serif;
 	letter-spacing: normal;
+}
+.timeline-day::after {
+	content: "";
+	flex: 1;
+	border-block-start: 1px solid var(--edge);
 }
 .timeline-entry {
 	position: relative;
