@@ -13,10 +13,7 @@ export interface Score {
 export interface UpstreamResults {
 	checkedAt: string;
 	head: string;
-	scoreDate: string;
-	// A changed or missing table must not relabel an older result as the new head.
-	scoreRevision: string;
-	scores: Score[];
+	scores: (Score & { scoreDate: string; scoreRevision: string })[];
 	stale: boolean;
 	state: 'open' | 'closed' | 'merged';
 	updatedAt: string;
@@ -29,11 +26,11 @@ export const snapshot: UpstreamResults = {
 	head: revision,
 	updatedAt: updated,
 	checkedAt: '2027-01-02T08:45:34Z',
-	scoreRevision: revision,
-	scoreDate: updated,
 	stale: false,
 	scores: [
 		{
+			scoreRevision: revision,
+			scoreDate: updated,
 			hardware: '8× MI300X',
 			seed: 1234,
 			training: 29.48,
@@ -42,6 +39,8 @@ export const snapshot: UpstreamResults = {
 			raw: 3.2791,
 		},
 		{
+			scoreRevision: revision,
+			scoreDate: updated,
 			hardware: '8× MI300X',
 			seed: 42,
 			training: 29.4,
@@ -50,6 +49,8 @@ export const snapshot: UpstreamResults = {
 			raw: 3.2811,
 		},
 		{
+			scoreRevision: revision,
+			scoreDate: updated,
 			hardware: '6× R9700 · 210 W',
 			seed: 1234,
 			training: 295.23,
@@ -74,7 +75,15 @@ export function scoreCells(row: Score) {
 }
 
 export function resultNote(result: UpstreamResults) {
-	const label = `PR ${result.state} at ${result.head.slice(0, 8)} · checked ${result.checkedAt.slice(0, 16).replace('T', ' ')} UTC · results from ${result.scoreRevision.slice(0, 8)} (${result.scoreDate.slice(0, 10)}).`;
+	const sources = result.scores.map(
+		(row) => `${row.scoreRevision.slice(0, 8)} (${row.scoreDate.slice(0, 10)})`
+	);
+	const attribution = sources.every((source) => source === sources[0])
+		? sources[0]
+		: result.scores
+				.map((row, index) => `${row.hardware}, seed ${row.seed}: ${sources[index]}`)
+				.join('; ');
+	const label = `PR ${result.state} at ${result.head.slice(0, 8)} · checked ${result.checkedAt.slice(0, 16).replace('T', ' ')} UTC · results from ${attribution}.`;
 	return result.stale
 		? `${label} The latest table could not be read. Showing the last complete results.`
 		: label;

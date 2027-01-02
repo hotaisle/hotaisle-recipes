@@ -31,6 +31,27 @@ describe('two-server inference measurements', () => {
 		expect(measured(1).mfu?.[64]).toBeCloseTo(3.475_116, 4);
 	});
 
+	test('retains a failed streaming attempt before the first completed request', () => {
+		const run = measured(2);
+		const attempt: HistoryEvent = {
+			...run,
+			status: 'failed',
+			throughput: undefined,
+			sustained: undefined,
+			mfu: undefined,
+			mfuBasis: undefined,
+			metrics: ['Timed out during capture'],
+		};
+		const { history } = mergeMeasurements({
+			choice: { id, checkpoint: run.checkpoint },
+			tests: [],
+			experiments: [attempt],
+		});
+		expect(history.events).toMatchObject([
+			{ workloadId: run.workloadId, status: 'failed', metrics: ['Timed out during capture'] },
+		]);
+	});
+
 	test('rejects an interior rate or a repeat relabeled as the full sweep', () => {
 		const run = measured(3);
 		const publish = (change: Partial<HistoryEvent>) =>
@@ -77,6 +98,8 @@ describe('offline MFU', () => {
 	test('does not borrow estimates from similar or unsupported runs', () => {
 		const event = measured(1);
 		const unsupported: Partial<HistoryEvent>[] = [
+			{ status: 'failed', throughput: [[1, '60.46']] },
+			{ status: 'skipped' },
 			{ revision: '0'.repeat(40) },
 			{ checkpoint: 'Unknown checkpoint' },
 			{ precision: 'BF16' },

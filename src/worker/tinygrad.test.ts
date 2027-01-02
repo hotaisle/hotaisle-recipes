@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { snapshot } from '@/lib/tinygrad-results.ts';
+import { resultNote, snapshot } from '@/lib/tinygrad-results.ts';
 import { parsePullRequest, TinygradResults } from './tinygrad.ts';
 
 const body = `Other measurements: 55.0s
@@ -18,6 +18,8 @@ test('reads the benchmark table, not the summary or the CLI wall time', () => {
 	const result = parsePullRequest(record, snapshot);
 	expect(result.scores).toEqual([
 		{
+			scoreRevision: record.head.sha,
+			scoreDate: record.updated_at,
 			hardware: '8× MI300X',
 			seed: 42,
 			training: 28.22,
@@ -26,6 +28,8 @@ test('reads the benchmark table, not the summary or the CLI wall time', () => {
 			raw: 3.2811,
 		},
 		{
+			scoreRevision: snapshot.head,
+			scoreDate: snapshot.updatedAt,
 			hardware: '6× R9700 · 210 W',
 			seed: 1234,
 			training: 295.23,
@@ -34,7 +38,6 @@ test('reads the benchmark table, not the summary or the CLI wall time', () => {
 			raw: 3.2787,
 		},
 	]);
-	expect(result.scoreRevision).toBe(record.head.sha);
 });
 
 test('a commit without new benchmark numbers does not claim the previous measurements', () => {
@@ -43,11 +46,25 @@ test('a commit without new benchmark numbers does not claim the previous measure
 		{ ...record, head: { sha: 'a'.repeat(40) }, updated_at: '2027-01-04T00:00:00Z' },
 		measured
 	);
-	expect(next).toMatchObject({
-		head: 'a'.repeat(40),
-		scoreRevision: record.head.sha,
-		scoreDate: record.updated_at,
-	});
+	expect(next.head).toBe('a'.repeat(40));
+	expect(next.scores).toEqual(measured.scores);
+});
+
+test('reordered results preserve each seed when only a different GPU was retested', () => {
+	const measured = parsePullRequest(record, snapshot);
+	const reordered = body.split('\n').reverse().join('\n');
+	const head = 'd'.repeat(40);
+	const edited = { ...record, head: { sha: head }, body: reordered };
+	const same = parsePullRequest(edited, measured);
+	expect(same.scores).toEqual([...measured.scores].reverse());
+	const changed = parsePullRequest(
+		{ ...edited, body: reordered.replace('295.23s', '290.22s') },
+		same
+	);
+	expect(changed.scores[0].scoreRevision).toBe(head);
+	expect(changed.scores[1]).toEqual(measured.scores[0]);
+	expect(resultNote(changed)).toContain('8× MI300X, seed 42: cccccccc');
+	expect(resultNote(changed)).toContain('6× R9700 · 210 W, seed 1234: dddddddd');
 });
 
 test('changed format at closure keeps last valid scores attributed to the correct revision', () => {
@@ -61,7 +78,6 @@ test('changed format at closure keeps last valid scores attributed to the correc
 		expect(result).toMatchObject({
 			state: 'closed',
 			stale: true,
-			scoreRevision: snapshot.head,
 			scores: snapshot.scores,
 			head: record.head.sha,
 		});

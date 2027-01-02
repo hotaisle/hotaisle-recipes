@@ -131,11 +131,14 @@ function validExperiment(run: HistoryEvent) {
 	if (run.kind !== 'experiment' || run.status === 'current') {
 		return false;
 	}
+	if (run.status !== 'passed') {
+		return true;
+	}
 	if (run.sustained || run.workloadId?.startsWith('stream-512-in-128-out-')) {
-		return run.status === 'passed' && completeStream(run);
+		return completeStream(run);
 	}
 	const standard = run.workloadId === SWEEP_ID || run.workloadId === SWEEP;
-	return run.status !== 'passed' || !standard || completeSweep(run);
+	return !standard || completeSweep(run);
 }
 
 interface LocalMeasurements {

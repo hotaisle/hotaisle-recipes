@@ -92,17 +92,31 @@ export function parsePullRequest(data: unknown, previous: UpstreamResults): Upst
 	) {
 		throw new Error('Invalid tinygrad PR response');
 	}
-	const scores = typeof data.body === 'string' && readTable(data.body);
-	// Advancing the branch without updating the table isn't a new benchmark.
-	const changed = scores && JSON.stringify(scores) !== JSON.stringify(previous.scores);
+	const rows = typeof data.body === 'string' ? readTable(data.body) : undefined;
+	const head = data.head.sha;
+	const updatedAt = data.updated_at;
+	// A new commit, reordered table or another device's result isn't a new run.
+	const scores = rows?.map((row) => {
+		const saved = previous.scores.find(
+			(entry) => entry.hardware === row.hardware && entry.seed === row.seed
+		);
+		if (
+			saved &&
+			saved.training === row.training &&
+			saved.command === row.command &&
+			saved.raw === row.raw &&
+			saved.canonical === row.canonical
+		) {
+			return saved;
+		}
+		return { ...row, scoreRevision: head, scoreDate: updatedAt };
+	});
 	return {
-		head: data.head.sha,
+		head,
 		state: data.merged ? 'merged' : data.state,
-		updatedAt: data.updated_at,
+		updatedAt,
 		checkedAt: new Date().toISOString(),
-		scores: scores || previous.scores,
-		scoreRevision: changed ? data.head.sha : previous.scoreRevision,
-		scoreDate: changed ? data.updated_at : previous.scoreDate,
+		scores: scores ?? previous.scores,
 		stale: !scores,
 	};
 }

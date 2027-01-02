@@ -36,6 +36,9 @@ function dimensions(run: HistoryEvent) {
 }
 
 export function estimateMfu(event: HistoryEvent) {
+	if (event.status !== 'passed' && event.status !== 'current' && event.status !== 'previous') {
+		return;
+	}
 	const { checkpoint, revision, gpu, throughput, precision } = event;
 	const shape = dimensions(event);
 	const gpus = gpu && mi300xCount(gpu);
