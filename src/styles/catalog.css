@@ -140,11 +140,6 @@
 		border-color: currentColor;
 	}
 }
-@media (any-hover: hover) and (prefers-reduced-motion: reduce) {
-	.hardware:hover img {
-		transform: none;
-	}
-}
 .directory {
 	--pager-height: 3.25rem;
 	padding-top: 2.12rem;
