@@ -109,6 +109,8 @@ class Streaming(unittest.TestCase):
             'no tail evidence': [prefix, {'stop': True, 'model': MODEL, 'tokens_predicted': 128, 'tokens_evaluated': 512}],
             'wrong stop type': [prefix, {**NATIVE_STOP, 'stop_type': 'eos'}],
             'context truncated': [prefix, {**NATIVE_STOP, 'truncated': True}],
+            'truncated after full delivery': [native(128, *range(128)), {**NATIVE_STOP, 'truncated': True}],
+            'truncated stop carrying ID': [prefix, {**NATIVE_STOP, 'tokens': [1], 'truncated': True}],
             'conflicting generation count': [prefix, {**NATIVE_STOP, 'timings': {'predicted_n': 127}}],
             'missing generation evidence': [prefix, {**NATIVE_STOP, 'timings': None}],
             'text without IDs': [prefix, {**NATIVE_STOP, 'content': 'x'}],
@@ -137,6 +139,13 @@ class Streaming(unittest.TestCase):
         for payload in (b'null', b'{broken'):
             with self.subTest(payload=payload), self.assertRaises(ValueError):
                 list(client.events(io.BytesIO(b'data: ' + payload + b'\n\n'), 0))
+
+    def test_invalid_ids_cannot_supply_token_timings(self):
+        for engine in ('vllm', 'sglang'):
+            for token in (None, -1, True, 1.5, '1'):
+                stream = [chunk([token])] * 128 + [USAGE, None]
+                with self.subTest(engine=engine, token=token), self.assertRaises(ValueError):
+                    client.stream_timing(enumerate(stream), MODEL, engine)
 
     def test_grouped_and_text_events_do_not_create_token_intervals(self):
         grouped = timed([(10, chunk([1] * 128)), (11, USAGE), (12, None)])

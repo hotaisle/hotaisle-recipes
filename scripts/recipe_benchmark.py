@@ -61,19 +61,23 @@ def events(response, start):
             yield elapsed, event
 
 
+def validate_token_ids(ids):
+    if not isinstance(ids, list) or any(type(token) is not int or token < 0 for token in ids):
+        raise ValueError('Invalid token IDs')
+
+
 def _llama_chunk(event, previous):
     total = event.get('tokens_predicted')
     stop = event.get('stop')
     if type(stop) is not bool or type(total) is not int or not previous <= total <= OUTPUT:
         raise ValueError('Invalid llama.cpp stream counter or stop flag')
+    if stop and event.get('truncated') is not False:
+        raise ValueError('Missing or truncated llama.cpp context')
     delta = total - previous
     ids = event.get('tokens', ())
-    if 'tokens' in event and not isinstance(ids, list):
-        raise ValueError('Invalid llama.cpp token IDs')
+    if 'tokens' in event:
+        validate_token_ids(ids)
     if ids:
-        for token in ids:
-            if type(token) is not int or token < 0:
-                raise ValueError('Invalid llama.cpp token IDs')
         if len(ids) == delta:
             return delta
         # llama.cpp process_token withholds incomplete UTF-8. The next partial
@@ -89,7 +93,7 @@ def _llama_chunk(event, previous):
     # mode. Its generation count is evidence of work, NOT a token arrival.
     timings = event.get('timings')
     if (stop and 1 <= delta <= 3 and 'tokens' in event and event.get('content') == ''
-            and event.get('stop_type') == 'limit' and event.get('truncated') is False
+            and event.get('stop_type') == 'limit'
             and isinstance(timings, dict) and timings.get('predicted_n') == total):
         return 0
     raise ValueError(f'Unaccounted llama.cpp output: {previous} delivered, {total} predicted')
@@ -128,8 +132,8 @@ def stream_timing(stream, model, engine):
             continue
         (choice,) = event['choices']
         ids = choice.get('token_ids')
-        if ids is not None and not isinstance(ids, list):
-            raise ValueError('Invalid token IDs')
+        if ids is not None:
+            validate_token_ids(ids)
         if not ids and (ids is not None or not choice.get('text')):
             continue
         arrivals.append(ms)

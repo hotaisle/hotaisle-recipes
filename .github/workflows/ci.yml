@@ -32,4 +32,5 @@ jobs:
                   no-cache: true
             - run: bun install --frozen-lockfile --ignore-scripts
             - run: bun run test:native
+            - run: python3 -B scripts/test_recipe_benchmark.py
             - run: bun run ci
