@@ -1,4 +1,713 @@
 {
+	"vllm-qwen-qwen3.8-2.4t-a95b-fp8": [
+		{
+			"kind": "experiment",
+			"engine": "vLLM",
+			"build": "0.36.0 (patched)",
+			"checkpoint": "Qwen/Qwen3.8-2.4T-A95B-FP8",
+			"revision": "20eb193648df645e73f4572dbf53df50cb4d9fdd",
+			"gpu": "16 × MI300X",
+			"bareMetal": true,
+			"precision": "FP8",
+			"context": 8192,
+			"status": "passed",
+			"at": "2027-01-02T06:34:30Z",
+			"configuration": 1,
+			"configurationLabel": "Standard bursts",
+			"launchSettings": {
+				"Tensor parallelism": "8 within each server",
+				"Pipeline parallelism": "2 stages across two servers",
+				"Network": "8 × 400 Gb/s RoCE per server, GPU Direct, one queue pair per connection",
+				"RCCL": "32 minimum channels, cross-NIC disabled, DMA-BUF enabled",
+				"rdma-core": "d9e66c23b60eaebba2dbc34c072ea8103ee6e5f0",
+				"CPU affinity": "NUMA-local workers",
+				"Image digest": "sha256:84d624a56f77ef63dbe36063550838b510e7e7f088a00643669f1b4b56a044f1",
+				"AITER kernels": "0.1.31.post1 with CK and FlyDSL 0.6.1, AITER PR #9366 (985fc4205f046b4fbdbfe7d8a7e3589838b0c2fc)",
+				"Attention backend": "TRITON_ATTN",
+				"KV cache": "fp8_per_token_head",
+				"State cache": "BF16, shared prefix checkpoints",
+				"Prefix caching": "Enabled, 64-token match unit",
+				"Scheduler": "Asynchronous, 832 sequences, 8,192 tokens per step",
+				"GPU memory utilization": "0.94"
+			},
+			"workload": "Completion · 512 input tokens + 128 output tokens = 640 tokens per request · median of 3 batches",
+			"workloadId": "b204e653db0c19a4",
+			"throughput": [
+				[
+					1,
+					"79.13"
+				],
+				[
+					16,
+					"484.32"
+				],
+				[
+					64,
+					"1,052.94"
+				]
+			],
+			"energy": {
+				"1": {
+					"watts": "7,514",
+					"joulesPerToken": "95"
+				},
+				"16": {
+					"watts": "10,261",
+					"joulesPerToken": "21.2"
+				},
+				"64": {
+					"watts": "10,996",
+					"joulesPerToken": "10.4"
+				}
+			},
+			"detail": "One warm-up per batch size, then three synchronized bursts (seed 47). GPU energy covers both servers. Streaming latency comes from a separate pass (seed 48).",
+			"validation": {
+				"task": "Functional checks",
+				"facts": [
+					[
+						"Chat",
+						"10/10"
+					],
+					[
+						"Shared prefix",
+						"40/40"
+					],
+					[
+						"Retrieval",
+						"48/48 through 6,516 prompt tokens"
+					]
+				]
+			},
+			"metrics": [
+				"An independent network test reached 385.5 GB/s across eight 400 Gb/s links with 128 MiB per rank. This measures the fabric, not model traffic.",
+				"In a separate prefix-cache test, median time to first text was 595.76 ms cold (5 requests) and 87.11 ms warm (15 requests, median 5,312 cached tokens)."
+			],
+			"streaming": {
+				"testedAt": "2027-01-02T06:35:23Z",
+				"schedulerPollMs": 100,
+				"points": [
+					{
+						"concurrency": 1,
+						"ttftMs": {
+							"count": 3,
+							"p50": 131.732524,
+							"p95": 131.892059,
+							"p99": 131.892059
+						},
+						"firstTextMs": null,
+						"endToEndMs": {
+							"count": 3,
+							"p50": 1616.098501,
+							"p95": 1631.086684,
+							"p99": 1631.086684
+						},
+						"tpotMs": {
+							"count": 3,
+							"p50": 11.690033881889763,
+							"p95": 11.804515661417323,
+							"p99": 11.804515661417323
+						},
+						"interTokenMs": {
+							"count": 381,
+							"p50": 11.683534000000009,
+							"p95": 12.03135999999995,
+							"p99": 13.626428999999916
+						},
+						"interChunkMs": {
+							"count": 381,
+							"p50": 11.683534000000009,
+							"p95": 12.03135999999995,
+							"p99": 13.626428999999916
+						},
+						"tokenResolvedRequests": 3,
+						"scheduler": {
+							"status": "sampled",
+							"scrapes": 45,
+							"schedulerSlots": 832,
+							"running": {
+								"count": 42,
+								"p50": 1,
+								"p95": 1,
+								"p99": 1
+							},
+							"peakRunning": 1,
+							"queued": {
+								"count": 42,
+								"p50": 0,
+								"p95": 0,
+								"p99": 0
+							},
+							"peakQueued": 0,
+							"activeSharePct": {
+								"count": 42,
+								"p50": 100,
+								"p95": 100,
+								"p99": 100
+							},
+							"batchSlotUtilizationPct": {
+								"count": 42,
+								"p50": 0.1201923076923077,
+								"p95": 0.1201923076923077,
+								"p99": 0.1201923076923077
+							}
+						}
+					},
+					{
+						"concurrency": 16,
+						"ttftMs": {
+							"count": 48,
+							"p50": 804.181782,
+							"p95": 927.549247,
+							"p99": 928.698494
+						},
+						"firstTextMs": null,
+						"endToEndMs": {
+							"count": 48,
+							"p50": 4245.76569,
+							"p95": 4374.31577,
+							"p99": 4374.770044
+						},
+						"tpotMs": {
+							"count": 48,
+							"p50": 28.104335960629925,
+							"p95": 31.65002359055118,
+							"p99": 32.987608070866145
+						},
+						"interTokenMs": {
+							"count": 6096,
+							"p50": 26.82027199999993,
+							"p95": 29.493390999999974,
+							"p99": 30.979025999999976
+						},
+						"interChunkMs": {
+							"count": 6096,
+							"p50": 26.82027199999993,
+							"p95": 29.493390999999974,
+							"p99": 30.979025999999976
+						},
+						"tokenResolvedRequests": 48,
+						"scheduler": {
+							"status": "sampled",
+							"scrapes": 121,
+							"schedulerSlots": 832,
+							"running": {
+								"count": 118,
+								"p50": 16,
+								"p95": 16,
+								"p99": 16
+							},
+							"peakRunning": 16,
+							"queued": {
+								"count": 118,
+								"p50": 0,
+								"p95": 0,
+								"p99": 11
+							},
+							"peakQueued": 11,
+							"activeSharePct": {
+								"count": 118,
+								"p50": 100,
+								"p95": 100,
+								"p99": 100
+							},
+							"batchSlotUtilizationPct": {
+								"count": 118,
+								"p50": 1.9230769230769231,
+								"p95": 1.9230769230769231,
+								"p99": 1.9230769230769231
+							}
+						}
+					},
+					{
+						"concurrency": 64,
+						"ttftMs": {
+							"count": 192,
+							"p50": 1312.259759,
+							"p95": 2035.888547,
+							"p99": 2089.993114
+						},
+						"firstTextMs": null,
+						"endToEndMs": {
+							"count": 192,
+							"p50": 7614.484487,
+							"p95": 7757.528624,
+							"p99": 7764.22938
+						},
+						"tpotMs": {
+							"count": 192,
+							"p50": 45.521895433070874,
+							"p95": 53.596009086614174,
+							"p99": 58.071862149606304
+						},
+						"interTokenMs": {
+							"count": 24384,
+							"p50": 43.516959999999926,
+							"p95": 47.590424999999414,
+							"p99": 95.93931399999974
+						},
+						"interChunkMs": {
+							"count": 24384,
+							"p50": 43.516959999999926,
+							"p95": 47.590424999999414,
+							"p99": 95.93931399999974
+						},
+						"tokenResolvedRequests": 192,
+						"scheduler": {
+							"status": "sampled",
+							"scrapes": 207,
+							"schedulerSlots": 832,
+							"running": {
+								"count": 204,
+								"p50": 64,
+								"p95": 64,
+								"p99": 64
+							},
+							"peakRunning": 64,
+							"queued": {
+								"count": 204,
+								"p50": 0,
+								"p95": 32,
+								"p99": 32
+							},
+							"peakQueued": 62,
+							"activeSharePct": {
+								"count": 204,
+								"p50": 100,
+								"p95": 100,
+								"p99": 100
+							},
+							"batchSlotUtilizationPct": {
+								"count": 204,
+								"p50": 7.6923076923076925,
+								"p95": 7.6923076923076925,
+								"p99": 7.6923076923076925
+							}
+						}
+					}
+				]
+			}
+		},
+		{
+			"kind": "experiment",
+			"engine": "vLLM",
+			"build": "0.36.0 (patched)",
+			"checkpoint": "Qwen/Qwen3.8-2.4T-A95B-FP8",
+			"revision": "20eb193648df645e73f4572dbf53df50cb4d9fdd",
+			"gpu": "16 × MI300X",
+			"bareMetal": true,
+			"precision": "FP8",
+			"context": 8192,
+			"status": "passed",
+			"at": "2027-01-02T06:57:03Z",
+			"configuration": 2,
+			"configurationLabel": "Sustained load · full sweep",
+			"launchSettings": {
+				"Tensor parallelism": "8 within each server",
+				"Pipeline parallelism": "2 stages across two servers",
+				"Network": "8 × 400 Gb/s RoCE per server, GPU Direct, one queue pair per connection",
+				"RCCL": "32 minimum channels, cross-NIC disabled, DMA-BUF enabled",
+				"rdma-core": "d9e66c23b60eaebba2dbc34c072ea8103ee6e5f0",
+				"CPU affinity": "NUMA-local workers",
+				"Image digest": "sha256:84d624a56f77ef63dbe36063550838b510e7e7f088a00643669f1b4b56a044f1",
+				"AITER kernels": "0.1.31.post1 with CK and FlyDSL 0.6.1, AITER PR #9366 (985fc4205f046b4fbdbfe7d8a7e3589838b0c2fc)",
+				"Attention backend": "TRITON_ATTN",
+				"KV cache": "fp8_per_token_head",
+				"State cache": "BF16, shared prefix checkpoints",
+				"Prefix caching": "Enabled, 64-token match unit",
+				"Scheduler": "Asynchronous, 832 sequences, 8,192 tokens per step",
+				"GPU memory utilization": "0.94"
+			},
+			"workload": "Streaming · 512 random input tokens + 128 output tokens · 6 requests per slot · seed 151",
+			"workloadId": "stream-512-in-128-out-6x-seed151-v1",
+			"detail": "Full sweep: 24,582 requests. Each load level kept a fixed number of requests in flight until the final drain. Rates include ramp-up, prefill and drain. Latency starts at submission. GPU busy time and power were sampled across both servers.",
+			"throughput": [
+				[
+					1,
+					"60.46"
+				],
+				[
+					64,
+					"1,047.25"
+				],
+				[
+					192,
+					"1,863.49"
+				],
+				[
+					384,
+					"2,398.61"
+				],
+				[
+					512,
+					"2,692.57"
+				],
+				[
+					640,
+					"2,722.44"
+				],
+				[
+					704,
+					"2,805.85"
+				],
+				[
+					768,
+					"2,855.12"
+				],
+				[
+					832,
+					"2,822.06"
+				]
+			],
+			"sustained": {
+				"waves": 6,
+				"seed": 151,
+				"points": {
+					"1": {
+						"requests": 6,
+						"duration": 12.702739206,
+						"p50Ms": 1625.1186925000002,
+						"p95Ms": 4579.3938,
+						"p99Ms": 4579.3938,
+						"maxMs": 4579.3938,
+						"ttftP50Ms": 130.14462650000002,
+						"ttftP95Ms": 134.700326,
+						"ttftP99Ms": 134.700326,
+						"tpotP50Ms": 11.76441096456693,
+						"tpotP95Ms": 35.04043791338583,
+						"tpotP99Ms": 35.04043791338583,
+						"textChunkGapP50Ms": 11.7485,
+						"textChunkGapP95Ms": 12.041,
+						"textChunkGapP99Ms": 60.705,
+						"sampledGpuW": 6708.67923076923,
+						"approxGpuJPerOutput": 110.96172224631539,
+						"meanGpuBusy": 91.47836538461539,
+						"peakJunctionC": 65.001,
+						"peakVramGiB": 187.48871231079102,
+						"headCpuThreads": 56.58109490399915,
+						"peerCpuThreads": 51.302204602760625,
+						"sampledPreemptionsDelta": 0,
+						"railFaults": 0
+					},
+					"64": {
+						"requests": 384,
+						"duration": 46.934550131,
+						"p50Ms": 7764.025422000001,
+						"p95Ms": 8398.9119,
+						"p99Ms": 8672.979452,
+						"maxMs": 8673.839959,
+						"ttftP50Ms": 1551.0346964999999,
+						"ttftP95Ms": 1942.251836,
+						"ttftP99Ms": 2038.287882,
+						"tpotP50Ms": 50.26271934645669,
+						"tpotP95Ms": 58.32542874015748,
+						"tpotP99Ms": 60.3662664488189,
+						"textChunkGapP50Ms": 44.278,
+						"textChunkGapP95Ms": 48.971,
+						"textChunkGapP99Ms": 300.044,
+						"sampledGpuW": 10756.309308510637,
+						"approxGpuJPerOutput": 10.27104773894927,
+						"meanGpuBusy": 99.49335106382979,
+						"peakJunctionC": 73.46000000000001,
+						"peakVramGiB": 187.68401336669922,
+						"headCpuThreads": 56.44703504357866,
+						"peerCpuThreads": 51.77869294731429,
+						"sampledPreemptionsDelta": 0,
+						"railFaults": 0
+					},
+					"192": {
+						"requests": 1152,
+						"duration": 79.128764129,
+						"p50Ms": 13211.745042999999,
+						"p95Ms": 15533.391574,
+						"p99Ms": 16618.779204,
+						"maxMs": 16982.483554,
+						"ttftP50Ms": 1450.6146315,
+						"ttftP95Ms": 3867.881008,
+						"ttftP99Ms": 4958.199297,
+						"tpotP50Ms": 91.85177538188975,
+						"tpotP95Ms": 96.37734723622047,
+						"tpotP99Ms": 98.3407175511811,
+						"textChunkGapP50Ms": 66.77,
+						"textChunkGapP95Ms": 86.962,
+						"textChunkGapP99Ms": 727.54,
+						"sampledGpuW": 11630.102354430379,
+						"approxGpuJPerOutput": 6.241018513996372,
+						"meanGpuBusy": 99.43947784810126,
+						"peakJunctionC": 80.467,
+						"peakVramGiB": 187.72307586669922,
+						"headCpuThreads": 56.65905594063252,
+						"peerCpuThreads": 51.956366603511015,
+						"sampledPreemptionsDelta": 0,
+						"railFaults": 0
+					},
+					"384": {
+						"requests": 2304,
+						"duration": 122.951060021,
+						"p50Ms": 20308.675126000002,
+						"p95Ms": 26235.365254,
+						"p99Ms": 28446.285528,
+						"maxMs": 29174.473365,
+						"ttftP50Ms": 1479.0287575,
+						"ttftP95Ms": 7262.794572,
+						"ttftP99Ms": 9468.087731,
+						"tpotP50Ms": 148.57826361417324,
+						"tpotP95Ms": 151.7275749606299,
+						"tpotP99Ms": 153.655836,
+						"textChunkGapP50Ms": 92.191,
+						"textChunkGapP95Ms": 736.713,
+						"textChunkGapP99Ms": 741.668,
+						"sampledGpuW": 11729.185800813008,
+						"approxGpuJPerOutput": 4.889986936419071,
+						"meanGpuBusy": 99.57545731707317,
+						"peakJunctionC": 80.82900000000001,
+						"peakVramGiB": 187.74260711669922,
+						"headCpuThreads": 56.76056448232862,
+						"peerCpuThreads": 53.29288270084567,
+						"sampledPreemptionsDelta": 0,
+						"railFaults": 0
+					},
+					"512": {
+						"requests": 3072,
+						"duration": 146.037381196,
+						"p50Ms": 24124.622619499998,
+						"p95Ms": 32116.54597,
+						"p99Ms": 35094.121326,
+						"maxMs": 35839.50633,
+						"ttftP50Ms": 1499.930062,
+						"ttftP95Ms": 9446.285987,
+						"ttftP99Ms": 12416.953525,
+						"tpotP50Ms": 178.01522111811022,
+						"tpotP95Ms": 180.51166762204724,
+						"tpotP99Ms": 182.8625632992126,
+						"textChunkGapP50Ms": 100.498,
+						"textChunkGapP95Ms": 747.846,
+						"textChunkGapP99Ms": 751.905,
+						"sampledGpuW": 11827.243157534245,
+						"approxGpuJPerOutput": 4.392546634660369,
+						"meanGpuBusy": 99.68835616438356,
+						"peakJunctionC": 80.815,
+						"peakVramGiB": 187.74260711669922,
+						"headCpuThreads": 56.81522406028953,
+						"peerCpuThreads": 53.64591077852007,
+						"sampledPreemptionsDelta": 0,
+						"railFaults": 0
+					},
+					"640": {
+						"requests": 3840,
+						"duration": 180.54383591,
+						"p50Ms": 29834.805899,
+						"p95Ms": 40020.59374,
+						"p99Ms": 43788.202423,
+						"maxMs": 44911.695328,
+						"ttftP50Ms": 1522.0098765,
+						"ttftP95Ms": 11723.924548,
+						"ttftP99Ms": 15471.029754,
+						"tpotP50Ms": 222.4289297125984,
+						"tpotP95Ms": 224.10664758267717,
+						"tpotP99Ms": 227.69128577165355,
+						"textChunkGapP50Ms": 125.074,
+						"textChunkGapP95Ms": 756.517,
+						"textChunkGapP99Ms": 768.448,
+						"sampledGpuW": 11777.877437673129,
+						"approxGpuJPerOutput": 4.326219017487282,
+						"meanGpuBusy": 99.5387811634349,
+						"peakJunctionC": 81.136,
+						"peakVramGiB": 187.78166961669922,
+						"headCpuThreads": 56.79920342143988,
+						"peerCpuThreads": 53.65494827164569,
+						"sampledPreemptionsDelta": 0,
+						"railFaults": 0
+					},
+					"704": {
+						"requests": 4224,
+						"duration": 192.694560004,
+						"p50Ms": 31817.363134,
+						"p95Ms": 43124.470835,
+						"p99Ms": 47312.982293,
+						"maxMs": 48444.057504,
+						"ttftP50Ms": 1529.99447,
+						"ttftP95Ms": 12891.995754,
+						"ttftP99Ms": 17023.387201,
+						"tpotP50Ms": 238.3889113976378,
+						"tpotP95Ms": 239.37770103937007,
+						"tpotP99Ms": 242.63163694488188,
+						"textChunkGapP50Ms": 129.924,
+						"textChunkGapP95Ms": 760.053,
+						"textChunkGapP99Ms": 768.4,
+						"sampledGpuW": 11790.361932467533,
+						"approxGpuJPerOutput": 4.202064476918987,
+						"meanGpuBusy": 99.48847402597403,
+						"peakJunctionC": 80.783,
+						"peakVramGiB": 187.78166961669922,
+						"headCpuThreads": 56.781890757274496,
+						"peerCpuThreads": 53.700910277936316,
+						"sampledPreemptionsDelta": 0,
+						"railFaults": 0
+					},
+					"768": {
+						"requests": 4608,
+						"duration": 206.584529714,
+						"p50Ms": 34071.6835985,
+						"p95Ms": 46673.691779,
+						"p99Ms": 51261.060326,
+						"maxMs": 52776.349007,
+						"ttftP50Ms": 1540.1995175,
+						"ttftP95Ms": 14031.923479,
+						"ttftP99Ms": 18565.382734,
+						"tpotP50Ms": 255.9802107047244,
+						"tpotP95Ms": 257.4335701496063,
+						"tpotP99Ms": 259.980725023622,
+						"textChunkGapP50Ms": 138.245,
+						"textChunkGapP95Ms": 764.675,
+						"textChunkGapP99Ms": 772.918,
+						"sampledGpuW": 11795.008326876514,
+						"approxGpuJPerOutput": 4.131175144077723,
+						"meanGpuBusy": 99.57097457627118,
+						"peakJunctionC": 80.936,
+						"peakVramGiB": 187.78166961669922,
+						"headCpuThreads": 56.79213955550333,
+						"peerCpuThreads": 53.79857675166832,
+						"sampledPreemptionsDelta": 0,
+						"railFaults": 0
+					},
+					"832": {
+						"requests": 4992,
+						"duration": 226.422094897,
+						"p50Ms": 35892.938854,
+						"p95Ms": 50956.096615,
+						"p99Ms": 68802.395116,
+						"maxMs": 69613.674596,
+						"ttftP50Ms": 2691.574905,
+						"ttftP95Ms": 17271.408459,
+						"ttftP99Ms": 34816.594714,
+						"tpotP50Ms": 261.22297216535435,
+						"tpotP95Ms": 263.6372922992126,
+						"tpotP99Ms": 267.54868269291336,
+						"textChunkGapP50Ms": 140.045,
+						"textChunkGapP95Ms": 765.255,
+						"textChunkGapP99Ms": 778.159,
+						"sampledGpuW": 11842.152454746136,
+						"approxGpuJPerOutput": 4.196284315675817,
+						"meanGpuBusy": 99.62872516556291,
+						"peakJunctionC": 81.165,
+						"peakVramGiB": 187.80120086669922,
+						"headCpuThreads": 56.6039413180666,
+						"peerCpuThreads": 53.65557102796844,
+						"sampledPreemptionsDelta": 0,
+						"railFaults": 0
+					}
+				}
+			},
+			"metrics": [
+				"No network rail faults or scheduler preemptions were observed."
+			]
+		},
+		{
+			"kind": "experiment",
+			"engine": "vLLM",
+			"build": "0.36.0 (patched)",
+			"checkpoint": "Qwen/Qwen3.8-2.4T-A95B-FP8",
+			"revision": "20eb193648df645e73f4572dbf53df50cb4d9fdd",
+			"gpu": "16 × MI300X",
+			"bareMetal": true,
+			"precision": "FP8",
+			"context": 8192,
+			"status": "passed",
+			"at": "2027-01-02T08:06:44Z",
+			"configuration": 3,
+			"configurationLabel": "Sustained load · shorter repeat",
+			"launchSettings": {
+				"Tensor parallelism": "8 within each server",
+				"Pipeline parallelism": "2 stages across two servers",
+				"Network": "8 × 400 Gb/s RoCE per server, GPU Direct, one queue pair per connection",
+				"RCCL": "32 minimum channels, cross-NIC disabled, DMA-BUF enabled",
+				"rdma-core": "d9e66c23b60eaebba2dbc34c072ea8103ee6e5f0",
+				"CPU affinity": "NUMA-local workers",
+				"Image digest": "sha256:84d624a56f77ef63dbe36063550838b510e7e7f088a00643669f1b4b56a044f1",
+				"AITER kernels": "0.1.31.post1 with CK and FlyDSL 0.6.1, AITER PR #9366 (985fc4205f046b4fbdbfe7d8a7e3589838b0c2fc)",
+				"Attention backend": "TRITON_ATTN",
+				"KV cache": "fp8_per_token_head",
+				"State cache": "BF16, shared prefix checkpoints",
+				"Prefix caching": "Enabled, 64-token match unit",
+				"Scheduler": "Asynchronous, 832 sequences, 8,192 tokens per step",
+				"GPU memory utilization": "0.94"
+			},
+			"workload": "Streaming · 512 random input tokens + 128 output tokens · 4 requests per slot · seed 175",
+			"workloadId": "stream-512-in-128-out-4x-seed175-v1",
+			"detail": "Independent repeat with the same settings and new prompts: 3,328 requests. Each load level kept a fixed number of requests in flight until the final drain. Rates include ramp-up, prefill and drain. Latency starts at submission. GPU busy time and power were sampled across both servers.",
+			"throughput": [
+				[
+					64,
+					"1,006.63"
+				],
+				[
+					768,
+					"2,823.52"
+				]
+			],
+			"sustained": {
+				"waves": 4,
+				"seed": 175,
+				"points": {
+					"64": {
+						"requests": 256,
+						"duration": 32.552284069,
+						"p50Ms": 7920.9688635,
+						"p95Ms": 8879.574035,
+						"p99Ms": 9435.052259,
+						"maxMs": 9435.694231,
+						"ttftP50Ms": 1431.273457,
+						"ttftP95Ms": 2635.121368,
+						"ttftP99Ms": 2781.341428,
+						"tpotP50Ms": 50.935482015748036,
+						"tpotP95Ms": 62.54253703937008,
+						"tpotP99Ms": 62.55729910236221,
+						"textChunkGapP50Ms": 45.462,
+						"textChunkGapP95Ms": 48.764,
+						"textChunkGapP99Ms": 487.394,
+						"sampledGpuW": 10348.19603076923,
+						"approxGpuJPerOutput": 10.280072534036202,
+						"meanGpuBusy": 95.8923076923077,
+						"peakJunctionC": 75.583,
+						"peakVramGiB": 187.48868942260742,
+						"headCpuThreads": 55.92293329304927,
+						"peerCpuThreads": 51.353080973160516,
+						"sampledPreemptionsDelta": 0,
+						"railFaults": 0
+					},
+					"768": {
+						"requests": 3072,
+						"duration": 139.264384686,
+						"p50Ms": 34243.243069000004,
+						"p95Ms": 49095.034595,
+						"p99Ms": 52149.791687,
+						"maxMs": 53286.556825,
+						"ttftP50Ms": 1542.8273245,
+						"ttftP95Ms": 16117.356059,
+						"ttftP99Ms": 19572.616079,
+						"tpotP50Ms": 257.07158071259846,
+						"tpotP95Ms": 259.66040925984254,
+						"tpotP99Ms": 261.2959980314961,
+						"textChunkGapP50Ms": 139.134,
+						"textChunkGapP95Ms": 766.106,
+						"textChunkGapP99Ms": 775.887,
+						"sampledGpuW": 11776.716913978495,
+						"approxGpuJPerOutput": 4.17093209494635,
+						"meanGpuBusy": 99.29502688172043,
+						"peakJunctionC": 82.602,
+						"peakVramGiB": 187.56681442260742,
+						"headCpuThreads": 56.766211241061534,
+						"peerCpuThreads": 53.701322434541055,
+						"sampledPreemptionsDelta": 0,
+						"railFaults": 0
+					}
+				}
+			},
+			"metrics": [
+				"No network rail faults or scheduler preemptions were observed."
+			]
+		}
+	],
 	"vllm-gpt-oss-120b": [
 		{
 			"kind": "experiment",
