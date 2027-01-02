@@ -131,6 +131,7 @@ class Streaming(unittest.TestCase):
             'no usage': [output, None],
             'wrong model': [{**output, 'model': 'other'}, USAGE, None],
             'error after output': [output, USAGE, {'error': 'failed'}, None],
+            'failed choice': [output, {'choices': [{'finish_reason': 'error'}]}, USAGE, None],
             'missing token': [chunk([1] * 127), USAGE, None],
             'mixed accounting': [chunk([1]), chunk(None, 'x'), USAGE, None],
             'invalid token IDs': [chunk('x' * 128), USAGE, None],

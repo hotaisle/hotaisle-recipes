@@ -133,6 +133,8 @@ def stream_timing(stream, model, engine):
         if not event.get('choices'):
             continue
         (choice,) = event['choices']
+        if choice.get('finish_reason') not in (None, 'length'):
+            raise ValueError('Incomplete streamed generation')
         ids = choice.get('token_ids')
         if ids is not None:
             validate_token_ids(ids)

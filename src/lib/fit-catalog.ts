@@ -51,6 +51,7 @@ export function modelLabel(checkpoint: string, label?: string) {
 interface ModelEntry {
 	checkpoint: string;
 	preset?: ParameterModel;
+	qualifiedSlug?: boolean;
 	recipes: { recipe: ServingRecipe; selection: string }[];
 }
 
@@ -110,20 +111,33 @@ function collectModels() {
 		entry(recipe.checkpoint).recipes.push({ recipe, selection: recipe.source });
 		selectionIds.set(recipe.source, id);
 	}
-	// Append promoted live recipes without changing existing guide defaults or shared links.
+	// Append local variants last, even if vllm.json is sorted by example ID.
+	const localVariants: { id: string; checkpoint: string; url: string }[] = [];
 	for (const [id, config] of vllmRecipes) {
-		if ('selectionId' in config) {
-			const { url } = vllmExample(id, config);
-			addExample(id, url);
-			selectionIds.set(url, config.selectionId);
+		if (!('selectionId' in config)) {
+			continue;
 		}
+		const { checkpoint, local, url } = vllmExample(id, config);
+		selectionIds.set(url, config.selectionId);
+		if (local) {
+			localVariants.push({ id, checkpoint, url });
+		} else {
+			addExample(id, url);
+		}
+	}
+	for (const { id, checkpoint, url } of localVariants) {
+		// Live-only pages already use the full publisher/checkpoint slug.
+		if (!models.has(checkpoint)) {
+			entry(checkpoint).qualifiedSlug = true;
+		}
+		addExample(id, url);
 	}
 	return models.values();
 }
 
-function modelPage({ checkpoint, preset, recipes }: ModelEntry) {
+function modelPage({ checkpoint, preset, qualifiedSlug, recipes }: ModelEntry) {
 	const name = modelLabel(checkpoint);
-	const slug = name.toLowerCase().replace(SLUG_SEPARATOR, '-');
+	const slug = (qualifiedSlug ? checkpoint : name).toLowerCase().replace(SLUG_SEPARATOR, '-');
 	const estimate = preset && estimateFit(preset, DEFAULT_FIT_SETTINGS);
 	const configurations = new Set(
 		recipes.map(({ recipe }) => {

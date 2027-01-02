@@ -6,9 +6,13 @@ import { VLLM_ORIGIN, vllmExample } from '@/lib/serving-recipes.ts';
 // variants of the same recipe must still go through the live lookup.
 const reviewed = new Map<string, string>();
 for (const [id, config] of Object.entries(vllm.recipes)) {
+	const example = vllmExample(id, config);
+	if (example.local) {
+		continue;
+	}
 	const variant = 'variant' in config ? config.variant : 'default';
 	const upstream = 'upstream' in config ? config.upstream : id;
-	reviewed.set(`${upstream}:${variant}`, vllmExample(id, config).checkpoint);
+	reviewed.set(`${upstream}:${variant}`, example.checkpoint);
 }
 
 const byName = new Intl.Collator('en', { numeric: true });

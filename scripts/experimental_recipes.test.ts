@@ -118,6 +118,34 @@ describe('local measurements', () => {
 });
 
 describe('reviewed recipe publication', () => {
+	test('adding a local variant preserves the existing live configuration URL', () => {
+		// Build a fresh catalog without changing the shared JSON modules in this test process.
+		const result = Bun.spawnSync([
+			process.execPath,
+			'-e',
+			`
+			import vllm from './src/data/recipes/vllm.json';
+			import upstream from './src/data/recipes/vllm-catalog.json';
+			import revisions from './src/data/recipes/revisions.json';
+			const checkpoint = 'publisher/Example-7B';
+			upstream.push({ id: checkpoint, variant: 'default', precision: 'bf16' });
+			revisions[checkpoint] = 'a'.repeat(40);
+			vllm.recipes[checkpoint] = {
+				source: 'huggingface', checkpoint, selectionId: 'vllm-example-7b-local',
+				displayVariant: '4K context', precision: 'BF16', hostIpc: false, env: {},
+				args: ['--max-model-len', '4096', '--tensor-parallel-size', '1']
+			};
+			const { configurations } = await import('./src/catalog.ts');
+			console.log(JSON.stringify(configurations.filter(c => c.choice.checkpoint === checkpoint).map(c => c.path)));
+		`,
+		]);
+		expect(result.exitCode, result.stderr.toString()).toBe(0);
+		expect(JSON.parse(result.stdout.toString())).toEqual([
+			'/models/publisher-example-7b/1/vllm/vllm-example-7b-local',
+			'/models/publisher-example-7b/inspect/vllm/vllm-publisher-example-7b-default',
+		]);
+	});
+
 	test.each(Array.from(experimentalRecipes))(
 		'%s preserves measured configuration and verifies its launcher pins',
 		(id, { recipe, script }) => {

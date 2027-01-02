@@ -350,17 +350,19 @@ export function vllmExample(
 		const { checkpoint, selectionId } = recipe;
 		return {
 			checkpoint,
+			local: true,
 			url: `https://huggingface.co/${checkpoint}?recipe=${encodeURIComponent(selectionId)}`,
 		};
 	}
 	const template = TEMPLATES.find((item) => item.engine === 'vLLM' && item.id === id);
 	if (template) {
-		return { checkpoint: id, url: template.url };
+		return { checkpoint: id, local: false, url: template.url };
 	}
 	const variant = 'variant' in recipe ? `&variant=${recipe.variant}` : '';
 	const upstream = 'upstream' in recipe ? recipe.upstream : id;
 	return {
 		checkpoint: 'checkpoint' in recipe ? recipe.checkpoint : id,
+		local: false,
 		url: `${VLLM_ORIGIN}/${upstream}?hardware=mi300x${variant}`,
 	};
 }
