@@ -33,6 +33,8 @@ const INSPECTED_OPTIONS = [
 	'--pipeline-parallel-size',
 	'--num-gpus',
 	'--data-parallel-size',
+	'--prefill-context-parallel-size',
+	'--decode-context-parallel-size',
 	'--port',
 	'--host',
 	'--headless',
