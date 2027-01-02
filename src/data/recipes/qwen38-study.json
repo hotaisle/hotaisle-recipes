@@ -14723,7 +14723,7 @@
   },
   "method": "Each sustained point includes all requests from first send to last completion. Waves = requests / concurrency. ttft on sustained streams measures first visible text, not necessarily a single token. Sum of GPU kernel durations across ranks can exceed wall time. Network GB/s is aggregate payload in one direction, not inference traffic. Power samples are GPU only. System, GPU and port indices are local ordinals. Numeric downloads omit raw text, identifiers and credentials.",
   "findings": [
-    "At 768 simultaneous requests, vl11 delivered 2,855.12 output tokens/s. The shorter repeat delivered 2,823.52 with a different seed. The p95 wait for first text rose from 14.03 to 16.12 seconds. The two measurements are not averaged.",
+    "At 768 simultaneous requests, vLLM run vl11 delivered 2,855.12 output tokens/s (9.42% estimated MFU). The shorter repeat used a different seed and delivered 2,823.52 output tokens/s (9.32% estimated MFU). The p95 wait for first text rose from 14.03 to 16.12 seconds. The two measurements are not averaged.",
     "On the same seed and prompts at 768, a 16,384-token budget with extended kernel tuning reached 2,742.54 tokens/s. A 4,096-token budget reached 2,779.26. Neither beat 8,192.",
     "At 512 clients, vl9 logged 716 preemptions and 2,073.46 tokens/s. The dynamic FP8 cache with Triton attention in vl11 logged none and reached 2,692.57. The change includes scheduling and attention, not just the cache.",
     "With prefix checkpoints, vl11 reused a median 5,312 prompt tokens. Median time to first text fell from 596 to 87 ms. All 40 prefix checks, 48 retrieval checks and 10 chat checks passed. These are synthetic checks, not a quality benchmark.",

@@ -1755,6 +1755,7 @@
 		"variant": "fp8",
 		"precision": "fp8",
 		"checkpoint": "Qwen/Qwen3.8-2.4T-A95B-FP8",
+		"bareMetalNodes": 2,
 		"tools": true
 	},
 	{

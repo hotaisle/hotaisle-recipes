@@ -8,8 +8,9 @@ import { recipeTools } from '@/lib/fit-tools.ts';
 import type { ServingRecipe } from '@/lib/serving-recipes.ts';
 import { ajaxRecipes } from '@/worker/ajax.ts';
 import { ajaxLauncher } from './ajax/launcher.ts';
+import { atomResults, qwenExperiments } from './qwen38_history.ts';
 import { matchesSweep, mergeMeasurements } from './recipe_measurements.ts';
-import { estimateMfu } from './recipe_mfu.ts';
+import { estimateMfu, missingMfuReason } from './recipe_mfu.ts';
 import { withRecipeSecurity } from './recipe_security.ts';
 
 interface PublishedLaunch {
@@ -58,8 +59,18 @@ const retests: Record<string, HistoryEvent[]> = JSON.parse(
 const experiments: Record<string, HistoryEvent[]> = JSON.parse(
 	readFileSync('src/data/recipes/experiments.json', 'utf8')
 );
+for (const [id, events] of qwenExperiments()) {
+	if (Object.hasOwn(experiments, id)) {
+		experiments[id].push(...events);
+	} else {
+		experiments[id] = events;
+	}
+}
 for (const selection of new Set([...Object.keys(retests), ...Object.keys(experiments)])) {
-	const choice = MODEL_CHOICES.find((entry) => entry.id === selection);
+	const choice =
+		selection === atomResults.id
+			? atomResults
+			: MODEL_CHOICES.find((entry) => entry.id === selection);
 	if (!choice || choice.value === choice.checkpoint) {
 		throw new Error(`No published recipe for ${selection}`);
 	}
@@ -81,7 +92,9 @@ for (const selection of new Set([...Object.keys(retests), ...Object.keys(experim
 	}
 	if (!imported) {
 		histories.push(history);
-		publication.coverage[measurements?.length ? 'standard' : 'untested'] += 1;
+		if (!choice.resultsOnly) {
+			publication.coverage[measurements?.length ? 'standard' : 'untested'] += 1;
+		}
 	} else if (measurements?.length) {
 		const previous = historicalRecipes.has(selection) ? 'historical' : blocker;
 		if (previous) {
@@ -135,11 +148,24 @@ for (const [id, recipe] of ajaxRecipes) {
 export const coverage = { ...publication.coverage, experimental: experimentalRecipes.size };
 // Enrich imported measurements, new retests and independent experiments identically.
 for (const { events } of histories) {
-	for (const event of events) {
-		if (event.throughput) {
+	// A single-server sweep never attempted these launches. Keep its raw coverage,
+	// but don't count a hardware eligibility check as an execution.
+	for (let index = events.length - 1; index >= 0; index -= 1) {
+		const event = events[index];
+		if (event.status === 'skipped' && event.blocker === 'multiNode') {
+			events.splice(index, 1);
+			continue;
+		}
+		if (event.throughput?.length || event.sample) {
 			const estimate = estimateMfu(event);
 			if (estimate) {
 				Object.assign(event, estimate);
+			} else if (
+				event.status === 'current' ||
+				event.status === 'passed' ||
+				event.status === 'previous'
+			) {
+				event.mfuUnavailable = missingMfuReason(event);
 			}
 		}
 	}
@@ -193,11 +219,11 @@ function withResults(choice: ModelChoice): ModelChoice {
 		if (!(test?.throughput && recipe.launcher)) {
 			throw new Error(`Review the tested build for ${choice.id}`);
 		}
-		const { at, throughput, energy, mfu, bareMetal } = test;
+		const { at, throughput, energy, mfu, mfuUnavailable, bareMetal } = test;
 		return {
 			...choice,
 			benchmarks: {
-				retest: { at, throughput, energy, mfu, bareMetal },
+				retest: { at, throughput, energy, mfu, mfuUnavailable, bareMetal },
 				testedLauncher: { command: recipe.commands[0], path: recipe.launcher },
 			},
 		};
@@ -205,16 +231,21 @@ function withResults(choice: ModelChoice): ModelChoice {
 	if (!current?.measuredAt) {
 		return choice;
 	}
-	const { measuredAt, throughput, energy, mfu, bareMetal, validation } = current;
+	const { measuredAt, throughput, energy, mfu, mfuUnavailable, bareMetal, validation } = current;
 	const published = Date.parse(choice.testedAt);
 	const measured = Date.parse(measuredAt);
 	if (!throughput && validation && measured >= published) {
 		return { ...choice, validation: { at: measuredAt, ...validation } };
 	}
-	if (throughput && (measured > published || ((energy || mfu) && measured === published))) {
+	if (
+		throughput &&
+		(measured > published || ((energy || mfu || mfuUnavailable) && measured === published))
+	) {
 		return {
 			...choice,
-			benchmarks: { retest: { at: measuredAt, throughput, energy, mfu, bareMetal } },
+			benchmarks: {
+				retest: { at: measuredAt, throughput, energy, mfu, mfuUnavailable, bareMetal },
+			},
 		};
 	}
 	return choice;

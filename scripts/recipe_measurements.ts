@@ -30,8 +30,11 @@ function checkConfiguration(history: FitHistory, run: HistoryEvent) {
 }
 
 const SWEEP = 'random-512-in-128-out-v1';
-const SWEEP_ID = createHash('sha256').update(JSON.stringify(SWEEP)).digest('hex').slice(0, 16);
-const SWEEP_CONTEXT = `Completion · ${benchmarkContext(SWEEP)} · median of 3 batches`;
+export const SWEEP_ID = createHash('sha256')
+	.update(JSON.stringify(SWEEP))
+	.digest('hex')
+	.slice(0, 16);
+export const SWEEP_CONTEXT = `Completion · ${benchmarkContext(SWEEP)} · median of 3 batches`;
 const BATCHES = [1, 16, 64];
 
 function completeSweep(run: HistoryEvent) {
@@ -86,17 +89,40 @@ function matchesBenchmark(recipe: ServingRecipe, run: HistoryEvent, tests: reado
 	);
 }
 
-export function streamDimensions({ sustained, workloadId, workload }: HistoryEvent) {
-	if (!sustained) {
-		return;
+export function sustainedWorkload({
+	protocol,
+	waves,
+	seed,
+	points,
+}: NonNullable<HistoryEvent['sustained']>) {
+	if (protocol === 'nonstream') {
+		// Same seed does not imply the same prompts when the order of load levels changes.
+		const inputs = Object.values(points).map((point) => point.inputSha256);
+		const digest = createHash('sha256')
+			.update(JSON.stringify(inputs))
+			.digest('hex')
+			.slice(0, 16);
+		return {
+			workloadId: `nonstream-512-in-128-out-seed${seed}-${digest}`,
+			workload: `Non-streaming · 512 random input tokens + 128 output tokens · seed ${seed}`,
+		};
 	}
-	const { waves, seed } = sustained;
-	if (
-		workloadId === `stream-512-in-128-out-${waves}x-seed${seed}-v1` &&
-		workload ===
-			`Streaming · 512 random input tokens + 128 output tokens · ${waves} requests per slot · seed ${seed}`
-	) {
-		return [512, 128] as const;
+	return {
+		workloadId: `stream-512-in-128-out-${waves}x-seed${seed}-v1`,
+		workload: `Streaming · 512 random input tokens + 128 output tokens · ${waves} requests per slot · seed ${seed}`,
+	};
+}
+
+export function streamDimensions({
+	sustained,
+	workloadId,
+	workload,
+}: HistoryEvent): readonly [512, 128] | undefined {
+	if (sustained) {
+		const expected = sustainedWorkload(sustained);
+		if (workloadId === expected.workloadId && workload === expected.workload) {
+			return [512, 128] as const;
+		}
 	}
 }
 
@@ -106,11 +132,12 @@ function completeStream(run: HistoryEvent) {
 	if (!(shape && sustained && throughput?.length) || energy) {
 		return false;
 	}
-	const { points, waves } = sustained;
+	const { points, waves, protocol } = sustained;
 	let previous = 0;
 	return (
-		Number.isSafeInteger(waves) &&
-		waves > 0 &&
+		(protocol === 'stream'
+			? waves !== null && Number.isSafeInteger(waves) && waves > 0
+			: waves === null) &&
 		Object.keys(points).length === throughput.length &&
 		throughput.every(([count, rate]) => {
 			const point = points[count];
@@ -119,7 +146,11 @@ function completeStream(run: HistoryEvent) {
 			}
 			previous = count;
 			return (
-				point.requests === count * waves &&
+				point.requests > 0 &&
+				Number.isSafeInteger(point.requests / count) &&
+				(waves === null
+					? point.ttftP95Ms === null
+					: point.requests === count * waves && point.ttftP95Ms !== null) &&
 				point.duration > 0 &&
 				formatThroughput((point.requests * shape[1]) / point.duration) === rate
 			);
@@ -134,7 +165,11 @@ function validExperiment(run: HistoryEvent) {
 	if (run.status !== 'passed') {
 		return true;
 	}
-	if (run.sustained || run.workloadId?.startsWith('stream-512-in-128-out-')) {
+	if (
+		run.sustained ||
+		run.workloadId?.startsWith('stream-512-in-128-out-') ||
+		run.workloadId?.startsWith('nonstream-512-in-128-out-')
+	) {
 		return completeStream(run);
 	}
 	const standard = run.workloadId === SWEEP_ID || run.workloadId === SWEEP;
