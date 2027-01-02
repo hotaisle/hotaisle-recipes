@@ -31,7 +31,7 @@ const columns = ['MI300X GPUs', 'Engine', 'Test status', 'Hourly rate'];
     <div class="wrap hero-inner">
       <div class="intro">
         <h1 id="headline">Run AI models on <span>AMD MI300X</span></h1>
-        <p>Compare benchmarks and rental costs. Copy an agent prompt or run the commands yourself.</p>
+        <p>Compare benchmarks and rental costs. Copy an agent prompt or run the commands yourself. <a class="inline-link" href="/docs" data-event="docs">How recipes work</a></p>
         <div class="hero-stats">
           <span><strong>{configurations.length}</strong> configurations</span>
           <a href="/?tested=1#models" data-event="tested"><CircleCheck size={15} aria-hidden="true"/><strong>{testedCount}</strong> tested</a>
@@ -87,8 +87,8 @@ const columns = ['MI300X GPUs', 'Engine', 'Test status', 'Hourly rate'];
         {models.map(({publisher,name,checkpoint,slug,configs,released}) => {
           const config = configs[0];
           const options = configs.map(c => ({
-            ...c.hardware, engine: c.engine, status: c.status, href: c.path,
-            text: modelSearchText(`${checkpoint} ${c.choice.label} ${c.label} ${c.recipe?.task ?? ''} ${c.choice.tools ? 'tool calling' : ''} ${c.status}`),
+            ...c.hardware, engine: c.engine, status: c.reportStatus, href: c.path,
+            text: modelSearchText(`${checkpoint} ${c.choice.label} ${c.label} ${c.recipe?.task ?? ''} ${c.choice.tools ? 'tool calling' : ''} ${c.reportStatus}`),
           }));
           const labels = [...new Set(configs.map(c => c.engine).filter(Boolean))];
           const {label, machine} = catalogHardware(options);
@@ -97,7 +97,7 @@ const columns = ['MI300X GPUs', 'Engine', 'Test status', 'Hourly rate'];
               <span class="identity"><Publisher publisher={publisher}/><span><strong>{name}</strong><small>{publisher}</small></span></span>
               <span class="gpu-value">{label}{machine && <small>{machine}</small>}</span>
               <span class="engine-value">{labels.join(', ') || 'N/A'}</span>
-              <span class="status" data-tested={isTestedStatus(config.status)}><CircleCheck aria-hidden="true" size={15}/><span>{config.status}</span></span>
+              <span class="status" data-tested={isTestedStatus(config.reportStatus)}><CircleCheck aria-hidden="true" size={15}/><span>{config.reportStatus}</span></span>
               <span class="rate">{mi300xRental(config.hardware.gpu, config.hardware.nodes)?.rate ?? 'N/A'}</span>
               <ChevronRight className="go" size={18} aria-hidden="true"/>
             </a>

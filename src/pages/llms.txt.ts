@@ -24,6 +24,12 @@ ${contributorLinks}
 - [Training manifest](${trainingIndex.manifest}): Runner, dataset, image, commands and checksums for every size.
 - [Private inference](${origin}/private-inference.md): Run Qwen or DeepSeek in a container without external networking after the weights download. Check isolation over SSH.
 
+## Documentation
+
+- [How to use a recipe and compare benchmarks](${origin}/docs.md)
+- [Inference and training glossary](${origin}/docs/glossary.md)
+- [Inference settings and engine references](${origin}/docs/settings.md)
+
 ## Verify
 
 - [Security and evidence](${origin}/security): What checksums and hardware measurements establish.

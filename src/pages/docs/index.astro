@@ -1,0 +1,84 @@
+---
+import selections from '@/generated/selections.json';
+import Docs from '@/layouts/Docs.astro';
+import { consoleUrl, repository } from '@/site.ts';
+
+const sections = [
+	{ id: 'start', title: 'Run your first model' },
+	{ id: 'evidence', title: 'What we tested' },
+	{ id: 'methodology', title: 'How we benchmark' },
+	{ id: 'estimates', title: 'Cost, memory and MFU' },
+	{ id: 'compare', title: 'Compare runs' },
+	{ id: 'training', title: 'Training runs' },
+];
+const study = selections['vllm-qwen-qwen3.8-2.4t-a95b-fp8'];
+---
+<Docs
+  title="How to use Hot Aisle Recipes"
+  description="Choose a model and GPU rental, run a recipe, and interpret Hot Aisle’s MI300X benchmarks, latency measurements and cost estimates."
+  sections={sections}
+>
+  <h1>How to use Hot Aisle Recipes</h1>
+  <p>A recipe pairs a model with the hardware, software and launch settings it needs. Use it to answer three questions before you rent: Will it fit? How fast did it run? How do I run it myself?</p>
+  <p><a href="https://hotaisle.xyz">Hot Aisle</a> rents AMD Instinct MI300X GPUs in virtual machines and bare-metal servers. We built Recipes because a model’s download size alone won’t tell you how much memory it needs while serving users, or which engine build can run it.</p>
+  <p>We test configurations on our own hardware and publish the results alongside the commands. Keeping earlier runs and failed attempts makes it possible to reproduce a baseline, spot a regression and measure whether a change helped.</p>
+
+  <section aria-labelledby="start">
+    <h2 id="start" tabindex="-1">Run your first model</h2>
+    <ol>
+      <li><strong>Choose a model.</strong> Start with the <a href="/?tested=1#models">tested configurations</a>. If your checkpoint isn’t in the catalog, <a href="/import">import a model</a> to estimate the memory it needs.</li>
+      <li><strong>Choose the GPU count and engine.</strong> Check the context length and number of simultaneous requests. Look up unfamiliar flags in <a href="/docs/settings">inference settings</a> and abbreviations in the <a href="/docs/glossary">glossary</a>.</li>
+      <li><strong>Check the evidence.</strong> Open History and find the run that matches your settings. For interactive chat, check the wait for the first token. For a queue of offline jobs, check output tokens per second and cost at the load you expect.</li>
+      <li><strong>Review the launch.</strong> In Details, copy the prompt for your agent or open Manual commands. Use Files &amp; checksums to <a href="/security#downloads">verify the files</a>. Review the commands and any <a href="/security#publisher-code">publisher code</a> before you run them.</li>
+      <li><strong>Rent and connect.</strong> Confirm the rate and minimum in <a href={consoleUrl} data-event="console">Console</a> before approving a rental. Follow the <a href="https://hotaisle.xyz/quick-start">Quick Start</a> to connect, then launch the recipe and run its checks. For an endpoint accessible over an SSH tunnel, see <a href="/private-inference">private inference</a>.</li>
+      <li><strong>Save your results and release the rental.</strong> Stopping the model doesn’t stop billing. Copy out the files you want to keep before you <a href="/security#end-rental">end the rental in Console</a>.</li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="evidence">
+    <h2 id="evidence" tabindex="-1">What we tested</h2>
+    <p><strong>Tested</strong> refers to the recorded combination of model revision, engine build, settings and hardware. <strong>Nightly tested</strong> identifies a development build. A fix compiled from an upstream change may be missing from the latest release.</p>
+    <p>A <strong>tested run</strong> in History is evidence for that run. If the current launcher has changed, or you change the settings, the earlier numbers don’t validate the new command. <strong>Results only</strong> means you can inspect the evidence, but there’s no reviewed launcher for that result.</p>
+    <p>Check the date, configuration and validation notes, including failures. A successful response establishes that a check passed. It doesn’t establish accuracy on your own tasks or how the server will behave under sustained traffic. A missing value means we have no measurement for it.</p>
+  </section>
+
+  <section aria-labelledby="methodology">
+    <h2 id="methodology" tabindex="-1">How we benchmark</h2>
+    <p>Our standard inference test measures an already running server. We check readiness and the served model separately, then send requests from the same host over <code>127.0.0.1</code>. The timings include local HTTP, queueing, prompt processing and generation. They exclude setup, model loading and the network trip from your application.</p>
+    <h3>Workload: 512 tokens in, 128 out</h3>
+    <p>We run two passes. Each tries <a href="/docs/glossary#batch">batches</a> of 1, 16 and 64 simultaneous requests, in that order. At each load we discard one warm-up burst and measure three more. Batch 64 means we send 64 requests together. The engine decides how many run at once.</p>
+    <p>Each request uses 512 random token IDs from 1,000 through 29,999, temperature zero and a fixed 128-token output with early end-of-sequence stopping disabled. We check the model and token counts, allowing an extra input token if the server adds one. Random prompts control the work; their answers aren’t a quality test.</p>
+    <h3>Pass 1: output throughput and power</h3>
+    <p>We send non-streaming completions with random seed 47. For each burst we divide all generated tokens by elapsed seconds from dispatch until the last request finishes. At batch 16 that’s 2,048 output tokens. We take the middle of the three unrounded rates, then round for display. This is aggregate throughput across the rental.</p>
+    <p>Where available, we read AMD SMI energy counters on every assigned GPU before, during and after each burst. We sample about every 5 ms and interpolate at the timing boundaries. For the same burst that supplied the median rate, total GPU joules divided by seconds gives average watts. Dividing by output tokens instead gives joules per token. This includes prompt processing and idle GPU power, but excludes the rest of the server.</p>
+    <h3>Pass 2: streaming latency and queues</h3>
+    <p>We use seed 48 so the server can’t reuse the first pass’s prompts. We time streamed output from <code>/v1/completions</code> or llama.cpp’s native <code>/completion</code> endpoint. We keep the time to the first token (TTFT) separate from time to first visible text when the stream lacks token IDs.</p>
+    <p>For complete token counts with distinct first and last deliveries, time per output token (TPOT) is the time between those deliveries divided by 127. We measure individual token gaps (ITL) only when every token arrives separately. A chunk containing several tokens gives us a chunk arrival time, not the times of the tokens inside it.</p>
+    <p>At each load we pool the three measured bursts and report nearest-rank p50, p95 and p99. For p95, sort the samples and take position 0.95 times the count, rounded up. Check the sample count: with three requests, p95 and p99 both select the slowest request. Token gaps have a different count from requests.</p>
+    <p>When supported, we also poll the engine’s <code>/metrics</code> about every 100 ms for running and queued requests. We calculate slot utilization only with a verified scheduler capacity. Even a complete series can miss a brief queue between polls.</p>
+    <p>See the <a href="/docs/inference-benchmarks.md">benchmark protocol</a> for validation rules and the <a href={`${repository}/blob/main/scripts/recipe_benchmark.py`}>benchmark runner</a> for the exact requests and calculations.</p>
+  </section>
+
+  <section aria-labelledby="estimates">
+    <h2 id="estimates" tabindex="-1">Cost, memory and MFU</h2>
+    <p><strong>Cost per million output tokens</strong> assumes you sustain the measured aggregate output rate for the whole rental. Divide the current hourly price of all the machines by 3,600, then multiply by the seconds it takes to produce one million tokens. We use VM pricing for 1, 2 or 4 GPUs and a bare-metal rate per 8 GPUs. Startup, idle time and rental minimums can increase the actual cost.</p>
+    <p><strong>Memory fit</strong> accounts for weights, context held for simultaneous requests and space reserved for the engine. Longer prompts and more active requests generally increase the <a href="/docs/glossary#kv-cache">KV cache</a>. Some engines also replicate state across GPUs. A positive estimate of free space doesn’t prove that a build can load the model.</p>
+    <p><strong>Model FLOPs utilization (MFU)</strong> estimates how much of the GPUs’ peak math capacity went to useful model work. We use the pinned model layout, counting the experts active per token. A 128-token completion needs the prompt pass, which produces the first token, and 127 further decode steps.</p>
+    <p>For each request we divide the estimated operations in each precision by the corresponding <a href="https://www.amd.com/content/dam/amd/en/documents/instinct-tech-docs/data-sheets/amd-instinct-mi300x-data-sheet.pdf">MI300X dense matrix peak</a>: 2,614.9 trillion operations per second for FP8 and 1,307.4 trillion for BF16. We add those GPU-seconds, multiply by completed requests per second and divide by the GPU count to get the fraction used. We omit MFU when the work can’t be established. A GPU can be busy moving data while doing comparatively little math.</p>
+  </section>
+
+  <section aria-labelledby="compare">
+    <h2 id="compare" tabindex="-1">Compare runs</h2>
+    <p>Open History, choose Compare runs and match the workload and batch size first. Change one variable at a time. To isolate an engine update, keep the model revision, precision, GPU count, machine layout, context, cache policy, launch flags and prompt and output lengths fixed.</p>
+    <p>Compare output tokens per second with output tokens per second. A rate that includes input tokens, a per-GPU rate and the speed of a single stream all answer different questions. Older short prompts, task-specific checks and InferenceX replays have their own workloads.</p>
+    <p>In a sustained test, each client starts another request when one finishes. The run includes the time to fill and drain the queue. Its client count isn’t a burst size. Where a study uses sampled power, its energy per token is an estimate rather than a counter reading for the median burst.</p>
+    <h3>When more throughput makes users wait longer</h3>
+    <p>In the <a href={`${study}?tab=history#two-servers`}>two-server Qwen3.8 study</a>, the same vLLM build on 16 MI300Xs delivered 2,805.85 output tokens/s with 704 clients. At 768 clients the rate rose to 2,855.12, but p95 time to first text went from 12.89 to 14.03 seconds. With a 13-second p95 budget, only the lower load met the target in those runs.</p>
+  </section>
+
+  <section aria-labelledby="training">
+    <h2 id="training" tabindex="-1">Training runs</h2>
+    <p>The <a href="/training">tinygrad training recipe</a> starts from random weights. We check the final <a href="/docs/glossary#canonical-loss">canonical validation loss</a> against the target before comparing speed. Match the dataset, validation split, step schedule, seed and compiler cache. A shorter run that misses the target isn’t a faster way to reach it.</p>
+    <p>Training time covers the update steps. Trainer time adds warm-up and validation. Python wall time also includes initialization, so a warm compiler cache can shorten that clock without speeding up the training steps. For cost, check the number of GPUs rented, including any left idle, and the minimum rental period.</p>
+  </section>
+</Docs>

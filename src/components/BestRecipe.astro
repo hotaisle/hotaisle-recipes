@@ -1,0 +1,104 @@
+---
+import { CircleCheck, Copy } from 'lucide-react';
+import type { Configuration } from '@/catalog.ts';
+import type { Execution } from '@/lib/executions.ts';
+import { loadLabel, runLabel } from '@/lib/executions.ts';
+import { metricHelp } from '@/lib/metric-help.ts';
+import { formatMfu } from '@/lib/mfu.ts';
+import { patchText } from '@/lib/recipe-patches.ts';
+import { runDate } from '@/lib/run-date.ts';
+import { formatThroughput } from '@/lib/serving-recipes.ts';
+import { settingHelp } from '@/lib/setting-help.ts';
+import type { manifest } from '@/manifest.ts';
+import { runId } from '@/manifest.ts';
+import { revisionUrl } from '@/scripts/fit-revision.ts';
+
+interface Props {
+	best: Execution;
+	comparison: Configuration['comparison'];
+	record: NonNullable<Awaited<ReturnType<typeof manifest>>['bestExecution']>;
+}
+const { best, record, comparison } = Astro.props;
+const { event, count, rate } = best;
+const { engine, build, settings, estimatedMfuPercent, gpu, precision, context, revision } = record;
+const source = revisionUrl(event);
+const host = event.bareMetal ? 'Bare metal' : 'VM';
+const spec = [
+	gpu,
+	event.bareMetal !== undefined && host,
+	precision,
+	context && `${context.toLocaleString('en-US')} tokens of context`,
+]
+	.filter(Boolean)
+	.join(' · ');
+const tuning = [
+	['--tensor-parallel-size', 'TP '],
+	['--pipeline-parallel-size', 'PP '],
+	['--tensor-parallel-size-local', 'Local TP '],
+	['--attention-backend', ''],
+	['--kv-cache-dtype', 'KV cache: '],
+].flatMap(([flag, prefix]) =>
+	settings[flag] ? [{ text: `${prefix}${settings[flag]}`, help: settingHelp(engine, flag) }] : []
+);
+const options = Object.entries(settings).map(([label, value]) => ({
+	label,
+	value,
+	help: settingHelp(engine, label),
+}));
+---
+<section id="best-recipe" class="published-setting" aria-labelledby="best-title">
+  <div class="heading-row">
+    <h2 id="best-title">Best {engine} {options.length ? 'recipe' : 'run'}</h2>
+    <span class="status" data-tested="true"><CircleCheck size={16} aria-hidden="true"/>Tested</span>
+  </div>
+   <p class="peak">
+     <strong>{formatThroughput(rate)} <span><a {...metricHelp('tps')}>output tok/s</a></span></strong>
+     <span>{loadLabel(best)}</span>
+     {estimatedMfuPercent !== undefined && <span>{formatMfu(estimatedMfuPercent)} <a {...metricHelp('mfu')}>est. MFU</a></span>}
+   </p>
+  <p class="build">{engine} {build}</p>
+  <p>{spec}</p>
+   {tuning.length > 0 && <p>{tuning.map(({ text, help }, index) =>
+   	<>{index > 0 && ' · '}{help ? <a {...help}>{text}</a> : text}</>
+   )}</p>}
+  <div class="links">
+    <a class="text-link" href={`?tab=history#${runId(best.id, event)}`} data-event="history">View {runLabel(event)} in History</a>
+    {comparison && <a class="text-link" href="?tab=history#engines" data-event="history">Compare engines{comparison.winner && ` · ${comparison.winner} won at ${comparison.matches[0].count} requests`}</a>}
+    {record.matchesPublishedLaunch && <a class="text-link" href="#commands" data-event="commands">Manual commands</a>}
+    {options.length > 0 && <button class="quiet" type="button" data-copy="measured-recipe" data-event="copy-command"><Copy size={15} aria-hidden="true"/><span>Copy recipe JSON</span><span data-copy-feedback role="status"></span></button>}
+  </div>
+  {options.length > 0 && <code hidden id="measured-recipe">{JSON.stringify(record, null, 2)}</code>}
+  <details class="run-settings">
+    <summary>{options.length ? 'Tested settings and workload' : 'Recorded build and workload'}</summary>
+    <p>Highest recorded output rate for this selection. Measured {runDate(best.at)}.</p>
+    <p>{record.workload}</p>
+    {record.note && <p>{record.note}</p>}
+    <dl class="run-facts">
+      <div><dt>Model revision</dt><dd><code>{source ? <a class="inline-link" href={source} data-event="source">{revision}</a> : revision}</code></dd></div>
+       {options.map(({ label, value, help }) => (
+         <div>
+           <dt>{help ? <a {...help}>{label}</a> : label}</dt>
+           <dd>{label === 'Flags' ? value.split(' ').map((flag, index) => {
+             const flagHelp = settingHelp(engine, flag);
+             return <>{index > 0 && ' '}{flagHelp ? <a {...flagHelp}>{flag}</a> : flag}</>;
+           }) : patchText(value, (text, href) => <a class="inline-link" href={href} data-event="source">{text}</a>, label)}</dd>
+         </div>
+       ))}
+    </dl>
+    {event.studyRun && <p><a class="text-link" href="?tab=history#two-servers" data-event="history">Study, patches and samples</a></p>}
+  </details>
+</section>
+<style>
+  #best-recipe {color:var(--dim);font-size:.875rem;border-bottom:1px solid var(--rule);padding-bottom:1.15rem;margin-bottom:1.5rem}
+  h2,.build,.peak strong {color:var(--ink)}
+  .peak,.links {display:flex;align-items:baseline;flex-wrap:wrap;gap:.3rem 1.1rem;margin-block:.7rem}
+  .peak strong {font:600 1.22rem var(--mono)}
+  .peak strong span {font-size:.8rem}
+  .build {font-weight:600}
+  p + p {margin-top:.18rem}
+  .links {align-items:center}
+  .links button {font-size:.84rem;min-height:1.9rem}
+  summary {padding-block:.2rem}
+  .run-facts {margin-top:.8rem}
+  .run-facts code {font-size:.8rem}
+</style>

@@ -15,6 +15,8 @@ export async function GET() {
 		'',
 		'Inspect only means no launch. Manual launches must stay manual. Require fresh approval before spending, launching or deleting. Check the live rate, minimum, budget and deadline. Verify SSH host keys and confirm release to end billing.',
 		'',
+		`[How we benchmark](${origin}/docs.md) · [Glossary](${origin}/docs/glossary.md) · [Inference settings](${origin}/docs/settings.md)`,
+		'',
 		contributorLinks,
 		'',
 		`## ${link('Training', training.directory.url)}`,
@@ -54,7 +56,7 @@ export async function GET() {
 		'',
 		'## Inference',
 		'',
-		'Tested means a measurement exists for the listed build. Results depend on hardware and workload. Weight size alone does not establish fit.',
+		'Tested means a measurement exists for the listed build. Tested run refers to a measured recipe, not the separate launch commands. Results depend on hardware and workload. Weight size alone does not establish fit.',
 		'',
 		`For unlisted Hugging Face models, [import a model](${origin}/import) to [estimate memory](${origin}/import.md).`,
 		''

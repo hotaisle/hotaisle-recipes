@@ -1,3 +1,5 @@
+import type { Execution } from '@/lib/executions.ts';
+import { bestExecution, compareEngines } from '@/lib/executions.ts';
 import { fitSelectionId, MODEL_PAGES } from '@/lib/fit-catalog.ts';
 import type { ModelChoice } from '@/lib/fit-directory.ts';
 import type { FitHistory, HistoryEvent } from '@/lib/fit-history.ts';
@@ -35,8 +37,10 @@ const curated = [
 ];
 
 export interface Configuration {
+	best?: Execution;
 	blockedReason?: string;
 	choice: ModelChoice;
+	comparison?: ReturnType<typeof compareEngines>;
 	current?: HistoryEvent;
 	engine: ServingRecipe['engine'] | NonNullable<ModelChoice['resultsOnly']> | null;
 	enginePath: string;
@@ -49,6 +53,8 @@ export interface Configuration {
 	nodePath: string;
 	path: string;
 	recipe?: ServingRecipe;
+	reportStatus: string;
+	// Launch status is deliberately narrower than evidence for an engine.
 	status: string;
 	tested: boolean;
 }
@@ -72,7 +78,7 @@ function configurationStatus(
 		return 'Results only';
 	}
 	if (choice.live) {
-		return 'Live import';
+		return 'Publisher recipe';
 	}
 	return choice.lookup ? 'Weights only' : 'Estimate';
 }
@@ -123,8 +129,11 @@ function configuration(base: string, choice: ModelChoice): Configuration {
 	const status = nightly
 		? 'Nightly tested'
 		: configurationStatus(choice, tested, Boolean(blocked), Boolean(recipe));
+	const best = blocked ? undefined : bestExecution({ history, engine, path, id });
+	const reportStatus =
+		best && !tested && !nightly && best.event.status === 'passed' ? 'Tested run' : status;
 	const label = choice.live
-		? `${choice.detail} · ${new URL(choice.value).searchParams.get('variant') ?? 'Live'}`
+		? `${choice.detail} · ${new URL(choice.value).searchParams.get('variant') ?? 'Publisher'}`
 		: choice.detail;
 	return {
 		choice,
@@ -140,6 +149,8 @@ function configuration(base: string, choice: ModelChoice): Configuration {
 		current,
 		nightly,
 		tested,
+		best,
+		reportStatus,
 		status,
 		blockedReason,
 		label,
@@ -163,11 +174,26 @@ function model([checkpoint, choices]: [string, ModelChoice[]]): Model {
 	const path = `/models/${slug}`;
 	const [publisher, name] = checkpoint.split('/');
 	const configs = choices.map((choice) => configuration(path, choice));
+	const shapes = Map.groupBy(configs, ({ hardware }) => `${hardware.nodes}:${hardware.gpu}`);
+	for (const group of shapes.values()) {
+		if (new Set(group.filter((c) => c.best).map((c) => c.engine)).size < 2) {
+			continue;
+		}
+		const comparison = compareEngines(group);
+		for (const config of group) {
+			config.comparison = comparison;
+		}
+	}
+	const priority = (config: Configuration) =>
+		config.comparison?.winner === config.engine && config.best
+			? 2
+			: Number(isTestedStatus(config.reportStatus));
 	configs.sort(
 		(a, b) =>
+			priority(b) - priority(a) ||
 			Number(!a.recipe) - Number(!b.recipe) ||
-			Number(b.tested) - Number(a.tested) ||
-			(a.gpus ?? 0) - (b.gpus ?? 0)
+			(a.hardware.gpu ?? 0) - (b.hardware.gpu ?? 0) ||
+			(b.best?.rate ?? 0) - (a.best?.rate ?? 0)
 	);
 	const released = releases.get(checkpoint) ?? '';
 	const pick = curated.indexOf(slug);
@@ -190,12 +216,15 @@ export const models = Array.from(
 models.sort(
 	(a, b) =>
 		a.pick - b.pick ||
-		Number(b.configs[0].tested) - Number(a.configs[0].tested) ||
+		Number(isTestedStatus(b.configs[0].reportStatus)) -
+			Number(isTestedStatus(a.configs[0].reportStatus)) ||
 		b.released.localeCompare(a.released) ||
 		a.name.localeCompare(b.name, 'en', { numeric: true })
 );
 export const configurations = models.flatMap((entry) => entry.configs);
-export const testedCount = configurations.filter((config) => isTestedStatus(config.status)).length;
+export const testedCount = configurations.filter((config) =>
+	isTestedStatus(config.reportStatus)
+).length;
 
 // Keep the original guide default when following a saved link without ?model=.
 export function defaultConfig(entry: Model) {

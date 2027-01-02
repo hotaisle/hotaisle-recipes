@@ -265,10 +265,16 @@ describe('Recipe history view', () => {
 			data.comparisons = [{ label: 'Two builds', source, gpu: '2 × MI300X' }];
 			await reply(0, data);
 			const previous = `https://modelscope.cn/models/org/previous/files?Revision=${source.revision}`;
-			const links = panel.querySelectorAll<HTMLAnchorElement>('li a');
+			const links = panel.querySelectorAll<HTMLAnchorElement>('li a[data-event="source"]');
 			expect(Array.from(links, (link) => link.href)).toEqual([
 				previous,
 				`${recipe.value}/tree/${current.revision}`,
+			]);
+			const terms = panel.querySelectorAll<HTMLAnchorElement>('li a.docs-help');
+			expect(Array.from(terms, (link) => link.getAttribute('href'))).toEqual([
+				'/docs/glossary#batch',
+				'/docs/glossary#tps',
+				'/docs/glossary#cost',
 			]);
 			const match = panel.querySelector<HTMLAnchorElement>('#fit-history-comparisons a');
 			expect(match?.href).toBe(previous);
@@ -288,7 +294,10 @@ describe('Recipe history view', () => {
 			data.events = hashes.map((revision) => ({ ...data.events[0], revision }));
 			await reply(0, data);
 			expect(
-				Array.from(panel.querySelectorAll<HTMLAnchorElement>('li a'), (link) => link.href)
+				Array.from(
+					panel.querySelectorAll<HTMLAnchorElement>('li a[data-event="source"]'),
+					(link) => link.href
+				)
 			).toEqual(hashes.map((hash) => `${recipe.value}/tree/${hash}`));
 		} finally {
 			await site.happyDOM.close();

@@ -1,0 +1,71 @@
+---
+import Layout from '@/layouts/Layout.astro';
+import '@/styles/docs.css';
+
+interface Props {
+	description: string;
+	sections?: { id: string; title: string }[];
+	title: string;
+}
+
+const { title, description, sections } = Astro.props;
+const links = [
+	{ href: '/docs', label: 'Overview' },
+	{ href: '/docs/glossary', label: 'Glossary' },
+	{ href: '/docs/settings', label: 'Inference settings' },
+];
+---
+<Layout title={title} description={description} article>
+  <div class="wrap docs">
+    <div class="docs-index">
+      <nav aria-label="Documentation">
+        {links.map(({ href, label }) => (
+          <a href={href} data-event="docs" aria-current={Astro.url.pathname === href ? 'page' : undefined}>{label}</a>
+        ))}
+      </nav>
+      {sections && <nav class="docs-sections" aria-label="On this page">
+        {sections.map(({ id, title }) => <a href={`#${id}`}>{title}</a>)}
+      </nav>}
+    </div>
+    <article class="docs-content">
+      <slot />
+    </article>
+  </div>
+</Layout>
+
+<script>
+  const nav = document.querySelector<HTMLElement>('.docs-sections');
+  if (nav) {
+    const items = Array.from(nav.querySelectorAll('a'), link => ({
+      link,
+      section: document.getElementById(link.hash.slice(1))!.closest('section')!,
+    }));
+    let current: HTMLAnchorElement | undefined;
+    function syncSection() {
+      const atEnd = window.scrollY > 0 && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1;
+      const item = atEnd
+        ? items.findLast(({ section }) => !section.hidden)
+        : items.find(({ section }) => !section.hidden && section.getBoundingClientRect().bottom > 32);
+      if (item?.link === current) return;
+      current?.removeAttribute('aria-current');
+      current = item?.link;
+      current?.setAttribute('aria-current', 'location');
+      if (current) {
+        const index = current.closest<HTMLElement>('.docs-index')!;
+        const { top, bottom } = current.getBoundingClientRect();
+        const bounds = index.getBoundingClientRect();
+        if (top < bounds.top) index.scrollTop += top - bounds.top;
+        else if (bottom > bounds.bottom) index.scrollTop += bottom - bounds.bottom;
+      }
+    }
+    // Observe entire sections, not just headings: a deep link can skip the heading entirely.
+    const observer = new IntersectionObserver(syncSection, { rootMargin: '-32px 0px 0px' });
+    const resize = new ResizeObserver(syncSection);
+    for (const { section } of items) {
+      observer.observe(section);
+      resize.observe(section);
+    }
+    document.addEventListener('scrollend', syncSection);
+    syncSection();
+  }
+</script>

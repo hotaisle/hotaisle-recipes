@@ -12,8 +12,10 @@ import {
 } from 'lucide-react';
 import type { Configuration, Model } from '@/catalog.ts';
 import { defaultConfig, models } from '@/catalog.ts';
+import BestRecipe from '@/components/BestRecipe.astro';
 import Command from '@/components/Command.astro';
 import Configurator from '@/components/Configurator.astro';
+import EngineComparison from '@/components/EngineComparison.astro';
 import Integrity from '@/components/Integrity.astro';
 import { LaunchCommands, ModelFit, StrategyControls } from '@/components/ModelFit.tsx';
 import Prompts from '@/components/Prompts.astro';
@@ -21,6 +23,7 @@ import Publisher from '@/components/Publisher.astro';
 import QwenStudy from '@/components/QwenStudy.astro';
 import Timeline from '@/components/Timeline.astro';
 import Layout from '@/layouts/Layout.astro';
+import { runLabel as executionLabel } from '@/lib/executions.ts';
 import { isTestedStatus } from '@/lib/fit-search.ts';
 import { TOOL_LABELS } from '@/lib/fit-tools.ts';
 import { mi300xRental } from '@/lib/model-fit.ts';
@@ -53,6 +56,7 @@ const { model, config } = Astro.props;
 const { checkpoint, configs } = model;
 const { choice, id, hardware, engine, recipe, tested, path, history, current, nightly } = config;
 const { gpu: gpus, nodes } = hardware;
+const { best, comparison } = config;
 const twoServerStudy = history?.events.some((event) => event.studyRun);
 const warning = !nightly && launchWarning(recipe);
 const info = await manifest(config);
@@ -105,7 +109,10 @@ function configLabel(candidate: Configuration) {
 const adjustable = recipe && playgroundBase(recipe);
 const source = recipe?.source ?? (choice.live ? choice.value : checkpointUrl(checkpoint));
 const manual = steps.filter((s) => s.manual);
-const runLabel = steps.length > 1 ? 'Run with an agent' : 'Inspect with an agent';
+const alternate = best && !info.bestExecution?.matchesPublishedLaunch;
+const actionLabel = steps.length > 1 ? 'Run with an agent' : 'Inspect with an agent';
+const runLabel =
+	alternate && recipe ? `Published ${engine} ${recipe.launchVersion ?? ''} launch` : actionLabel;
 ---
 <Layout {...modelMetadata(config)} canonical={path} selection={id} article={Boolean(recipe)}>
   <article class="wrap detail" data-model={model.slug} data-selection={id}>
@@ -161,8 +168,8 @@ const runLabel = steps.length > 1 ? 'Run with an agent' : 'Inspect with an agent
               : <a class="choice" href={target.path} data-event="engine">{name}</a>)}</div>}
         </section>}
         {nodes > 1 && variants.length === 1 ? (
-          <section class="published-setting"><h3>Launch instructions</h3>
-            <span class="fixed-choice">{choice.resultsOnly ? 'Benchmark results only' : choice.live ? 'Publisher import · Inspect only' : 'Hot Aisle recipe'}</span>
+          <section class="published-setting"><h3>{best ? 'Best recorded run' : 'Launch instructions'}</h3>
+            <span class="fixed-choice">{best ? `${executionLabel(best.event)} · ${best.event.build}` : choice.resultsOnly ? 'Benchmark results only' : choice.live ? 'Publisher recipe' : 'Hot Aisle recipe'}</span>
           </section>
         ) : <section class="published-setting"><h3>Configuration</h3>
           {variants.length === 1 ? <span class="fixed-choice">{configLabel(config)}</span> :
@@ -182,6 +189,7 @@ const runLabel = steps.length > 1 ? 'Run with an agent' : 'Inspect with an agent
           <button type="button" role="tab" id="tab-history" aria-selected="false" aria-controls="history" data-event="history"><History aria-hidden="true" size={18}/> History <span>{history?.events.length ?? 0}</span></button>
         </div>
         <section id="details" class="pane" role="tabpanel" aria-labelledby="tab-details" tabindex="0">
+          {best && info.bestExecution && <BestRecipe best={best} record={info.bestExecution} comparison={comparison}/>}
           {adjustable && <>
             <div class="model-controls"><StrategyControls base={adjustable}/></div>
             <div id="custom-launch" data-guide={info.url} hidden>
@@ -192,15 +200,13 @@ const runLabel = steps.length > 1 ? 'Run with an agent' : 'Inspect with an agent
             </div>
           </>}
           <div id="published-launch">
-          <div class="heading-row"><h2>{runLabel}</h2><span class="status" data-tested={isTestedStatus(config.status)}><CircleCheck size={16} aria-hidden="true"/>{config.status}</span></div>
-          {tested && current && <p class="evidence">We tested this build on {current.gpu}{current.bareMetal == null ? '' : current.bareMetal ? ' (bare metal)' : ' (VM)'}{current.measuredAt && ` on ${runDate(current.measuredAt)}`}. <a href="?tab=history" data-event="history">See results</a></p>}
+          <div class="heading-row"><h2>{runLabel}</h2>{!best && <span class="status" data-tested={isTestedStatus(config.status)}><CircleCheck size={16} aria-hidden="true"/>{config.status}</span>}</div>
+          {alternate && recipe && <p class="evidence">The commands below use a different configuration from {executionLabel(best.event)}. {tested ? 'We also tested this launch.' : 'The rate above does not apply to this launch.'}</p>}
+          {alternate && !recipe && <p class="evidence">We recorded the settings for {executionLabel(best.event)}, but there’s no reviewed launch command for that run.{choice.live && ' The publisher’s commands below are separate.'}</p>}
+          {!best && tested && current && <p class="evidence">We tested this build on {current.gpu}{current.bareMetal == null ? '' : current.bareMetal ? ' (bare metal)' : ' (VM)'}{current.measuredAt && ` on ${runDate(current.measuredAt)}`}. <a href="?tab=history" data-event="history">See results</a></p>}
           {nightly && <p class="evidence">{nightly.description} <a href="?tab=history" data-event="history">See results</a></p>}
-          {twoServerStudy && <p class="evidence">
-            {choice.resultsOnly ? 'We tested a patched ATOM build. There’s no reviewed launch command for it.' : `We measured ${engine} with different launch settings.`}
-            {' '}<a href="?tab=history#two-servers" data-event="history">See {engine} results and failed attempts</a>
-          </p>}
           {config.blockedReason && <p class="caution">{config.blockedReason}</p>}
-          {!recipe && !config.blockedReason && !choice.resultsOnly && <p class="explain">{choice.live ? 'The commands below come from the publisher. Review them before renting a machine.' : choice.lookup ? 'We check the published weight files. File size alone doesn’t tell us how much GPU memory you’ll need.' : 'Choose an engine and a workload below to estimate memory use and rental cost.'}</p>}
+          {!recipe && !best && !config.blockedReason && !choice.resultsOnly && <p class="explain">{choice.live ? 'The commands below come from the publisher. Review them before renting a machine.' : choice.lookup ? 'We check the published weight files. File size alone doesn’t tell us how much GPU memory you’ll need.' : 'Choose an engine and a workload below to estimate memory use and rental cost.'}</p>}
           {warning && <p class="caution">{warning}</p>}
           {recipe?.trustRemoteCode && <p class="caution">
             {PUBLISHER_CODE} <a class="inline-link" href={info.revisionHref} data-event="source">Review the files for this version</a> before you rent or start the model. <a class="inline-link" href="/security#publisher-code" data-event="inspect">What to check</a>
@@ -230,6 +236,7 @@ const runLabel = steps.length > 1 ? 'Run with an agent' : 'Inspect with an agent
           <div class="related"><a class="quiet" href={source} data-event="source">Upstream source <ExternalLink size={14} aria-hidden="true"/></a></div>
         </section>
         <section id="history" class="pane" role="tabpanel" aria-labelledby="tab-history" tabindex="0">
+          {comparison && <EngineComparison comparison={comparison}/>}
           {twoServerStudy && <QwenStudy config={config}/>}
           <Timeline config={config}/>
         </section>

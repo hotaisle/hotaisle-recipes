@@ -103,6 +103,12 @@ export interface ValidationResult {
 	task: string;
 }
 
+interface SampleFile {
+	bytes: number;
+	path: string;
+	sha256: string;
+}
+
 export interface ReplaySample {
 	points: {
 		at: string;
@@ -152,6 +158,7 @@ export interface HistoryEvent {
 	modelScope?: true;
 	precision?: string;
 	previousWeights?: RevisionSource;
+	rawSamples?: SampleFile;
 	revision: string;
 	sample?: ReplaySample;
 	status:
@@ -164,7 +171,7 @@ export interface HistoryEvent {
 		| 'unavailable'
 		| 'untested';
 	streaming?: StreamingMeasurement;
-	studyRun?: { id: string; samples?: { path: string; bytes: number; sha256: string } };
+	studyRun?: { id: string; samples?: SampleFile };
 	supplemental?: boolean;
 	sustained?: {
 		protocol: 'stream' | 'nonstream';
@@ -178,6 +185,18 @@ export interface HistoryEvent {
 	workload?: string;
 	// Opaque identity: distinct test inputs can share the same public workload label.
 	workloadId?: string;
+}
+
+// A planned chat check isn't evidence that the server answered a request.
+export function workloadDescription({ workload, validation, status }: HistoryEvent) {
+	if (workload === validation?.task || (status === 'failed' && workload === 'Chat')) {
+		return;
+	}
+	return workload;
+}
+
+export function validationTitle({ task }: ValidationResult) {
+	return task === 'Chat' ? 'Chat API checks' : task;
 }
 
 // Imported llama.cpp runs include the file format; the launch command records just the quantization.

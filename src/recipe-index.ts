@@ -51,7 +51,7 @@ interface RecipeIndex {
 }
 
 export async function selection(config: Configuration) {
-	const { choice, id, engine, label, status, blockedReason } = config;
+	const { choice, id, engine, label, reportStatus, blockedReason } = config;
 	const files = await manifest(config);
 	const { url, path, sha256 } = files;
 	const manifestUrl = origin + path;
@@ -76,7 +76,7 @@ export async function selection(config: Configuration) {
 		nodes: config.hardware.gpu ? config.hardware.nodes : undefined,
 		engine,
 		description: label,
-		status,
+		status: reportStatus,
 		access,
 		url,
 		markdown: `${origin}/recipes/${id}.md`,

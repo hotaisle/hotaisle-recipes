@@ -25,7 +25,14 @@ const aliases = new Map(models.map((model) => [model.path, defaultConfig(model).
 const demos = ['/private-inference', ...RECIPES.map(recipePath)];
 const tinygrad = '/training/tinygrad';
 const trainingPaths = ['', '/1', '/2', '/4', '/4-of-8'].map((suffix) => tinygrad + suffix);
-const guides = ['security', 'import', 'models/trellis-3'] as const;
+const guides = [
+	'security',
+	'import',
+	'models/trellis-3',
+	'docs',
+	'docs/glossary',
+	'docs/settings',
+] as const;
 const contributorGuides = ['AGENTS.md', 'docs/inference-benchmarks.md'];
 const contributorUrls = [repository, ...contributorGuides.map((path) => `${origin}/${path}`)];
 function verifyContributorLinks(document: string, path: string) {

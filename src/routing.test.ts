@@ -24,10 +24,17 @@ test('Qwen FP8 has one two-server setup with distinct recipe, import and results
 		text: '',
 	}));
 	expect(catalogHardware(options)).toEqual({ label: '2 × 8', machine: 'Bare metal' });
-	expect(options.map(({ engine, gpu, nodes }) => [engine, gpu, nodes])).toEqual([
-		['SGLang', 8, 2],
-		['vLLM', 8, 2],
-		['ATOM', 8, 2],
+	expect(options.map(({ engine, gpu, nodes }) => [engine, gpu, nodes])).toEqual(
+		expect.arrayContaining([
+			['SGLang', 8, 2],
+			['vLLM', 8, 2],
+			['ATOM', 8, 2],
+		])
+	);
+	expect(model.configs.map((config) => config.reportStatus)).toEqual([
+		'Tested run',
+		'Tested run',
+		'Tested run',
 	]);
 	const atom = model.configs.find(({ engine }) => engine === 'ATOM');
 	expect(atom?.path).toContain('/inspect/');

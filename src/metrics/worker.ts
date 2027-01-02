@@ -228,7 +228,7 @@ function counters(event: Metric) {
 		return [];
 	}
 	const metrics: string[] = [];
-	if (event.type === 'view' && event.page !== '/security') {
+	if (event.type === 'view' && event.page !== '/security' && event.id !== 'docs') {
 		metrics.push('view');
 	}
 	if (event.start) {

@@ -1,0 +1,109 @@
+---
+import type { HistoryEvent } from '@/lib/fit-history.ts';
+import { metricHelp } from '@/lib/metric-help.ts';
+import type { BenchmarkReplay } from '@/lib/serving-recipes.ts';
+import { formatThroughput } from '@/lib/serving-recipes.ts';
+import { publishedPoints } from '@/worker/inferencex.ts';
+import '@/styles/benchmark-table.css';
+
+interface Props {
+	event: HistoryEvent;
+	id: string;
+	replay: BenchmarkReplay;
+}
+const { id, event, replay } = Astro.props;
+const { sample } = event;
+const fixed = replay.task === 'fixed-seq-len';
+const percentile = fixed ? 'Median' : 'p90';
+const difference = new Intl.NumberFormat('en-US', {
+	style: 'percent',
+	signDisplay: 'exceptZero',
+	maximumFractionDigits: 1,
+});
+const rows =
+	sample?.task === replay.task
+		? sample.points.flatMap((local) => {
+				const ref = publishedPoints.get(`${id}:${local.concurrency}`);
+				if (!ref) {
+					return [];
+				}
+				const { evidence, metrics } = ref;
+				if (
+					event.checkpoint !== evidence.model ||
+					event.engine.toLowerCase() !== evidence.framework ||
+					event.gpu !== `${evidence.gpus} × MI300X` ||
+					event.precision?.toLowerCase() !== evidence.precision ||
+					(evidence.modelRevision && event.revision !== evidence.modelRevision)
+				) {
+					return [];
+				}
+				const metric = (name: string) => {
+					const value = metrics.find((item) => item.name === name)?.value;
+					if (value === undefined) {
+						throw new Error(
+							`Missing ${name} for InferenceX result ${evidence.resultId}`
+						);
+					}
+					return value;
+				};
+				const prefix = fixed ? 'median' : 'p90';
+				const upstream = {
+					outputPerGpu: metric('outputThroughputPerGpu'),
+					totalPerGpu: metric('totalThroughputPerGpu'),
+					firstToken: metric(`${prefix}TimeToFirstToken`),
+					endToEnd: metric(`${prefix}EndToEndLatency`),
+				};
+				return [{ local, upstream, ref }];
+			})
+		: [];
+const [first] = rows;
+const stamp = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
+---
+{first && <section class="replay-comparison" aria-labelledby={`infx-${first.ref.evidence.resultId}`}>
+  <h3 id={`infx-${first.ref.evidence.resultId}`}>Hot Aisle vs. InferenceX</h3>
+  {fixed ? <p>Both tests used random prompts up to 8,192 input and 1,024 output tokens. We ran one burst per load after warm-up. InferenceX didn’t pin the model revision, so the differences below are observations, not a controlled speedup.</p> :
+    <p><strong>Different workloads.</strong> We sent one coding turn per request and verified draft tokens. InferenceX ran full AgentX sessions for an hour with simulated draft acceptance. Equal counts don’t mean equal work. Our times can include compilation.</p>}
+  <div class="benchmark-table benchmark-batches" role="region" aria-label="Output throughput by source" tabindex="0">
+    <table>
+      <caption><a {...metricHelp('tps')}>Output tokens/s</a> per GPU · {event.gpu} · {event.engine} {event.build} · {event.precision}</caption>
+      <thead><tr><th scope="col">{fixed ? 'Requests' : 'Count'}</th><th scope="col">Hot Aisle{!fixed && <small>Requests</small>}</th><th scope="col">InferenceX{!fixed && <small>Session trees</small>}</th>{fixed && <th scope="col">Difference</th>}</tr></thead>
+      <tbody>{rows.map(({local, upstream, ref}) => <tr>
+        <th scope="row">{local.concurrency}</th>
+        <td>{formatThroughput(local.outputPerGpu)}</td>
+        <td><a class="inline-link" href={ref.url} data-event="source" target="_blank" rel="noopener" aria-label={`InferenceX: ${formatThroughput(upstream.outputPerGpu)} output tokens/s per GPU at ${local.concurrency} ${replay.unit}. View result ${ref.evidence.resultId}.`}>{formatThroughput(upstream.outputPerGpu)}</a></td>
+        {fixed && <td>{difference.format(local.outputPerGpu / upstream.outputPerGpu - 1)}</td>}
+      </tr>)}</tbody>
+    </table>
+  </div>
+  <p class="sources">
+    <span><a class="inline-link" download href={`/recipe-history/${id}.json`}>Hot Aisle data</a> · {stamp.format(Date.parse(first.local.at))} UTC</span>
+    <span><a class="inline-link" href={first.ref.evidence.benchmarkUrl} data-event="source" target="_blank" rel="noopener">InferenceX data</a> · {stamp.format(Date.parse(first.ref.measuredAt))}</span>
+  </p>
+  <details class="run-settings">
+    <summary>Latency and total throughput</summary>
+    <p>Total counts input and output tokens. {fixed ? 'Times are medians.' : 'Times are 90th percentiles. A request is one turn here, not a session tree.'}</p>
+    <div class="benchmark-table" role="region" aria-label="Latency and total throughput by source" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">{fixed ? 'Requests' : 'Count'}</th><th scope="col">Source</th><th scope="col">Total tok/s/GPU</th><th scope="col"><a {...metricHelp('ttft')}>{percentile} first token (s)</a></th><th scope="col">{percentile} end to end (s)</th></tr></thead>
+        {rows.map(({local, upstream}) => <tbody>{[local, upstream].map((point) => <tr>
+          <th scope="row">{local.concurrency}</th><th scope="row">{point === local ? 'Hot Aisle' : 'InferenceX'}</th>
+          <td>{formatThroughput(point.totalPerGpu)}</td><td>{point.firstToken.toFixed(3)}</td><td>{point.endToEnd.toFixed(3)}</td>
+        </tr>)}</tbody>)}
+      </table>
+    </div>
+  </details>
+</section>}
+<style>
+  section {
+    --hot-orange-contrast:var(--warm);--accent-foreground:var(--ink);--card:var(--panel);--card-foreground:var(--body);
+    --muted:var(--raised);--muted-foreground:var(--dim);--border:var(--rule);
+    padding-block:1rem;margin-bottom:1rem;border-bottom:1px solid var(--rule);font-size:.875rem;line-height:1.55;color:var(--dim);
+  }
+  h3 {font-size:1.05rem;color:var(--ink)}
+  strong,caption {color:var(--body)}
+  p,.benchmark-table {margin-top:.5rem}
+  caption {text-align:left;padding:.6rem .75rem;background:var(--panel);font-weight:550}
+  small {display:block;font-weight:400;font-size:.8rem}
+  .sources {display:flex;flex-wrap:wrap;gap:.25rem 1.25rem;font-size:.8rem}
+  .sources span {white-space:nowrap}
+</style>

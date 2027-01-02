@@ -1,0 +1,71 @@
+---
+import DocsSearch from '@/components/DocsSearch.astro';
+import Docs from '@/layouts/Docs.astro';
+import { settingGroups } from '@/lib/setting-help.ts';
+import { settingId } from '@/scripts/command-parameters.ts';
+
+const sections = settingGroups.map(({ name, id }) => ({ title: name, id }));
+const notes: Record<string, string> = {
+	vLLM: 'A dotted name such as --compilation-config.mode identifies a field inside a structured option. Use the syntax in the recipe for your version of vLLM.',
+	SGLang: 'Use the command for the selected strategy as a starting point. Changing the number of GPUs can also change which attention and expert kernels are available.',
+	'llama.cpp':
+		'Check whether the context is shared between parallel slots. A server with four slots and an 8,192-token context pool may have only 2,048 tokens per slot.',
+	ATOM: 'These options refer to the ATOM build used in the two-server Qwen study. The linked source shows the configuration at that revision.',
+	Runtime:
+		'The NCCL_ prefix also appears on AMD systems. RCCL supports many of the same variables, but a recorded value only tells you what the launcher requested. Check the transport and device choices in the logs.',
+	'Measured builds':
+		'These labels describe the software we tested. They are not command-line flags. A control uses the original code without the named change.',
+	'Generation checks':
+		'These are request and sampling settings, not server defaults. Hold them constant when comparing the time or memory needed to produce an image, video or audio clip.',
+};
+---
+<Docs
+  title="Inference settings"
+  description="Look up launch flags, environment variables and measured recipe settings for vLLM, SGLang, llama.cpp, ATOM and other inference tools."
+  sections={sections}
+>
+  <h1>Inference settings</h1>
+  <p>Look up a flag from a launch command or a label from a measured run. Each entry links to the engine documentation or the code behind the setting.</p>
+  <DocsSearch item="setting" placeholder="Try --max-model-len, SGLang cache or LoRA" />
+  <p id="settings-example">
+    <strong>How much can one request use?</strong> In vLLM, <a href="#vllm-max-model-len"><code>--max-model-len</code></a>
+    covers one prompt and reply. An 8,192-token limit leaves 2,192 tokens for the reply after a 6,000-token prompt.
+    <a href="#vllm-max-num-batched-tokens"><code>--max-num-batched-tokens</code></a> instead limits work across requests in a single scheduling step.
+    Raising it can speed up a batch without giving any request a longer context.
+  </p>
+  {settingGroups.map(({ id, name, settings }) => (
+    <section id={id} class="settings-group" aria-labelledby={`${id}-title`} tabindex="-1">
+      <h2 id={`${id}-title`}>{name}</h2>
+      {notes[name] && <p>{notes[name]}</p>}
+      <dl class="glossary-list settings-list">
+        {settings.map((setting) => {
+          const anchor = settingId(name, setting.name);
+          return (
+            <div id={anchor}>
+              <dt>
+                <a href={`#${anchor}`}><code>{setting.name}</code></a>
+                {setting.aliases?.length ? <span>{setting.aliases.join(' · ')}</span> : null}
+              </dt>
+              <dd>
+                {setting.description}
+                <a href={setting.source} aria-label={`Reference for ${name} ${setting.name}`} data-event="source">Reference</a>
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+    </section>
+  ))}
+</Docs>
+
+<style>
+  .settings-list dt span {
+    display: block;
+    color: var(--dim);
+    font-size: .875rem;
+    font-weight: 400;
+    margin-block-start: .35rem;
+  }
+  .settings-group h2 { scroll-margin-block-start: 1.5rem; }
+  .settings-list dt code { font: 600 .88rem/1.5 var(--mono); }
+</style>

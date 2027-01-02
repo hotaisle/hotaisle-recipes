@@ -1,5 +1,6 @@
 ---
 import Command from '@/components/Command.astro';
+import { metricHelp } from '@/lib/metric-help.ts';
 import {
 	resultNote,
 	scoreCells,
@@ -9,49 +10,86 @@ import {
 	upstreamSource,
 } from '@/lib/tinygrad-results.ts';
 import { origin } from '@/site.ts';
-import { experiment, historyPath, replicationNotes, replications } from '@/training.ts';
+import {
+	diagnosticPatch,
+	experiment,
+	historyPath,
+	originalRunner,
+	replicationNotes,
+	replications,
+	rocm721Patch,
+} from '@/training.ts';
 
 const groups = [
-	{ title: 'Hot Aisle · 8× MI300X', label: 'Trial', rows: replications, live: false },
-	{ title: 'Reported by geohot', label: 'Hardware', rows: snapshot.scores, live: true },
+	...replications.map(({ commit, scores }) => ({
+		title: `8× MI300X · ${commit.slice(0, 8)}`,
+		commit,
+		label: 'Trial',
+		rows: scores,
+		live: false,
+	})),
+	{
+		title: 'Latest results reported by geohot · PR #45',
+		commit: null,
+		label: 'Hardware',
+		rows: snapshot.scores,
+		live: true,
+	},
 ];
-const missed = replications.filter(({ status }) => status !== 'passed').length;
+const scoreTerms = ['seed', 'training-time', 'wall-time', 'canonical-loss', 'validation-loss'];
+const patch = `curl -qfsS --proto '=https' --max-time 60 -o rocm721.patch '${origin}${rocm721Patch.path}' &&
+printf '%s  rocm721.patch\\n' '${rocm721Patch.sha256}' | sha256sum -c -`;
 const download = `curl -qfsS --proto '=https' --max-time 60 -o experiment.sh '${origin}${experiment.path}'`;
 const verify = `printf '%s  experiment.sh\\n' '${experiment.sha256}' | sha256sum -c -`;
+const original = `curl -qfsS --proto '=https' --max-time 60 -o original.sh '${origin}${originalRunner.path}' &&
+printf '%s  original.sh\\n' '${originalRunner.sha256}' | sha256sum -c -`;
 ---
 <section aria-labelledby="upstream" class="replication">
   <h2 id="upstream">Replicating tinygrad PR #45</h2>
-  <p>We ran commit <a href="https://git.tinygrad.win/geohot/tinygrad/commit/1cb29ec5a42afe9e356663d7e61f5efb81e6e401" data-event="source">1cb29ec5</a> for 1,142 steps on eight MI300Xs with 750 W power limits. {missed} of {replications.length} runs missed the canonical loss target of 3.2800. All used the full 10,485,760-token validation split.</p>
-  <p>Training excludes warmup and validation. Python wall time includes both. Lower is better for times and losses.</p>
-  {groups.map(({ title, label, rows, live }) => <>
-    <h3>{title}</h3>
+  <p>We trained for 1,142 steps on eight MI300Xs at 750 W per GPU. To pass, a run must reach a <a {...metricHelp('canonical-loss')}>canonical loss</a> of 3.2800 or lower on all 10,485,760 validation tokens.</p>
+  <p>Compare each linked Hot Aisle trial with geohot’s result for the same seed and commit. Training excludes warm-up and validation. Python wall time includes both. Lower is better for all four measurements.</p>
+  {groups.map(({ title, commit, label, rows, live }) => <>
+    <h3>{commit ? <a href={`https://git.tinygrad.win/geohot/tinygrad/commit/${commit}`} data-event="source">{title}</a> : title}</h3>
+    {commit === replications[0].commit && <p>This revision changed the optimizer and GPU kernels, doubled the n-gram vocabulary and increased the long evaluation window from 8,192 to 16,384 tokens. Treat it as a different workload.</p>}
+    {commit === replications[0].commit && <p>Both seeds met the 3.2800 canonical loss target. Training took 0.43 seconds longer than reported for seed 1234 and 0.27 seconds longer for seed 42. The full Python processes took about 319–320 seconds here versus 171–178 seconds upstream. We ran each seed once with a cold compiler cache. The PR doesn’t establish that its cache started in the same state.</p>}
+    {commit === replications[1].commit && <p>With ROCm 7.2.1, seed 1234 passed in 29.65 seconds, down from 35.30 seconds on the earlier cold run that missed the target. Seed 42 finished but missed by 0.0003. The original cold and warm trials used ROCm 10.0.</p>}
     <div class="benchmark-table" role="region" aria-label={title} tabindex="0">
       <table>
-        <thead><tr>{[label, ...scoreLabels].map(column => <th scope="col">{column}</th>)}</tr></thead>
+        <thead><tr><th scope="col">{label}</th>{scoreLabels.map((column, index) => <th scope="col"><a {...metricHelp(scoreTerms[index])}>{column}</a></th>)}</tr></thead>
         <tbody data-upstream-scores={live || undefined}>
           {rows.map(row => {
             const [name, ...values] = scoreCells(row);
-            return <tr><th scope="row">{'samples' in row ? <a href={row.samples} download title="Download GPU samples (JSON.gz)">{name}</a> : name}</th>{values.map((value, index) => <td data-label={scoreLabels[index]}>{value}</td>)}</tr>;
+            return <tr><th scope="row">{'samples' in row && row.samples ? <a href={row.samples} download title={`Download GPU samples for ${name}, seed ${row.seed} (JSON.gz)`}>{name}</a> : name}</th>{values.map((value, index) => <td data-label={scoreLabels[index]}>{value}</td>)}</tr>;
           })}
         </tbody>
       </table>
     </div>
   </>)}
   <p class="source"><a href={upstreamSource} data-event="source">Upstream PR</a> · <span data-upstream-note>{resultNote(snapshot)}</span> <a href={upstreamFeed}>Live JSON</a></p>
-  <h3>What the cache changed</h3>
-  <p>With seed 1234, reusing the compiler cache cut Python wall time by 146.47 seconds (39%). Training changed by just 0.04 seconds. Neither run reached the loss target. Both cold runs spent only 0.05 seconds waiting for prefetched data during training.</p>
-  <p>With a fresh cache, swapping only the compiler library and its dependencies for ROCm 10.2 reduced training time by 0.52 seconds in one trial. Canonical loss increased from 3.3058 to 3.3076. The gap to geohot’s results remains unexplained.</p>
-  <p>Each cold seed produced 1,651 HIP cache entries tagged for gfx942, including FP8 matrix and xGMI kernels. Cache entries show what compiled, not how much GPU time each kernel used. <a href="#attempts">See the run logs</a> or download the <a href={historyPath} download>timings and compiler indexes</a>.</p>
+  <p class="source">We check the PR hourly until it closes. Only this last table follows the PR. The comparisons above keep the scores reported for each tested commit.</p>
+  <h3>What changed with ROCm 7.2.1</h3>
+  <p>We started each seed with an empty compiler cache. The runner verified <a {...metricHelp('hip')}>HIP</a> 7.2.53211-e1a6bc5663, AMD clang 22.0.0git (roc-7.2.1) and tinygrad’s in-process HIPCompiler with <code>DEV=AMD</code>. The first server had 104 logical CPUs and the second had 64. The host kernel also changed, so this does not isolate the effect of the compiler.</p>
+  <h3>Earlier cache and compiler trials</h3>
+  <p>With seed 1234, reusing the <a {...metricHelp('warm-cache')}>compiler cache</a> cut Python wall time by 146.47 seconds (39%). Training changed by just 0.04 seconds. Neither run reached the loss target.</p>
+  <p>Starting with a fresh cache and swapping only <a {...metricHelp('comgr')}>COMGR</a> and its dependencies for ROCm 10.2 reduced training time by 0.52 seconds in one trial. Canonical loss increased from 3.3058 to 3.3076.</p>
+  <p>The <a {...metricHelp('gfx942')}>gfx942</a> compiler indexes include <a {...metricHelp('fp8')}>FP8</a> matrix and <a {...metricHelp('xgmi')}>xGMI</a> kernels. They show what compiled, not how much GPU time each kernel used. <a href="#attempts">See the run logs</a> or download the <a href={historyPath} download>history and evidence links</a>.</p>
   <details>
     <summary>Reproduce the 1,142-step runs</summary>
     <p>Use a non-root Docker account in an empty private directory on an idle eight-GPU server. Check the hash, inspect the script and confirm the rental before training.</p>
+    <h3>bdcf5c1a · ROCm 7.2.1</h3>
+    <p>The runner uses <code>dpkg-deb</code> to extract pinned packages into a private directory without changing the host installation. It starts each seed with a fresh compiler cache.</p>
     <Command title="Download the pinned experiment" id="pr45-download" code={download}/>
     <Command title="Verify the runner" id="pr45-check" code={verify}/>
     <Command title="Train with seed 1234" id="pr45-run" code="bash experiment.sh 1234"/>
-    <p>For the other seed use <code>42</code> instead. To reuse verified inputs, set <code>TINYGRAD_INPUTS</code> to your first run directory. From each printed directory run <code>bash /path/to/experiment.sh --verify 1234</code> with the matching seed. A loss above target returns a nonzero exit status. Save both logs before ending the rental.</p>
-    <p>For diagnostics, apply the linked patch to a copy of the verified runner and set <code>TRIAL=warm</code> or <code>TRIAL=comgr102</code> with seed 1234. The warm run requires your own trusted compiler cache from the first cold trial. Never use a downloaded cache. The compiler trial requires the exact hash-checked host libraries.</p>
+    <p>For seed 42, run <code>bash experiment.sh 42</code>. To reuse verified inputs from the same revision, set <code>TINYGRAD_INPUTS</code> to your first run directory. From each printed directory run <code>bash /path/to/experiment.sh --verify 1234</code> with the matching seed. A loss above target returns a nonzero exit status. Save both logs before ending the rental.</p>
+    <h3>1cb29ec5 · earlier experiments</h3>
+    <Command title="Download and verify the original runner" id="pr45-original" code={original}/>
+    <p>For the ROCm 10.0 baseline, run <code>bash original.sh 1234</code>. For the 7.2.1 retry, inspect the <a href={rocm721Patch.path} download>patch</a> before applying it to the original runner only.</p>
+    <Command title="Download and verify the ROCm 7.2.1 patch" id="pr45-patch" code={patch}/>
+    <Command title="Apply to a fresh copy and train with seed 1234" id="pr45-retry" code="patch -o retry.sh original.sh < rocm721.patch && bash retry.sh 1234"/>
+    <p>Repeat with seed 42. Verify with the same script you used to launch. For the earlier diagnostics, apply the <a href={diagnosticPatch.path} download>cache and compiler patch</a> to an unmodified copy of <code>original.sh</code> and set <code>TRIAL=warm</code> or <code>TRIAL=comgr102</code> with seed 1234. The warm run requires your own trusted compiler cache from the first cold trial. Never use a downloaded cache. The compiler trial requires the exact hash-checked host libraries.</p>
     <p>{replicationNotes}</p>
-    <p><a href={historyPath} download>All attempts and timings (JSON)</a> · <a href="/recipe-history/tinygrad-1cb29ec5/cache-compiler.patch" download>Diagnostic patch</a></p>
+    <p><a href={historyPath} download>All attempts and timings (JSON)</a></p>
   </details>
 </section>
 <style>
@@ -59,7 +97,7 @@ const verify = `printf '%s  experiment.sh\\n' '${experiment.sha256}' | sha256sum
   .replication :is(p,h3,details) {margin-block:.8rem}
   .replication :is(p,summary) {font-size:.9rem;line-height:1.55}
   .replication p {color:var(--dim)}
-  .replication a {color:var(--warm);text-decoration:underline;text-underline-offset:.22em}
+  .replication a:not(.docs-help) {color:var(--warm);text-decoration:underline;text-underline-offset:.22em}
   .replication summary {color:var(--warm);padding-block:.5rem}
   .replication h3 {margin-top:1.25rem;font-size:1rem}
   .replication .source {font-size:.8rem}

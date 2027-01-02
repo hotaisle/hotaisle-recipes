@@ -15,6 +15,10 @@ const DESCRIPTIONS: Record<Tool, Dictionary> = {
 			'Loads the GGUF model from the read-only mount. For a split model, name the first shard and keep all shards in the same directory.',
 		'--alias':
 			'Sets the model ID for OpenAI-compatible requests, including the verification command.',
+		'--lora':
+			'Loads a LoRA adapter over the base model. Match the adapter to the checkpoint it was trained on; the base file alone does not include the fine-tune.',
+		'--lora-scaled':
+			'Sets how strongly the adapter changes the base model. A scale of 1 applies the trained update at its original strength; changing it can alter answer quality.',
 		'--host':
 			'Listens on the container network so Docker can forward the host’s loopback port.',
 		'--port': 'Chooses the HTTP port inside the container. Docker maps it to localhost.',
@@ -66,8 +70,31 @@ const DESCRIPTIONS: Record<Tool, Dictionary> = {
 		'--seed':
 			'Sets the random seed for both stages of generation. Change it to try another take with the same prompt.',
 	},
-	SGLang: sglang,
-	vLLM: vllm,
+	SGLang: {
+		...sglang,
+		'--mamba-ssm-dtype':
+			'Sets the precision of recurrent state in the Mamba cache. FP32 uses twice the space of BF16, but can reduce rounding error across a long sequence.',
+		SGLANG_ENABLE_WAR_BARRIER:
+			'Waits for reads to finish before a kernel overwrites their buffers. This synchronization can reduce overlap, but removing it can corrupt results.',
+		SGLANG_ENABLE_GDN_DECODE_FUSED_PROJ_CONV:
+			'Fuses projection and convolution during Gated DeltaNet decoding. It saves a kernel launch when the installed backend supports this path.',
+		SGLANG_SET_CPU_AFFINITY:
+			'Pins workers to CPU cores. Local cores can reduce traffic across CPU sockets, but the mapping must match the machine.',
+	},
+	vLLM: {
+		...vllm,
+		'--model-loader-extra-config.enable_weights_track':
+			'Tracks weights during loading to help identify missing parameters. It adds bookkeeping during startup, not during token generation.',
+		'--model-loader-extra-config.num_threads':
+			'Sets the number of weight-loading threads. More threads can shorten startup until storage bandwidth or host memory becomes the bottleneck.',
+		'--speculative-config.enable_adaptive_verification':
+			'Lets the verifier vary how much draft work to check. A shorter verification pass wastes less work when draft tokens are often rejected.',
+		'--prefix-match-unit':
+			'Sets the token interval between possible prefix-cache hits. Smaller intervals reuse shorter common prefixes but require more cache keys.',
+		'--enable-mamba-shared-prefix-checkpoint':
+			'Saves recurrent state where another request resumes from a shared prefix. This can avoid recomputation at the cost of additional cached states.',
+		AITER_ONLINE_TUNE: sglang.AITER_ONLINE_TUNE,
+	},
 	'SGLang Router': {
 		'--model-id':
 			'Names the model the router advertises at /v1/models. Use the same name as the workers and send it in the model field of API requests.',
@@ -221,8 +248,6 @@ const PARAMETER = /^'?(?<name>--?[A-Za-z][\w.-]*\+?(?=[=)]|$)|[A-Z][A-Z0-9_]*(?=
 const CLEANUP_OPTION = /^'rm (?<name>-[a-z]+)\b/u;
 const DEVICE_LOOKUP = /\$\((?:id|stat) (?<flag>-[ugc])\b/gu;
 const RANK = /^--node[-_]rank[ =]\d+\b/u;
-const MODEL =
-	'The Hugging Face repository to load. It selects the model weights and configuration; the revision pins which version is downloaded.';
 
 function canonicalName(tool: Tool, name: string) {
 	if (!name.startsWith('-')) {
@@ -237,21 +262,60 @@ function canonicalName(tool: Tool, name: string) {
 	);
 }
 
-// Keep the reference text out of the initial calculator bundle. A pending
-// lookup owns only its original hint, even if the user switches recipes.
-async function describeOption(
-	tool: Tool,
-	key: string,
-	detail: HTMLElement,
-	link: HTMLAnchorElement
-) {
+const OPTION_PREFIX = /^--?/u;
+
+export function settingId(group: string, name: string) {
+	const slug = group.toLowerCase().replaceAll(/[ .]+/gu, '-');
+	return `${slug}-${name.replace(OPTION_PREFIX, '').replaceAll(' ', '-')}`;
+}
+
+function optionInfo(tool: Tool, key: string, fallback?: Dictionary) {
 	const index = INDEX[tool];
 	const opposite = index?.opposites[key];
 	const primary = opposite ?? key;
 	const curated = DESCRIPTIONS[tool][key];
-	let description = curated ?? DESCRIPTIONS[tool][primary];
-	link.hidden = true;
-	if (!description && key.startsWith('-') && (tool === 'SGLang' || tool === 'vLLM')) {
+	const text = curated ?? DESCRIPTIONS[tool][primary] ?? fallback?.[primary];
+	if (!text) {
+		return;
+	}
+	const notice = index?.deprecated[primary];
+	const effect =
+		opposite && !curated
+			? `Sets ${primary} to false. ${primary} is documented as: “${text}”`
+			: text;
+	return {
+		description: notice && !effect.startsWith(notice) ? `${notice}. ${effect}` : effect,
+		source: reference(tool, primary),
+	};
+}
+
+// The static reference includes the entire upstream index. The calculator
+// only loads those longer definitions for flags without a recipe explanation.
+export function commandSettings(tool: Tool, fallback: Dictionary = {}) {
+	const index = INDEX[tool];
+	const names = new Set([
+		...Object.keys(DESCRIPTIONS[tool]),
+		...Object.keys(fallback),
+		...Object.keys(index?.opposites ?? {}),
+	]);
+	const aliases = new Map<string, string[]>();
+	for (const [alias, key] of Object.entries({ ...EXTRA_ALIASES[tool], ...index?.aliases })) {
+		const labels = aliases.get(key) ?? [];
+		labels.push(alias);
+		aliases.set(key, labels);
+	}
+	return Array.from(names, (name) => {
+		const info = optionInfo(tool, name, fallback);
+		if (!info) {
+			throw new Error(`Missing ${tool} help for ${name}`);
+		}
+		return { ...info, name, aliases: aliases.get(name) ?? [] };
+	});
+}
+
+async function describeOption(tool: Tool, key: string, detail: HTMLElement) {
+	let info = optionInfo(tool, key);
+	if (!info && key.startsWith('-') && (tool === 'SGLang' || tool === 'vLLM')) {
 		detail.textContent = `Looking up ${tool} help…`;
 		detail.setAttribute('aria-busy', 'true');
 		try {
@@ -259,7 +323,7 @@ async function describeOption(
 				tool === 'SGLang'
 					? (await import('@/data/recipes/sglang-reference.json')).default
 					: (await import('@/data/recipes/vllm-reference.json')).default;
-			description = help[primary];
+			info = optionInfo(tool, key, help);
 		} catch {
 			detail.textContent = `Couldn’t load ${tool} help. Check the command help before running this option.`;
 			return;
@@ -267,18 +331,20 @@ async function describeOption(
 			detail.removeAttribute('aria-busy');
 		}
 	}
-	if (!description) {
+	if (!info) {
 		detail.textContent = `Not verified for this ${tool} build. Check the recipe’s required version and its command help before running it. The option may be new, renamed or specific to a custom build.`;
 		return;
 	}
-	link.href = reference(tool, primary);
-	link.hidden = false;
-	const notice = index?.deprecated[primary];
-	const effect =
-		opposite && !curated
-			? `Sets ${primary} to false. ${primary} is documented as: “${description}”`
-			: description;
-	detail.textContent = notice && !effect.startsWith(notice) ? `${notice}. ${effect}` : effect;
+	detail.textContent = info.description;
+	const docs = detail.ownerDocument.createElement('a');
+	docs.href = `/docs/settings#${settingId(tool, key)}`;
+	docs.textContent = 'Setting details';
+	const link = detail.ownerDocument.createElement('a');
+	link.href = info.source;
+	link.target = '_blank';
+	link.rel = 'noopener';
+	link.textContent = 'View reference';
+	detail.after(docs, link);
 }
 
 // Use viewport coordinates throughout: the popover is in the top layer, not
@@ -389,27 +455,19 @@ export function setupHint(trigger: HTMLElement, hint: HTMLElement) {
 
 function parameter(hints: HTMLElement, tool: Tool, name: string, text: string, model: boolean) {
 	const doc = hints.ownerDocument;
-	const key = model ? 'Model' : canonicalName(tool, name);
+	const key = model ? '--model' : canonicalName(tool, name);
 	const hint = doc.createElement('div');
 	hint.id = `${hints.id}-${hints.childElementCount}`;
 	hint.setAttribute('popover', 'hint');
 	hint.setAttribute('role', 'group');
 	const title = doc.createElement('strong');
 	title.className = 'font-mono';
-	title.textContent = !model && name !== key ? `${name} (${key})` : key;
+	const option = name === key ? key : `${name} (${key})`;
+	title.textContent = model ? 'Model' : option;
 	const detail = doc.createElement('p');
 	detail.id = `${hint.id}-description`;
-	const link = doc.createElement('a');
-	if (model) {
-		detail.textContent = MODEL;
-		link.href = reference(tool, '--model');
-	} else {
-		void describeOption(tool, key, detail, link);
-	}
-	link.target = '_blank';
-	link.rel = 'noopener';
-	link.textContent = 'View reference';
-	hint.append(title, detail, link);
+	hint.append(title, detail);
+	void describeOption(tool, key, detail);
 	hints.append(hint);
 
 	const trigger = doc.createElement('button');

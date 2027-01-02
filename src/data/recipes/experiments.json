@@ -1,4 +1,635 @@
 {
+	"inferencex-glm53flash-tp4-c40": [
+		{
+			"kind": "experiment",
+			"engine": "SGLang",
+			"build": "1.0.0",
+			"gpu": "4 × MI300X",
+			"bareMetal": true,
+			"precision": "FP8",
+			"checkpoint": "zai-org/GLM-5.3-Flash",
+			"revision": "46a050bec13002ad29ee795c16e61cf4fa3c4a9c",
+			"context": 1048576,
+			"status": "passed",
+			"at": "2027-01-02T20:35:37Z",
+			"configuration": 2,
+			"configurationLabel": "Offline snapshot · EAGLE",
+			"detail": "Same four GPUs and random inputs as the paired vLLM run. The 16-request warm-up took 52.14 s during kernel compilation. Like every warm-up, it is in the download but not the median. We measured time to first token, average time per subsequent token and gaps between chunks. Some chunks contained several tokens, so we can’t report individual token gaps.",
+			"launchSettings": {
+				"Remote model code": "enabled",
+				"Tensor parallelism": "4",
+				"Expert parallelism": "4",
+				"Weight quantization": "fp8",
+				"Context limit": "1048576",
+				"Page size": "256",
+				"Static memory fraction": "0.82",
+				"Chunked prefill": "8192",
+				"Prefill token limit": "8192",
+				"Attention backend": "dsa",
+				"DSA prefill backend": "tilelang",
+				"DSA decode backend": "tilelang",
+				"KV cache precision": "fp8_e4m3",
+				"MoE backend": "aiter",
+				"Prefill graphs": "disabled",
+				"Speculative decoding": "EAGLE",
+				"Speculative steps": "5",
+				"EAGLE top-k": "1",
+				"Draft tokens": "6",
+				"Reasoning parser": "glm45",
+				"Tool call parser": "glm47",
+				"Request limit": "80",
+				"Decode graph batch limit": "80",
+				"AITER kernels": "enabled",
+				"AITER online tuning": "disabled",
+				"Hierarchical cache": "enabled (host DRAM)",
+				"Linear attention": "triton",
+				"Linear attention verification": "triton",
+				"DSA top-k": "torch"
+			},
+			"workload": "Completion · 512 input tokens + 128 output tokens = 640 tokens per request · median of 3 batches",
+			"workloadId": "b204e653db0c19a4",
+			"throughput": [
+				[
+					1,
+					"226.98"
+				],
+				[
+					16,
+					"1,117.04"
+				],
+				[
+					64,
+					"1,856.14"
+				]
+			],
+			"energy": {
+				"1": {
+					"watts": "1,908",
+					"joulesPerToken": "8.41"
+				},
+				"16": {
+					"watts": "2,776",
+					"joulesPerToken": "2.48"
+				},
+				"64": {
+					"watts": "2,857",
+					"joulesPerToken": "1.54"
+				}
+			},
+			"streaming": {
+				"testedAt": "2027-01-02T20:36:06Z",
+				"schedulerPollMs": 100.0,
+				"points": [
+					{
+						"concurrency": 1,
+						"ttftMs": {
+							"count": 3,
+							"p50": 210.762529,
+							"p95": 211.212586,
+							"p99": 211.212586
+						},
+						"firstTextMs": null,
+						"endToEndMs": {
+							"count": 3,
+							"p50": 568.655781,
+							"p95": 804.694854,
+							"p99": 804.694854
+						},
+						"tpotMs": {
+							"count": 3,
+							"p50": 2.8127082283464566,
+							"p95": 4.674565795275591,
+							"p99": 4.674565795275591
+						},
+						"interTokenMs": null,
+						"interChunkMs": {
+							"count": 93,
+							"p50": 13.51585700000004,
+							"p95": 74.66147700000005,
+							"p99": 80.567814
+						},
+						"tokenResolvedRequests": 0,
+						"scheduler": {
+							"status": "sampled",
+							"scrapes": 9,
+							"schedulerSlots": 80,
+							"running": {
+								"count": 5,
+								"p50": 1,
+								"p95": 1,
+								"p99": 1
+							},
+							"peakRunning": 1,
+							"queued": {
+								"count": 5,
+								"p50": 0,
+								"p95": 0,
+								"p99": 0
+							},
+							"peakQueued": 0,
+							"activeSharePct": {
+								"count": 5,
+								"p50": 100.0,
+								"p95": 100.0,
+								"p99": 100.0
+							},
+							"batchSlotUtilizationPct": {
+								"count": 5,
+								"p50": 1.25,
+								"p95": 1.25,
+								"p99": 1.25
+							}
+						}
+					},
+					{
+						"concurrency": 16,
+						"ttftMs": {
+							"count": 48,
+							"p50": 610.922656,
+							"p95": 625.933679,
+							"p99": 626.939988
+						},
+						"firstTextMs": null,
+						"endToEndMs": {
+							"count": 48,
+							"p50": 1622.074463,
+							"p95": 2830.465443,
+							"p99": 2994.666251
+						},
+						"tpotMs": {
+							"count": 48,
+							"p50": 7.839983259842519,
+							"p95": 18.317258480314962,
+							"p99": 19.009292330708664
+						},
+						"interTokenMs": null,
+						"interChunkMs": {
+							"count": 1484,
+							"p50": 28.96522700000014,
+							"p95": 94.64682999999991,
+							"p99": 1021.4399289999999
+						},
+						"tokenResolvedRequests": 0,
+						"scheduler": {
+							"status": "sampled",
+							"scrapes": 37,
+							"schedulerSlots": 80,
+							"running": {
+								"count": 28,
+								"p50": 16,
+								"p95": 16,
+								"p99": 16
+							},
+							"peakRunning": 16,
+							"queued": {
+								"count": 28,
+								"p50": 0,
+								"p95": 0,
+								"p99": 0
+							},
+							"peakQueued": 0,
+							"activeSharePct": {
+								"count": 28,
+								"p50": 100.0,
+								"p95": 100.0,
+								"p99": 100.0
+							},
+							"batchSlotUtilizationPct": {
+								"count": 28,
+								"p50": 20.0,
+								"p95": 20.0,
+								"p99": 20.0
+							}
+						}
+					},
+					{
+						"concurrency": 64,
+						"ttftMs": {
+							"count": 192,
+							"p50": 1317.254723,
+							"p95": 1885.38375,
+							"p99": 1900.704401
+						},
+						"firstTextMs": null,
+						"endToEndMs": {
+							"count": 192,
+							"p50": 3468.8085,
+							"p95": 4122.36119,
+							"p99": 4529.897113
+						},
+						"tpotMs": {
+							"count": 192,
+							"p50": 17.017774740157478,
+							"p95": 23.953292944881888,
+							"p99": 27.00225922047244
+						},
+						"interTokenMs": null,
+						"interChunkMs": {
+							"count": 5785,
+							"p50": 60.301988000000165,
+							"p95": 117.2936520000003,
+							"p99": 724.75388
+						},
+						"tokenResolvedRequests": 0,
+						"scheduler": {
+							"status": "sampled",
+							"scrapes": 73,
+							"schedulerSlots": 80,
+							"running": {
+								"count": 66,
+								"p50": 49,
+								"p95": 64,
+								"p99": 64
+							},
+							"peakRunning": 64,
+							"queued": {
+								"count": 66,
+								"p50": 0,
+								"p95": 47,
+								"p99": 47
+							},
+							"peakQueued": 47,
+							"activeSharePct": {
+								"count": 66,
+								"p50": 100.0,
+								"p95": 100.0,
+								"p99": 100.0
+							},
+							"batchSlotUtilizationPct": {
+								"count": 66,
+								"p50": 61.25,
+								"p95": 80.0,
+								"p99": 80.0
+							}
+						}
+					}
+				]
+			},
+			"validation": {
+				"task": "Chat",
+				"endpoint": "/v1/chat/completions",
+				"facts": [
+					[
+						"Arithmetic",
+						"Passed · 26 in / 22 out · 48.0511 s"
+					],
+					[
+						"Geography",
+						"Passed · 25 in / 67 out · 0.4689 s"
+					],
+					[
+						"Server startup",
+						"475.6685 s"
+					]
+				]
+			},
+			"metrics": [
+				"GPU KV cache: 6,960,384 tokens. Peak sampled memory: 177.10 GiB on one GPU."
+			],
+			"rawSamples": {
+				"path": "/recipe-history/glm53-flash-mi300x/sglang.json.gz",
+				"bytes": 836543,
+				"sha256": "2eb62c8165666591d93b52dd4080db3596bd6c18bda34c2caa8bfb1d0a0607ae"
+			}
+		},
+		{
+			"kind": "experiment",
+			"engine": "SGLang",
+			"build": "1.0.0",
+			"gpu": "4 × MI300X",
+			"bareMetal": true,
+			"precision": "FP8",
+			"checkpoint": "zai-org/GLM-5.3-Flash",
+			"revision": "46a050bec13002ad29ee795c16e61cf4fa3c4a9c",
+			"context": 1048576,
+			"at": "2027-01-02T20:24:28Z",
+			"status": "failed",
+			"configuration": 1,
+			"configurationLabel": "Offline model ID",
+			"detail": "SGLang tried to list files on Hugging Face while offline. Startup stopped before any requests ran. The retry pointed directly to the verified snapshot.",
+			"launchSettings": {
+				"Remote model code": "enabled",
+				"Tensor parallelism": "4",
+				"Expert parallelism": "4",
+				"Weight quantization": "fp8",
+				"Context limit": "1048576",
+				"Page size": "256",
+				"Static memory fraction": "0.82",
+				"Chunked prefill": "8192",
+				"Prefill token limit": "8192",
+				"Attention backend": "dsa",
+				"DSA prefill backend": "tilelang",
+				"DSA decode backend": "tilelang",
+				"KV cache precision": "fp8_e4m3",
+				"MoE backend": "aiter",
+				"Prefill graphs": "disabled",
+				"Speculative decoding": "EAGLE",
+				"Speculative steps": "5",
+				"EAGLE top-k": "1",
+				"Draft tokens": "6",
+				"Reasoning parser": "glm45",
+				"Tool call parser": "glm47",
+				"Request limit": "80",
+				"Decode graph batch limit": "80",
+				"AITER kernels": "enabled",
+				"AITER online tuning": "disabled",
+				"Hierarchical cache": "enabled (host DRAM)",
+				"Linear attention": "triton",
+				"Linear attention verification": "triton",
+				"DSA top-k": "torch"
+			}
+		}
+	],
+	"vllm-zai-org-glm-5.3-flash-default": [
+		{
+			"kind": "experiment",
+			"engine": "vLLM",
+			"build": "0.36.0rc1.dev901+g145e89dc1.rocm101 (patched)",
+			"gpu": "4 × MI300X",
+			"bareMetal": true,
+			"precision": "FP8",
+			"checkpoint": "zai-org/GLM-5.3-Flash",
+			"revision": "46a050bec13002ad29ee795c16e61cf4fa3c4a9c",
+			"context": 1048576,
+			"status": "passed",
+			"at": "2027-01-02T20:43:13Z",
+			"configuration": 3,
+			"configurationLabel": "AITER PR #9534 · paired repeat",
+			"detail": "Same four GPUs and random inputs as the paired SGLang run. AITER used FP8 expert kernels in 42 layers. Both stages matched the MI300X tuning table from AITER PR #9534 for all eight logged shapes. The download includes kernel names and the table checksum.",
+			"launchSettings": {
+				"Tokenizer mode": "glm5_next",
+				"Tensor parallelism": "4",
+				"Sequence limit": "512",
+				"Attention backend": "ROCM_AITER_MLA_SPARSE",
+				"Tool call parser": "glm47",
+				"Automatic tool choice": "enabled",
+				"Reasoning parser": "glm47",
+				"AITER kernels": "enabled",
+				"Patch": "MoE tuning: AITER PR #9534",
+				"OpenMP threads": "4"
+			},
+			"workload": "Completion · 512 input tokens + 128 output tokens = 640 tokens per request · median of 3 batches",
+			"workloadId": "b204e653db0c19a4",
+			"throughput": [
+				[
+					1,
+					"115.06"
+				],
+				[
+					16,
+					"884.56"
+				],
+				[
+					64,
+					"1,907.40"
+				]
+			],
+			"energy": {
+				"1": {
+					"watts": "1,941",
+					"joulesPerToken": "16.9"
+				},
+				"16": {
+					"watts": "2,569",
+					"joulesPerToken": "2.9"
+				},
+				"64": {
+					"watts": "2,854",
+					"joulesPerToken": "1.5"
+				}
+			},
+			"streaming": {
+				"testedAt": "2027-01-02T20:43:43Z",
+				"schedulerPollMs": 100.0,
+				"points": [
+					{
+						"concurrency": 1,
+						"ttftMs": {
+							"count": 3,
+							"p50": 208.32731,
+							"p95": 220.343294,
+							"p99": 220.343294
+						},
+						"firstTextMs": null,
+						"endToEndMs": {
+							"count": 3,
+							"p50": 1110.648518,
+							"p95": 1122.945674,
+							"p99": 1122.945674
+						},
+						"tpotMs": {
+							"count": 3,
+							"p50": 7.105940771653543,
+							"p95": 7.106184007874016,
+							"p99": 7.106184007874016
+						},
+						"interTokenMs": {
+							"count": 381,
+							"p50": 7.082332000000065,
+							"p95": 7.223684999999989,
+							"p99": 8.979249999999979
+						},
+						"interChunkMs": {
+							"count": 381,
+							"p50": 7.082332000000065,
+							"p95": 7.223684999999989,
+							"p99": 8.979249999999979
+						},
+						"tokenResolvedRequests": 3,
+						"scheduler": {
+							"status": "sampled",
+							"scrapes": 30,
+							"schedulerSlots": 512,
+							"running": {
+								"count": 24,
+								"p50": 1,
+								"p95": 1,
+								"p99": 1
+							},
+							"peakRunning": 1,
+							"queued": {
+								"count": 24,
+								"p50": 0,
+								"p95": 0,
+								"p99": 0
+							},
+							"peakQueued": 0,
+							"activeSharePct": {
+								"count": 24,
+								"p50": 100.0,
+								"p95": 100.0,
+								"p99": 100.0
+							},
+							"batchSlotUtilizationPct": {
+								"count": 24,
+								"p50": 0.1953125,
+								"p95": 0.1953125,
+								"p99": 0.1953125
+							}
+						}
+					},
+					{
+						"concurrency": 16,
+						"ttftMs": {
+							"count": 48,
+							"p50": 536.179724,
+							"p95": 704.228929,
+							"p99": 705.572218
+						},
+						"firstTextMs": null,
+						"endToEndMs": {
+							"count": 48,
+							"p50": 2174.595888,
+							"p95": 2305.3119,
+							"p99": 2307.942223
+						},
+						"tpotMs": {
+							"count": 48,
+							"p50": 12.610251645669292,
+							"p95": 14.879126212598425,
+							"p99": 16.2559874488189
+						},
+						"interTokenMs": {
+							"count": 6096,
+							"p50": 12.689339000000018,
+							"p95": 13.782598000000007,
+							"p99": 15.01836800000001
+						},
+						"interChunkMs": {
+							"count": 6096,
+							"p50": 12.689339000000018,
+							"p95": 13.782598000000007,
+							"p99": 15.01836800000001
+						},
+						"tokenResolvedRequests": 48,
+						"scheduler": {
+							"status": "sampled",
+							"scrapes": 62,
+							"schedulerSlots": 512,
+							"running": {
+								"count": 56,
+								"p50": 16,
+								"p95": 16,
+								"p99": 16
+							},
+							"peakRunning": 16,
+							"queued": {
+								"count": 56,
+								"p50": 0,
+								"p95": 0,
+								"p99": 12
+							},
+							"peakQueued": 12,
+							"activeSharePct": {
+								"count": 56,
+								"p50": 100.0,
+								"p95": 100.0,
+								"p99": 100.0
+							},
+							"batchSlotUtilizationPct": {
+								"count": 56,
+								"p50": 3.125,
+								"p95": 3.125,
+								"p99": 3.125
+							}
+						}
+					},
+					{
+						"concurrency": 64,
+						"ttftMs": {
+							"count": 192,
+							"p50": 1053.900808,
+							"p95": 1641.98275,
+							"p99": 1655.937643
+						},
+						"firstTextMs": null,
+						"endToEndMs": {
+							"count": 192,
+							"p50": 4235.475109,
+							"p95": 4257.712261,
+							"p99": 4267.587625
+						},
+						"tpotMs": {
+							"count": 192,
+							"p50": 25.130641149606298,
+							"p95": 26.742393992125987,
+							"p99": 31.12226691338583
+						},
+						"interTokenMs": {
+							"count": 24384,
+							"p50": 20.617039000000204,
+							"p95": 24.832106000000294,
+							"p99": 31.29505599999993
+						},
+						"interChunkMs": {
+							"count": 24384,
+							"p50": 20.617039000000204,
+							"p95": 24.832106000000294,
+							"p99": 31.29505599999993
+						},
+						"tokenResolvedRequests": 192,
+						"scheduler": {
+							"status": "sampled",
+							"scrapes": 120,
+							"schedulerSlots": 512,
+							"running": {
+								"count": 114,
+								"p50": 64,
+								"p95": 64,
+								"p99": 64
+							},
+							"peakRunning": 64,
+							"queued": {
+								"count": 114,
+								"p50": 0,
+								"p95": 32,
+								"p99": 62
+							},
+							"peakQueued": 62,
+							"activeSharePct": {
+								"count": 114,
+								"p50": 100.0,
+								"p95": 100.0,
+								"p99": 100.0
+							},
+							"batchSlotUtilizationPct": {
+								"count": 114,
+								"p50": 12.5,
+								"p95": 12.5,
+								"p99": 12.5
+							}
+						}
+					}
+				]
+			},
+			"validation": {
+				"task": "Chat",
+				"endpoint": "/v1/chat/completions",
+				"facts": [
+					[
+						"Arithmetic",
+						"Passed · 26 in / 35 out · 0.5608 s"
+					],
+					[
+						"Geography",
+						"Passed · 25 in / 67 out · 0.6956 s"
+					],
+					[
+						"Server startup",
+						"285.1477 s"
+					]
+				]
+			},
+			"metrics": [
+				"GPU KV cache: 7,267,403 tokens. Peak sampled memory: 169.39 GiB on one GPU."
+			],
+			"rawSamples": {
+				"path": "/recipe-history/glm53-flash-mi300x/vllm.json.gz",
+				"bytes": 600408,
+				"sha256": "5cfae53c39211eed2648bc23be37490b76905c4fc6bdc4303a197eaf0eba38ee"
+			}
+		}
+	],
 	"vllm-gpt-oss-120b": [
 		{
 			"kind": "experiment",

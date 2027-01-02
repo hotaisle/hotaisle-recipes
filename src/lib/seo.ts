@@ -1,8 +1,10 @@
 import type { Configuration } from '@/catalog.ts';
 import { configurations, models, testedCount } from '@/catalog.ts';
 import { trellis } from '@/compatibility.ts';
+import { loadLabel } from '@/lib/executions.ts';
 import { RECIPES, recipePath } from '@/lib/inference-recipes.ts';
 import { openUncensoredModel } from '@/lib/open-uncensored.ts';
+import { formatThroughput } from '@/lib/serving-recipes.ts';
 import { ggufVariant } from '@/lib/step-gguf.ts';
 import { manualLaunch } from '@/lifecycle/index.ts';
 import { sha256 } from '@/manifest.ts';
@@ -58,6 +60,7 @@ function blockedCard(
 }
 
 function modelPage({
+	best,
 	choice,
 	label,
 	engine,
@@ -75,6 +78,15 @@ function modelPage({
 	if (blockedReason) {
 		return blockedCard(checkpoint, publisher, headline, engine, blockedReason);
 	}
+	if (best) {
+		const rate = `${formatThroughput(best.rate)} output tokens/s`;
+		const detail = `${best.event.gpu} · ${loadLabel(best)}`;
+		return {
+			title: `${checkpoint}: ${engine} benchmark and tested settings`,
+			description: `We measured ${rate} with ${engine} ${best.event.build} on ${best.event.gpu}. See the settings, workload and execution history.`,
+			card: { publisher, headline, accent: `${engine} · ${rate}`, detail },
+		};
+	}
 	if (!recipe) {
 		if (choice.resultsOnly) {
 			return {
@@ -90,13 +102,13 @@ function modelPage({
 		}
 		if (choice.live) {
 			return {
-				title: `${checkpoint}: ${setup} live import`,
+				title: `${checkpoint}: ${setup} publisher recipe`,
 				description: `Inspect the publisher’s ${setup} configuration for ${checkpoint} before choosing MI300X GPUs. No fixed launch commands.`,
 				card: {
 					publisher,
 					headline,
 					accent: setup,
-					detail: 'Live import',
+					detail: 'Publisher recipe',
 					evidence: 'No fixed launch commands',
 				},
 			};
@@ -195,6 +207,30 @@ export const shareCards = new Map<string, ShareCard>([
 		},
 	],
 	[
+		'/docs',
+		{
+			headline: 'Hot Aisle Recipes',
+			accent: 'How to use a recipe',
+			detail: 'Benchmarks, evidence and rental costs',
+		},
+	],
+	[
+		'/docs/glossary',
+		{
+			headline: 'GPU glossary',
+			accent: 'From AITER to xGMI',
+			detail: 'Inference and training terms explained',
+		},
+	],
+	[
+		'/docs/settings',
+		{
+			headline: 'Inference settings',
+			accent: 'Launch options',
+			detail: 'What each setting changes',
+		},
+	],
+	[
 		'/security',
 		{
 			headline: 'Security and verification',
@@ -286,6 +322,9 @@ export function pageSchema(
 		const trail = [{ name: siteName, item: home }];
 		if (url.startsWith(`${training}/`)) {
 			trail.push({ name: trainingPage.title, item: training });
+		}
+		if (url.startsWith(`${origin}/docs/`)) {
+			trail.push({ name: 'Docs', item: `${origin}/docs` });
 		}
 		trail.push({ name: title, item: url });
 		graph.push({

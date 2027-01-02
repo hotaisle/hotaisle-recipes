@@ -13,10 +13,18 @@ test('TRELLIS.3 is searchable but never presented as a launchable configuration'
 
 test('Tested only includes verified nightlies but not superseded or untested builds', () => {
 	const matches = catalogFilter('', '', '', true);
-	const statuses = ['Tested', 'Nightly tested', 'Earlier build', 'Untested', 'Blocked'];
+	const statuses = [
+		'Tested',
+		'Nightly tested',
+		'Tested run',
+		'Earlier build',
+		'Untested',
+		'Blocked',
+	];
 	expect(statuses.filter((status) => matches({ ...trellisSearch, status }))).toEqual([
 		'Tested',
 		'Nightly tested',
+		'Tested run',
 	]);
 });
 

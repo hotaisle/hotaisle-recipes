@@ -1,0 +1,85 @@
+--- a/train.sh
++++ b/train.sh
+@@ -166,6 +166,33 @@
+   for group in "${groups[@]}"; do devices+=(--group-add "$group"); done
+ 
+   prepare
++  # Extract without executing package scripts or changing the host installation.
++  mkdir deb sdk
++  while read -r hash base_url path; do
++    package="deb/${path##*/}"
++    fetch "$base_url/$path" "$package" "$hash"
++    dpkg-deb --extract "$package" sdk
++  done <<'DEBS'
++7aec222a4cfdaeafd8689ad9739688f74d1d7a1227d7f6db3237736f3fa2fec2 https://repo.radeon.com/rocm/apt/7.2.1 pool/main/c/comgr/comgr_3.0.0.70201-81~24.04_amd64.deb
++5fb031d567f08f11a489a9c7dfbad401928d71828f41e2768fa24d3afe41892d https://repo.radeon.com/rocm/apt/7.2.1 pool/main/h/hip-dev/hip-dev_7.2.53211.70201-81~24.04_amd64.deb
++1a1be2e7d8e5658922084533216c6a079138f5ca5af3247181db617bff2a5e0d https://repo.radeon.com/rocm/apt/7.2.1 pool/main/h/hip-runtime-amd/hip-runtime-amd_7.2.53211.70201-81~24.04_amd64.deb
++2ec5ab1dcefa6b9a441015634e1272e05897b30b8ca489f0aaab16138cc1538a https://repo.radeon.com/rocm/apt/7.2.1 pool/main/h/hipcc/hipcc_1.1.1.70201-81~24.04_amd64.deb
++680cf1dec896732a7a3324eb5650ec9ffdca95f152bbb891dea7799206a9adc5 https://repo.radeon.com/rocm/apt/7.2.1 pool/main/h/hsa-rocr/hsa-rocr_1.18.0.70201-81~24.04_amd64.deb
++03a9277d715bd0c97a73d2dc7455ab2edfe1bf5b9ee63a6a0356c2fa14d9d395 https://repo.radeon.com/rocm/apt/7.2.1 pool/main/h/hsa-rocr-dev/hsa-rocr-dev_1.18.0.70201-81~24.04_amd64.deb
++a298fc25c8256d7efe0f6ed91e3eb31898c19562304b129ed80f4dac3b1844f6 https://repo.radeon.com/rocm/apt/7.2.1 pool/main/r/rocm-core/rocm-core_7.2.1.70201-81~24.04_amd64.deb
++5cdbb764a564c9749c026314aa376ead100bec3419c96bc676577896bbf52827 https://repo.radeon.com/rocm/apt/7.2.1 pool/main/r/rocm-device-libs/rocm-device-libs_1.0.0.70201-81~24.04_amd64.deb
++1cbad039d161a03f9c4df81193fdb81d55d9a79e400ce8ce26ee55488512e0bd https://repo.radeon.com/rocm/apt/7.2.1 pool/main/r/rocm-llvm/rocm-llvm_22.0.0.26084.70201-81~24.04_amd64.deb
++416c4cd6e96c7b99007c9f0f5dd20a2c6ab4afe2ee1a7266c09d958b90266418 https://repo.radeon.com/rocm/apt/7.2.1 pool/main/r/rocminfo/rocminfo_1.0.0.70201-81~24.04_amd64.deb
++027f3ba3fff5f226cb9e4ec8b9fe4d5c2bc5b55db6ad292efc2d77cbcaad8d81 https://repo.radeon.com/rocm/apt/7.2.1 pool/main/r/rocprofiler-register/rocprofiler-register_0.6.0.70201-81~24.04_amd64.deb
++94497b7e17b6f574a0605b380d454e20d3f01a9c63b70c2a2263f679d30053e1 https://deb.debian.org/debian pool/main/e/elfutils/libelf1t64_0.192-4_amd64.deb
++c1d97a5e32e2bc68e833b8abeae026b6306198e87ee4396a7ffecd4779caefbf https://deb.debian.org/debian pool/main/libd/libdrm/libdrm-amdgpu1_2.4.124-2_amd64.deb
++fe2276901c7cd7b8079de63072d37fe1cbeb4eb001a3bc1f1d662ad89aa0890e https://deb.debian.org/debian pool/main/libd/libdrm/libdrm2_2.4.124-2_amd64.deb
++e578583f73f8208564e5035b18aa729c441fc7ecb389c666923552e123f4d655 https://deb.debian.org/debian pool/main/n/numactl/libnuma1_2.0.19-1_amd64.deb
++DEBS
++  ln -s rocm-7.2.1 sdk/opt/rocm
++  devices+=(-v "$work/sdk/opt:/opt:ro" -v "$work/sdk/usr/lib/x86_64-linux-gnu:/support:ro")
++  # docker load can retain a digest-only image without its registry name.
++  if docker image inspect "${image#*@}" >/dev/null 2>&1; then image=${image#*@}; fi
+   base=(docker run --rm --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges
+         --shm-size=16g --ulimit memlock=-1 -e HOME=/cache -e TIKTOKEN_CACHE_DIR=/cache/tiktoken
+         -v "$work/cache:/cache" --entrypoint /bin/bash)
+@@ -176,7 +203,6 @@
+       --target=/cache/packages --require-hashes -r /dev/stdin
+     PYTHONPATH=/cache/packages python3 -c "$1"
+   ' bash "$tokenizer" <<'WHEELS'
+-https://stable.repo.amd.com/rocm/whl-next/rocm-sdk-core/rocm_sdk_core-10.0.0-py3-none-linux_x86_64.whl --hash=sha256:3bf4a72d11aa2a4ee1e90572c73630f937d38c1b7af4dda45b483b54655138a7
+ numpy==2.2.6 --hash=sha256:fd83c01228a688733f1ded5201c678f0c53ecc1006ffbc404db9f7a899ac6249
+ tiktoken==0.12.0 --hash=sha256:edde1ec917dfd21c1f2f8046b86348b0f54a2c0547f68149d8600859598769ad
+ regex==2026.12.31 --hash=sha256:70cfa94325327d32cc77c21002004895ca8ed224819300c344897cff86b3dd92
+@@ -188,16 +214,30 @@
+ WHEELS
+   "${base[@]}" --network none "${devices[@]}" -v "$work/tinygrad:/tinygrad:ro" -v "$work/data:/data" \
+     -w /tinygrad -e DEV=AMD -e PYTHONPATH=.:/cache/packages -e PYTHONDONTWRITEBYTECODE=1 "$image" -euc '
+-      sdk=/cache/packages/_rocm_sdk_core/lib
+-      # The trainer also compiles CPU kernels, even with DEV=AMD.
+-      export CC="$sdk/llvm/bin/clang"
+-      export COMGR_PATH="$sdk/libamd_comgr.so.3" LLVM_PATH="$sdk/llvm/lib/libLLVM.so.23.0git"
+-      # tinygrad probes the ABI first, then loads its COMGR 3 bindings separately.
+-      export COMGR_3_PATH="$COMGR_PATH"
+-      for lib in "$COMGR_PATH" "$LLVM_PATH"; do
+-        if [[ ! -r $lib ]]; then echo "Missing ROCm library: $lib" >&2; exit 1; fi
+-      done
+-      "$CC" --version
++      export ROCM_PATH=/opt/rocm
++      export LD_LIBRARY_PATH="$ROCM_PATH/lib:/support" CC="$ROCM_PATH/llvm/bin/clang"
++      export COMGR_PATH="$ROCM_PATH/lib/libamd_comgr.so.3" COMGR_3_PATH="$ROCM_PATH/lib/libamd_comgr.so.3"
++      [[ $(readlink -f "$ROCM_PATH") == /opt/rocm-7.2.1 && $(cat "$ROCM_PATH/.info/version") == 7.2.1 ]]
++      hip=$("$ROCM_PATH/bin/hipconfig" --version)
++      echo "HIP: $hip"
++      [[ $hip == 7.2.53211-e1a6bc5663 ]]
++      "$CC" --version | tee /cache/clang.txt
++      grep -Fq "AMD clang version 22.0.0git " /cache/clang.txt
++      grep -Fq "roc-7.2.1 " /cache/clang.txt
++      sha256sum "$CC" "$COMGR_PATH" "$ROCM_PATH/lib/libamdhip64.so.7"
++      python3 -c "
++import ctypes, os, pathlib
++from tinygrad.runtime.support.compiler_amd import HIPCompiler
++version = ctypes.c_int()
++assert ctypes.CDLL(\"libamdhip64.so.7\").hipRuntimeGetVersion(ctypes.byref(version)) == 0
++assert version.value == 70253211
++assert os.environ[\"DEV\"] == \"AMD\"
++assert not pathlib.Path(\"/cache/.cache/tinygrad/cache.db\").exists()
++compiler = HIPCompiler(\"gfx942\")
++comgr = pathlib.Path(os.environ[\"COMGR_PATH\"]).resolve()
++assert str(comgr) in pathlib.Path(\"/proc/self/maps\").read_text()
++print(\"DEV=AMD\", type(compiler).__name__, comgr, \"HIP runtime\", version.value, \"cold compiler cache\")
++"
+       python3 -c "$1"
+       python3 -m unittest -v \
+         test.null.test_allreduce.TestP2PCollectives \

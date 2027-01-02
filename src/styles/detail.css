@@ -237,8 +237,11 @@
 [data-initial-view="details"] #history,
 [data-initial-view="history"] #details,
 [data-initial-view] .prompt ~ .prompt,
-[data-initial-compare] #history :is(.timeline, .timeline-mfu, .study),
-#history:has(#compare:not([hidden])) :is(.timeline-mfu, .study) {
+[data-initial-compare]
+	#history
+	:is(.timeline, .timeline-mfu, .study, .replay-comparison),
+#history:has(#compare:not([hidden]))
+	:is(.timeline-mfu, .study, .replay-comparison) {
 	display: none;
 }
 [data-initial-view="history"] #tab-details {
@@ -280,12 +283,16 @@
 .pane:focus {
 	outline: none;
 }
+#best-recipe {
+	scroll-margin-top: 5rem;
+}
+#best-recipe .heading-row,
 #published-launch .heading-row,
 #custom-launch .heading-row {
 	flex-wrap: wrap;
 	gap: 0.5rem;
 }
-#published-launch .status {
+#details .status {
 	padding: 0.2rem 0.65rem;
 	border-radius: 999px;
 	background: var(--raised);
@@ -293,7 +300,7 @@
 	font-weight: 550;
 	white-space: nowrap;
 }
-#published-launch .status[data-tested="true"] {
+#details .status[data-tested="true"] {
 	background: var(--positive-bg);
 }
 .pane[hidden],

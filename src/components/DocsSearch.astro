@@ -1,0 +1,88 @@
+---
+interface Props {
+	item: 'setting' | 'term';
+	placeholder: string;
+}
+const { item, placeholder } = Astro.props;
+---
+<search hidden id="docs-search" data-item={item}>
+  <label for="docs-query">Find a {item}</label>
+  <input type="search" id="docs-query" placeholder={placeholder} autocomplete="off" spellcheck="false" />
+  <span role="status"></span>
+</search>
+
+<style>
+  search { margin-block: 1.75rem; color: var(--ink); font-weight: 600; }
+  input {
+    display: block;
+    width: 100%;
+    margin-block-start: .3rem;
+    border: 1px solid var(--edge);
+    border-radius: .4rem;
+    padding: .65rem .8rem;
+    font: inherit;
+    font-weight: 400;
+    background: var(--panel);
+    color: inherit;
+  }
+  input:focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
+  input::placeholder { color: var(--dim); }
+  span:not(:empty) { display: block; color: var(--dim); font-size: .875rem; font-weight: 400; margin-block-start: .35rem; }
+</style>
+
+<script>
+  const search = document.querySelector<HTMLElement>('#docs-search')!;
+  const query = search.querySelector('input')!;
+  const status = search.querySelector('[role="status"]')!;
+  const { item } = search.dataset;
+  const example = document.querySelector<HTMLElement>('#settings-example');
+  const groups = Array.from(document.querySelectorAll<HTMLElement>('.docs-content > section'), section => ({
+    section,
+    name: section.querySelector('h2')!.textContent.toLowerCase(),
+    rows: section.querySelectorAll<HTMLElement>('.glossary-list > div'),
+  }));
+  const text = new WeakMap<HTMLElement, string>();
+  function filter() {
+    const terms = query.value.toLowerCase().trim().split(/\s+/u).filter(Boolean);
+    let count = 0;
+    for (const { section, name, rows } of groups) {
+      let matches = 0;
+      for (const row of rows) {
+        let match = true;
+        if (terms.length) {
+          let content = text.get(row);
+          if (content === undefined) {
+            content = `${name} ${row.textContent.toLowerCase()}`;
+            text.set(row, content);
+          }
+          match = terms.every(term => content.includes(term));
+        }
+        if (row.hidden === match) row.hidden = !match;
+        if (match) matches++;
+      }
+      section.hidden = !matches;
+      count += matches;
+    }
+    if (example) example.hidden = terms.length > 0;
+    status.textContent = !terms.length ? '' : count ? `${count} ${item}${count === 1 ? '' : 's'} found` : `No matching ${item}s. Try a shorter search.`;
+  }
+  search.hidden = false;
+  query.addEventListener('input', filter);
+  // Browser history and section shortcuts can point outside the current search.
+  function revealTarget() {
+    const target = document.querySelector(':target');
+    if (target?.closest('[hidden]')) {
+      query.value = '';
+      filter();
+      target.scrollIntoView();
+    }
+  }
+  window.addEventListener('hashchange', revealTarget);
+  document.querySelector('nav[aria-label="On this page"]')?.addEventListener('click', (event) => {
+    if (event.target instanceof HTMLAnchorElement && event.target.hash === location.hash) revealTarget();
+  });
+  if (query.value) {
+    filter();
+    revealTarget();
+  }
+</script>

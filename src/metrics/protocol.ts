@@ -24,6 +24,13 @@ export const copyOptions: Record<string, string[]> = {
 		'manual-all',
 		'manual-provision',
 		'manual-run',
+		'measured-recipe',
+		'pr45-download',
+		'pr45-check',
+		'pr45-original',
+		'pr45-patch',
+		'pr45-run',
+		'pr45-retry',
 		'release',
 		'inspect',
 		'chat',
@@ -38,6 +45,7 @@ export const controls = [
 	'manual',
 	'import',
 	'security',
+	'docs',
 	'theme',
 	'build',
 	'console',
@@ -130,6 +138,10 @@ export function pageType(path: string) {
 			return 'import';
 		case '/security':
 			return 'security';
+		case '/docs':
+		case '/docs/glossary':
+		case '/docs/settings':
+			return 'docs';
 		case '/private-inference':
 			return 'demo';
 		default: {
@@ -237,7 +249,14 @@ function fitAction(id: string) {
 }
 
 function copyAction({ id, option }: Interaction) {
-	if (id === 'copy-command' && (!option || option.startsWith('start-') || option === 'router')) {
+	if (
+		id === 'copy-command' &&
+		(!option ||
+			option.startsWith('start-') ||
+			option === 'router' ||
+			option === 'pr45-run' ||
+			option === 'pr45-retry')
+	) {
 		return 'launch_copy';
 	}
 	if (id === 'copy-cloud') {

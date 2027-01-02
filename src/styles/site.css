@@ -224,6 +224,9 @@ main {
 	font-weight: 500;
 	color: var(--dim);
 }
+.primary {
+	flex-wrap: wrap;
+}
 .primary a {
 	line-height: 2.5rem;
 	white-space: nowrap;

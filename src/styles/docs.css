@@ -1,0 +1,190 @@
+.docs {
+	display: grid;
+	grid-template-columns: 13rem minmax(0, 51rem);
+	gap: clamp(2rem, 6vw, 6rem);
+	align-items: start;
+	padding-block: clamp(2.5rem, 6vw, 5rem) 5rem;
+}
+
+.docs-index {
+	position: sticky;
+	top: 1rem;
+	max-block-size: calc(100dvh - 2rem);
+	overflow: auto;
+	padding: 0.75rem;
+	margin: -0.75rem;
+}
+
+.docs-index nav {
+	display: flex;
+	flex-direction: column;
+	align-items: start;
+	font-weight: 600;
+}
+
+.docs-index nav + nav {
+	border-block-start: 1px solid var(--rule);
+	margin-block-start: 1.25rem;
+	padding-block-start: 1.25rem;
+	color: var(--dim);
+	font-size: 0.9rem;
+	font-weight: 400;
+}
+
+.docs-index a {
+	padding-block: 0.36rem;
+}
+
+.docs-index a[aria-current="page"] {
+	color: var(--ink);
+	text-decoration: underline 2px var(--hot);
+	text-underline-offset: 0.4em;
+}
+
+.docs-sections a[aria-current="location"] {
+	position: relative;
+	color: var(--warm);
+	font-weight: 600;
+}
+
+.docs-sections a[aria-current="location"]::before {
+	content: "";
+	position: absolute;
+	inset-block: 0.5rem;
+	inset-inline-start: -0.6rem;
+	inline-size: 3px;
+	background: var(--hot);
+}
+
+.docs-content {
+	min-width: 0;
+	color: var(--body);
+	line-height: 1.65;
+	overflow-wrap: anywhere;
+}
+
+.docs-content :is(h1, h2, h3, strong) {
+	color: var(--ink);
+}
+
+.docs-content h1 {
+	font-size: clamp(2rem, 1.3rem + 2vw, 2.9rem);
+	text-wrap: balance;
+}
+
+.docs-content > h1 + p {
+	margin-block-start: 1rem;
+	font-size: 1.125rem;
+	text-wrap: pretty;
+}
+
+.docs-content a {
+	color: var(--warm);
+	text-decoration: underline;
+	text-underline-offset: 0.21em;
+}
+
+.docs-index a:hover,
+.docs-content a:hover {
+	color: var(--ink);
+	text-decoration: underline;
+	text-underline-offset: 0.21em;
+}
+
+.docs-content > section {
+	margin-block-start: 2.75rem;
+}
+
+.docs-content :where(p, ol) {
+	max-inline-size: 72ch;
+}
+
+.docs-content :where(p, ol, li + li) {
+	margin-block-start: 0.85rem;
+}
+
+.docs-content :where(h3) {
+	margin-block-start: 1.6rem;
+}
+
+.docs-content ol {
+	padding-inline-start: 1.5rem;
+}
+
+.docs-content li {
+	padding-inline-start: 0.45rem;
+}
+
+.docs-content li::marker {
+	color: var(--ink);
+	font-weight: 600;
+}
+
+.docs-content :target {
+	scroll-margin-block-start: 1.5rem;
+}
+
+.glossary-list {
+	margin-block-start: 1rem;
+}
+
+.glossary-list > div {
+	display: grid;
+	grid-template-columns: 30% minmax(0, 1fr);
+	gap: 1.5rem;
+	border-block-start: 1px solid var(--rule);
+	padding-block: 1.25rem;
+}
+
+.glossary-list > div[hidden] {
+	display: none;
+}
+
+.glossary-list > div:target {
+	background: var(--tint);
+	outline: 0.5rem solid var(--tint);
+}
+
+.glossary-list dt a {
+	color: var(--ink);
+	font-weight: 600;
+	text-decoration-color: var(--edge);
+}
+
+.glossary-list dd a {
+	display: block;
+	width: fit-content;
+	margin-block-start: 0.4rem;
+	font-size: 0.875rem;
+}
+
+@media (max-width: 60rem) {
+	.glossary-list > div {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0.4rem;
+	}
+}
+
+@media (max-width: 48rem) {
+	.docs {
+		grid-template-columns: minmax(0, 1fr);
+		padding-block-start: 1.25rem;
+	}
+
+	.docs-index {
+		position: static;
+		max-block-size: none;
+	}
+
+	.docs-index nav {
+		flex-flow: row wrap;
+		column-gap: 1rem;
+		font-size: 0.94rem;
+	}
+
+	.docs-index nav + nav {
+		margin-block-start: 0.75rem;
+		padding-block-start: 0.75rem;
+		font-size: 0.84rem;
+	}
+}

@@ -2,7 +2,8 @@ import type { APIRoute } from 'astro';
 import type { Configuration } from '@/catalog.ts';
 import { configurations } from '@/catalog.ts';
 import { contributorLinks } from '@/contributor-links.ts';
-import { launchWarning, recipeSummary } from '@/lib/serving-recipes.ts';
+import { loadLabel } from '@/lib/executions.ts';
+import { formatThroughput, launchWarning, recipeSummary } from '@/lib/serving-recipes.ts';
 import { PUBLISHER_CODE } from '@/lifecycle/safety.ts';
 import { trainingSteps } from '@/lifecycle/training.ts';
 import type { Artifact } from '@/manifest.ts';
@@ -21,7 +22,9 @@ import {
 	download,
 	experiment,
 	info,
+	originalRunner,
 	parameters,
+	rocm721Patch,
 	rows,
 	training,
 	verify,
@@ -71,19 +74,18 @@ function verification(
 }
 
 function measurementNote(config: Configuration, url: string) {
-	const { choice, current, tested, history, engine, nightly } = config;
+	const { current, tested, best, nightly } = config;
 	if (tested && current?.measuredAt) {
 		const device = current.gpu ? ` on ${inline(current.gpu)}` : '';
 		return `Measured ${inline(current.measuredAt)}${device}. Results apply to that build, hardware and workload only.`;
 	}
-	if (history?.events.some((event) => event.studyRun)) {
-		const note = choice.resultsOnly
-			? 'No reviewed launch command is available.'
-			: 'The experiments used different settings and do not verify the published launch.';
-		return `${link(`${engine} measurements and failed attempts`, `${url}?tab=history`)} on two 8-GPU servers. ${note}`;
-	}
 	if (nightly) {
 		return `${inline(nightly.description)} ${link('See results', `${url}?tab=history`)}`;
+	}
+	if (best) {
+		return config.recipe
+			? 'The published launch below differs from the measured recipe. Its performance is not verified.'
+			: 'The measured settings are reference data. There is no reviewed launch command for this run.';
 	}
 	return 'No measurement for this build. Older runs and published weight sizes do not establish fit or performance.';
 }
@@ -98,6 +100,14 @@ async function inferenceMarkdown(config: Configuration) {
 	];
 	if (blockedReason) {
 		sections.push(`Blocker: ${inline(blockedReason)}`);
+	}
+	const measured = files.bestExecution;
+	if (measured && config.best) {
+		sections.push(
+			`## Best recorded ${inline(measured.engine)} recipe`,
+			`${link('Execution history', measured.url)}: ${formatThroughput(measured.outputTokensPerSecond)} output tokens/s. ${loadLabel(config.best)}. Settings are data, not commands.`,
+			literal(JSON.stringify(measured, null, 2))
+		);
 	}
 	sections.push(
 		measurementNote(config, entry.url),
@@ -169,6 +179,8 @@ function trainingMarkdown() {
 		`- tinygrad commit: [${info.revision}](${info.revisionHref})\n- Dataset revision: [${parameters.revision}](${datasetHref})\n- Image: ${inline(info.images[0])}`,
 		'## Separate 8-GPU replication of tinygrad PR #45',
 		`[See the measured attempts](${trainingIndex.url}?tab=history#upstream) and [upstream results](${origin}/api/tinygrad). Do not compare the new 1,142-step schedule with the 1,200-step configurations below. Verify [experiment.sh](${origin}${experiment.path}) against SHA-256 ${experiment.sha256}. Review the script and get launch approval. Run one seed at a time: \`bash experiment.sh 1234\` or \`bash experiment.sh 42\`. In each printed run directory, check \`bash /path/to/experiment.sh --verify SEED\`. Preserve failed attempts too. Do not substitute a live PR head.`,
+		'The bdcf5c1a runner already includes ROCm 7.2.1. Each seed needs its own empty compiler cache. The runner extracts pinned AMD packages with dpkg-deb, without changing the host installation. It uses a different n-gram vocabulary and evaluation window from 1cb29ec5.',
+		`For 1cb29ec5 only, verify [original.sh](${origin}${originalRunner.path}) against SHA-256 ${originalRunner.sha256}. Use it directly for the original baseline or inspect [rocm721.patch](${origin}${rocm721Patch.path}) and verify SHA-256 ${rocm721Patch.sha256}. Run \`patch -o retry.sh original.sh < rocm721.patch\` for the earlier ROCm 7.2.1 retry. Use the matching script for both training and verification.`,
 		'## Earlier 1,200-step runner',
 		'Choose one configuration below. Review its workflow before downloading. Match the exact UTF-8 command strings in the verified manifest, without adding a newline. Never pipe a download to a shell.',
 		command('Download', download),

@@ -1,7 +1,7 @@
 ---
 import type { Configuration } from '@/catalog.ts';
 import study from '@/data/recipes/qwen38-study.json';
-import { formatMfu } from '@/lib/mfu.ts';
+import { metricHelp } from '@/lib/metric-help.ts';
 import { timelineDates } from '@/lib/timeline.ts';
 import '@/styles/benchmark-table.css';
 
@@ -9,28 +9,15 @@ interface Props {
 	config: Configuration;
 }
 const { config } = Astro.props;
-const { engine, history, current } = config;
-const measured = history?.events.find(
-	({ studyRun }) => studyRun?.id === 'sg2' || studyRun?.id === 'at4'
-);
-const rate = measured?.throughput?.find(([count]) => count === 64)?.[1];
-const mfu = formatMfu(measured?.mfu?.[64]);
+const { engine } = config;
 const { runs, findings, downloads, nextTests, research } = study;
 const [csv, ...diagnostics] = downloads;
 const stamp = timelineDates('UTC');
 const seconds = (ms?: number | null) => (typeof ms === 'number' ? (ms / 1000).toFixed(2) : '—');
 ---
 <section id="two-servers" class="study" aria-labelledby="study-title">
-  <h2 id="study-title">{engine} on 16 MI300Xs</h2>
-  {engine === 'SGLang' && <p>
-    After rebuilding AITER, we measured <strong>{rate} output tokens/s</strong> ({mfu} estimated MFU) in bursts of 64 requests.
-    We tested {measured?.build}, not the published {current?.build} recipe.
-  </p>}
-  {engine === 'ATOM' && <p>
-    ATOM sustained <strong>{rate} output tokens/s</strong> ({mfu} estimated MFU) with 64 concurrent requests.
-    This was a non-streaming test. We measured completion time, not time to first text.
-  </p>}
-  {engine === 'vLLM' && <p>{findings[0]}</p>}
+  <h2 id="study-title">Two-server study</h2>
+  <p>Each request used 512 input and 128 output tokens. We measured SGLang in bursts and ATOM under sustained non-streaming load. Only vLLM completed a sustained streaming test.</p>
   <p class="sources">
     <a href={`/recipe-history/${config.id}.json`} download>{engine} history (JSON)</a>
     {engine === 'ATOM' && <a href="/recipe-history/qwen38-mi300x/atom-tp-local.patch" download>ATOM patch</a>}
@@ -39,13 +26,13 @@ const seconds = (ms?: number | null) => (typeof ms === 'number' ? (ms / 1000).to
   </p>
   <details>
     <summary>What changed performance</summary>
-    {findings.slice(engine === 'vLLM' ? 1 : 0).map((finding) => <p>{finding}</p>)}
+    {findings.map((finding) => <p>{finding}</p>)}
     <h3>What to test next</h3>
     <ul>{nextTests.map((idea) => <li>{idea}</li>)}</ul>
   </details>
   <details>
     <summary>All {runs.length} attempts · vLLM, SGLang and ATOM</summary>
-    <p>512 input and 128 output tokens. Burst rates are medians of three batches. Sustained rates include prefill, ramp and drain. Compare only matching protocols, prompts and loads. MFU is estimated model work as a share of peak, not GPU busy time.</p>
+    <p>512 input and 128 output tokens. Burst rates are medians of three batches. Sustained rates include prefill, ramp and drain. Compare only matching protocols, prompts and loads. <a {...metricHelp('mfu')}>MFU</a> is estimated model work as a share of peak, not GPU busy time.</p>
     <p>{study.quality} The tables below include completed measurements only. Sample downloads include partial and excluded trials where available.</p>
     <ol data-timeline aria-label="All attempts, earliest start first">
       {runs.map(run => {
@@ -63,7 +50,7 @@ const seconds = (ms?: number | null) => (typeof ms === 'number' ? (ms / 1000).to
               {run.burst && <div class="benchmark-table benchmark-batches" role="region" aria-label={`${run.id} burst measurements`} tabindex="0">
                 <table>
                   <caption>Burst medians · counter-based GPU energy</caption>
-                  <thead><tr><th scope="col">Batch</th><th scope="col">Output tok/s</th><th scope="col">Est. MFU</th><th scope="col">Watts</th><th scope="col">J/token</th></tr></thead>
+                  <thead><tr><th scope="col">Batch</th><th scope="col"><a {...metricHelp('tps')}>Output tok/s</a></th><th scope="col"><a {...metricHelp('mfu')}>Est. MFU</a></th><th scope="col">Watts</th><th scope="col">J/token</th></tr></thead>
                   <tbody>{run.burst.points.map((point) => <tr>
                     <th scope="row">{point.concurrency}</th><td>{point.medianTps.toFixed(2)}</td><td>{point.mfuMixedReferencePct.toFixed(2)}%</td><td>{Math.round(point.watts)}</td><td>{point.joulesPerToken.toFixed(2)}</td>
                   </tr>)}</tbody>
@@ -72,7 +59,7 @@ const seconds = (ms?: number | null) => (typeof ms === 'number' ? (ms / 1000).to
               {run.sustained.length > 0 && <div class="benchmark-table benchmark-batches" role="region" aria-label={`${run.id} sustained measurements`} tabindex="0">
                 <table>
                   <caption>Sustained · p95 seconds to first visible text and completion</caption>
-                  <thead><tr><th scope="col">Clients</th><th scope="col">Output tok/s</th><th scope="col">Est. MFU</th><th scope="col">First text</th><th scope="col">Total</th><th scope="col">Mode</th><th scope="col">Seed</th><th scope="col">Waves</th></tr></thead>
+                  <thead><tr><th scope="col">Clients</th><th scope="col"><a {...metricHelp('tps')}>Output tok/s</a></th><th scope="col"><a {...metricHelp('mfu')}>Est. MFU</a></th><th scope="col">First text</th><th scope="col">Total</th><th scope="col">Mode</th><th scope="col">Seed</th><th scope="col">Waves</th></tr></thead>
                   <tbody>{run.sustained.map((point) => <tr>
                     <th scope="row">{point.concurrency}</th><td>{point.overallTps.toFixed(2)}</td><td>{point.mfuMixedReferencePct.toFixed(2)}%</td><td>{seconds('ttftP95Ms' in point ? point.ttftP95Ms : null)}</td><td>{seconds(point.p95Ms)}</td><td>{point.protocol}</td><td>{point.seed}</td><td>{point.requests / point.concurrency}</td>
                   </tr>)}</tbody>

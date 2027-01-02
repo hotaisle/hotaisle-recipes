@@ -117,6 +117,128 @@
         "trainingTokens": 408748032,
         "evalLongWindow": 8192
       }
+    },
+    {
+      "id": "modded-nanogpt-anvil2-fineweb10b-gpt2-v3-1234",
+      "task": "training",
+      "parameters": {
+        "dataset": "kjj0/fineweb10B-gpt2",
+        "revision": "889765ea1f903759787add96995d81171b632d0c",
+        "trainShards": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "validationShard": 0,
+        "validationTokens": 10485760,
+        "canonicalLossTarget": 3.28,
+        "canonicalMask": true,
+        "seed": 1234,
+        "steps": 1142,
+        "stages": [
+          {
+            "name": "s0_main",
+            "steps": 308,
+            "batchTokens": 147456
+          },
+          {
+            "name": "s1_main",
+            "steps": 388,
+            "batchTokens": 294912
+          },
+          {
+            "name": "s2_p8k",
+            "steps": 306,
+            "batchTokens": 589824
+          },
+          {
+            "name": "s2_p12k",
+            "steps": 104,
+            "batchTokens": 589824
+          },
+          {
+            "name": "s3_taper",
+            "steps": 12,
+            "batchTokens": 294912
+          },
+          {
+            "name": "s3_full",
+            "steps": 24,
+            "batchTokens": 147456
+          }
+        ],
+        "trainingTokens": 408748032,
+        "evalLongWindow": 16384,
+        "evalCplmLength": 16384,
+        "ngramVocab": 676823040
+      }
+    },
+    {
+      "id": "modded-nanogpt-anvil2-fineweb10b-gpt2-v3-42",
+      "task": "training",
+      "parameters": {
+        "dataset": "kjj0/fineweb10B-gpt2",
+        "revision": "889765ea1f903759787add96995d81171b632d0c",
+        "trainShards": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "validationShard": 0,
+        "validationTokens": 10485760,
+        "canonicalLossTarget": 3.28,
+        "canonicalMask": true,
+        "seed": 42,
+        "steps": 1142,
+        "stages": [
+          {
+            "name": "s0_main",
+            "steps": 308,
+            "batchTokens": 147456
+          },
+          {
+            "name": "s1_main",
+            "steps": 388,
+            "batchTokens": 294912
+          },
+          {
+            "name": "s2_p8k",
+            "steps": 306,
+            "batchTokens": 589824
+          },
+          {
+            "name": "s2_p12k",
+            "steps": 104,
+            "batchTokens": 589824
+          },
+          {
+            "name": "s3_taper",
+            "steps": 12,
+            "batchTokens": 294912
+          },
+          {
+            "name": "s3_full",
+            "steps": 24,
+            "batchTokens": 147456
+          }
+        ],
+        "trainingTokens": 408748032,
+        "evalLongWindow": 16384,
+        "evalCplmLength": 16384,
+        "ngramVocab": 676823040
+      }
     }
   ],
   "revisions": [
@@ -348,6 +470,246 @@
           "powerLimitW": 750
         },
         "setup": "Verify the tinygrad archive and FineWeb shards, install hash-pinned binary wheels in the slim Python image and cache GPT-2 before enabling the GPUs. Run the upstream tests offline before timing the trainer with time -p. Compiler cache and library variants are documented by cache-compiler.patch."
+      }
+    },
+    {
+      "id": "tinygrad:modded-nanogpt:1cb29ec5a42afe9e356663d7e61f5efb81e6e401:mi300x8:rocm721-1234",
+      "recipeId": "training:tinygrad-modded-nanogpt",
+      "kind": "experiment",
+      "source": "https://git.tinygrad.win/geohot/tinygrad/pulls/45",
+      "model": {
+        "checkpoint": "ANVIL2 (random initialization)",
+        "revision": "1cb29ec5a42afe9e356663d7e61f5efb81e6e401"
+      },
+      "engine": {
+        "id": "tinygrad",
+        "commit": "1cb29ec5a42afe9e356663d7e61f5efb81e6e401",
+        "image": "python:3.12-slim-trixie@sha256:c0f2c86bffc717a7b42cb53ff6022ff5f51f25f355ef496fca4b06b316e78fcd",
+        "libraries": {
+          "numpy": "2.2.6",
+          "tiktoken": "0.12.0",
+          "ROCm": "7.2.1",
+          "HIP": "7.2.53211-e1a6bc5663",
+          "COMGR": "3.0.0.70201-81",
+          "clang": "22.0.0git (roc-7.2.1 26084 f58b06dce1f9c15707c5f808fd002e18c2accf7e)"
+        }
+      },
+      "accelerator": {
+        "model": "MI300X",
+        "count": 8
+      },
+      "launch": {
+        "runtime": "Docker",
+        "argv": [
+          "python3",
+          "examples/modded_nanogpt/train.py",
+          "--data_dir",
+          "/data",
+          "--seed",
+          "1234"
+        ],
+        "environment": {
+          "DEV": "AMD",
+          "PYTHONPATH": ".:/cache/packages",
+          "PYTHONDONTWRITEBYTECODE": "1",
+          "HOME": "/cache",
+          "TIKTOKEN_CACHE_DIR": "/cache/tiktoken",
+          "CC": "/opt/rocm/llvm/bin/clang",
+          "COMGR_PATH": "/opt/rocm/lib/libamd_comgr.so.3",
+          "COMGR_3_PATH": "/opt/rocm/lib/libamd_comgr.so.3",
+          "ROCM_PATH": "/opt/rocm",
+          "LD_LIBRARY_PATH": "/opt/rocm/lib:/support"
+        },
+        "settings": {
+          "network": "none",
+          "shmSizeGiB": 16,
+          "interface": "KFD",
+          "memlock": "unlimited",
+          "compilerCache": "cold before upstream tests",
+          "powerLimitW": 750
+        },
+        "setup": "Apply rocm721.patch to the hash-verified runner. Extract pinned AMD and Debian packages without a host install. Verify the HIP runtime, AMD clang, in-process HIPCompiler and mapped COMGR library before the offline tests and training. Each seed starts with its own empty cache.",
+        "patch": "/recipe-history/tinygrad-1cb29ec5/rocm721.patch"
+      }
+    },
+    {
+      "id": "tinygrad:modded-nanogpt:1cb29ec5a42afe9e356663d7e61f5efb81e6e401:mi300x8:rocm721-42",
+      "recipeId": "training:tinygrad-modded-nanogpt",
+      "kind": "experiment",
+      "source": "https://git.tinygrad.win/geohot/tinygrad/pulls/45",
+      "model": {
+        "checkpoint": "ANVIL2 (random initialization)",
+        "revision": "1cb29ec5a42afe9e356663d7e61f5efb81e6e401"
+      },
+      "engine": {
+        "id": "tinygrad",
+        "commit": "1cb29ec5a42afe9e356663d7e61f5efb81e6e401",
+        "image": "python:3.12-slim-trixie@sha256:c0f2c86bffc717a7b42cb53ff6022ff5f51f25f355ef496fca4b06b316e78fcd",
+        "libraries": {
+          "numpy": "2.2.6",
+          "tiktoken": "0.12.0",
+          "ROCm": "7.2.1",
+          "HIP": "7.2.53211-e1a6bc5663",
+          "COMGR": "3.0.0.70201-81",
+          "clang": "22.0.0git (roc-7.2.1 26084 f58b06dce1f9c15707c5f808fd002e18c2accf7e)"
+        }
+      },
+      "accelerator": {
+        "model": "MI300X",
+        "count": 8
+      },
+      "launch": {
+        "runtime": "Docker",
+        "argv": [
+          "python3",
+          "examples/modded_nanogpt/train.py",
+          "--data_dir",
+          "/data",
+          "--seed",
+          "42"
+        ],
+        "environment": {
+          "DEV": "AMD",
+          "PYTHONPATH": ".:/cache/packages",
+          "PYTHONDONTWRITEBYTECODE": "1",
+          "HOME": "/cache",
+          "TIKTOKEN_CACHE_DIR": "/cache/tiktoken",
+          "CC": "/opt/rocm/llvm/bin/clang",
+          "COMGR_PATH": "/opt/rocm/lib/libamd_comgr.so.3",
+          "COMGR_3_PATH": "/opt/rocm/lib/libamd_comgr.so.3",
+          "ROCM_PATH": "/opt/rocm",
+          "LD_LIBRARY_PATH": "/opt/rocm/lib:/support"
+        },
+        "settings": {
+          "network": "none",
+          "shmSizeGiB": 16,
+          "interface": "KFD",
+          "memlock": "unlimited",
+          "compilerCache": "cold before upstream tests",
+          "powerLimitW": 750
+        },
+        "setup": "Apply rocm721.patch to the hash-verified runner. Extract pinned AMD and Debian packages without a host install. Verify the HIP runtime, AMD clang, in-process HIPCompiler and mapped COMGR library before the offline tests and training. Each seed starts with its own empty cache.",
+        "patch": "/recipe-history/tinygrad-1cb29ec5/rocm721.patch"
+      }
+    },
+    {
+      "id": "tinygrad:modded-nanogpt:bdcf5c1a6066c8f73d5b5596d521a6b250703f24:mi300x8:rocm721-1234",
+      "recipeId": "training:tinygrad-modded-nanogpt",
+      "kind": "experiment",
+      "source": "https://git.tinygrad.win/geohot/tinygrad/pulls/45",
+      "model": {
+        "checkpoint": "ANVIL2 (random initialization)",
+        "revision": "bdcf5c1a6066c8f73d5b5596d521a6b250703f24"
+      },
+      "engine": {
+        "id": "tinygrad",
+        "commit": "bdcf5c1a6066c8f73d5b5596d521a6b250703f24",
+        "image": "python:3.12-slim-trixie@sha256:c0f2c86bffc717a7b42cb53ff6022ff5f51f25f355ef496fca4b06b316e78fcd",
+        "libraries": {
+          "numpy": "2.2.6",
+          "tiktoken": "0.12.0",
+          "ROCm": "7.2.1",
+          "HIP": "7.2.53211-e1a6bc5663",
+          "COMGR": "3.0.0.70201-81",
+          "clang": "22.0.0git (roc-7.2.1 26084 f58b06dce1f9c15707c5f808fd002e18c2accf7e)"
+        }
+      },
+      "accelerator": {
+        "model": "MI300X",
+        "count": 8
+      },
+      "launch": {
+        "runtime": "Docker",
+        "argv": [
+          "python3",
+          "examples/modded_nanogpt/train.py",
+          "--data_dir",
+          "/data",
+          "--seed",
+          "1234"
+        ],
+        "environment": {
+          "DEV": "AMD",
+          "PYTHONPATH": ".:/cache/packages",
+          "PYTHONDONTWRITEBYTECODE": "1",
+          "HOME": "/cache",
+          "TIKTOKEN_CACHE_DIR": "/cache/tiktoken",
+          "CC": "/opt/rocm/llvm/bin/clang",
+          "COMGR_PATH": "/opt/rocm/lib/libamd_comgr.so.3",
+          "COMGR_3_PATH": "/opt/rocm/lib/libamd_comgr.so.3",
+          "ROCM_PATH": "/opt/rocm",
+          "LD_LIBRARY_PATH": "/opt/rocm/lib:/support"
+        },
+        "settings": {
+          "network": "none",
+          "shmSizeGiB": 16,
+          "interface": "KFD",
+          "memlock": "unlimited",
+          "compilerCache": "cold before upstream tests",
+          "powerLimitW": 750
+        },
+        "setup": "Use the hash-verified bdcf5c1a runner. Extract pinned AMD and Debian packages without a host install. Verify the HIP runtime, AMD clang, in-process HIPCompiler and mapped COMGR library before the offline tests and training. Each seed starts with its own empty cache.",
+        "runner": "/assets/tinygrad/anvil2-bdcf5c1a.sh"
+      }
+    },
+    {
+      "id": "tinygrad:modded-nanogpt:bdcf5c1a6066c8f73d5b5596d521a6b250703f24:mi300x8:rocm721-42",
+      "recipeId": "training:tinygrad-modded-nanogpt",
+      "kind": "experiment",
+      "source": "https://git.tinygrad.win/geohot/tinygrad/pulls/45",
+      "model": {
+        "checkpoint": "ANVIL2 (random initialization)",
+        "revision": "bdcf5c1a6066c8f73d5b5596d521a6b250703f24"
+      },
+      "engine": {
+        "id": "tinygrad",
+        "commit": "bdcf5c1a6066c8f73d5b5596d521a6b250703f24",
+        "image": "python:3.12-slim-trixie@sha256:c0f2c86bffc717a7b42cb53ff6022ff5f51f25f355ef496fca4b06b316e78fcd",
+        "libraries": {
+          "numpy": "2.2.6",
+          "tiktoken": "0.12.0",
+          "ROCm": "7.2.1",
+          "HIP": "7.2.53211-e1a6bc5663",
+          "COMGR": "3.0.0.70201-81",
+          "clang": "22.0.0git (roc-7.2.1 26084 f58b06dce1f9c15707c5f808fd002e18c2accf7e)"
+        }
+      },
+      "accelerator": {
+        "model": "MI300X",
+        "count": 8
+      },
+      "launch": {
+        "runtime": "Docker",
+        "argv": [
+          "python3",
+          "examples/modded_nanogpt/train.py",
+          "--data_dir",
+          "/data",
+          "--seed",
+          "42"
+        ],
+        "environment": {
+          "DEV": "AMD",
+          "PYTHONPATH": ".:/cache/packages",
+          "PYTHONDONTWRITEBYTECODE": "1",
+          "HOME": "/cache",
+          "TIKTOKEN_CACHE_DIR": "/cache/tiktoken",
+          "CC": "/opt/rocm/llvm/bin/clang",
+          "COMGR_PATH": "/opt/rocm/lib/libamd_comgr.so.3",
+          "COMGR_3_PATH": "/opt/rocm/lib/libamd_comgr.so.3",
+          "ROCM_PATH": "/opt/rocm",
+          "LD_LIBRARY_PATH": "/opt/rocm/lib:/support"
+        },
+        "settings": {
+          "network": "none",
+          "shmSizeGiB": 16,
+          "interface": "KFD",
+          "memlock": "unlimited",
+          "compilerCache": "cold before upstream tests",
+          "powerLimitW": 750
+        },
+        "setup": "Use the hash-verified bdcf5c1a runner. Extract pinned AMD and Debian packages without a host install. Verify the HIP runtime, AMD clang, in-process HIPCompiler and mapped COMGR library before the offline tests and training. Each seed starts with its own empty cache.",
+        "runner": "/assets/tinygrad/anvil2-bdcf5c1a.sh"
       }
     }
   ],
@@ -1392,6 +1754,1146 @@
           "rawValidationLoss": 0.0302
         }
       }
+    },
+    {
+      "id": "tinygrad:train:f7aa31e3fc8a889fdf1807cbd400aff58ee8442ca248649e96be366799d617e1",
+      "workloadId": "modded-nanogpt-anvil2-fineweb10b-gpt2-v2-1234",
+      "revisionId": "tinygrad:modded-nanogpt:1cb29ec5a42afe9e356663d7e61f5efb81e6e401:mi300x8:rocm721-1234",
+      "status": "passed",
+      "reason": null,
+      "testedAt": "2027-01-02T20:56:35Z",
+      "timeSource": "measurement-log",
+      "system": {
+        "accelerator": {
+          "model": "MI300X",
+          "count": 8
+        },
+        "nodes": 1,
+        "bareMetal": true,
+        "software": {
+          "os": "Ubuntu 26.04.1 LTS",
+          "kernel": "7.0.0-48-generic",
+          "python": "3.12.16",
+          "compiler": "AMD clang 22.0.0git (roc-7.2.1 26084 f58b06dce1f9c15707c5f808fd002e18c2accf7e)",
+          "amdgpu": "7.1.9.31600000",
+          "ROCm": "7.2.1",
+          "HIP": "7.2.53211-e1a6bc5663",
+          "COMGR": "3.0.0.70201-81",
+          "clang": "22.0.0git (roc-7.2.1 26084 f58b06dce1f9c15707c5f808fd002e18c2accf7e)"
+        },
+        "hardware": {
+          "arch": "gfx942",
+          "cpu": "2 × Intel Xeon Platinum 8462Y+",
+          "logicalCPUs": 64,
+          "threadsPerCore": 1,
+          "numaNodes": 2,
+          "powerLimitPerGpuW": 750
+        }
+      },
+      "metrics": [
+        {
+          "name": "trainTime",
+          "unit": "s",
+          "value": 29.65
+        },
+        {
+          "name": "trainerWallTime",
+          "unit": "s",
+          "value": 270.45
+        },
+        {
+          "name": "cliWallTime",
+          "unit": "s",
+          "value": 315.77
+        },
+        {
+          "name": "rawValidationLoss",
+          "unit": "nats/token",
+          "value": 3.28
+        },
+        {
+          "name": "canonicalValidationLoss",
+          "unit": "nats/token",
+          "value": 3.2784
+        },
+        {
+          "name": "runnerWallTime",
+          "unit": "s",
+          "value": 339.44
+        },
+        {
+          "name": "warmupReset",
+          "unit": "s",
+          "value": 154.4
+        },
+        {
+          "name": "prefetchWait",
+          "unit": "s",
+          "value": 0.04
+        },
+        {
+          "name": "tailShip",
+          "unit": "s",
+          "value": 0.02
+        },
+        {
+          "name": "trainingTokensPerSecond",
+          "unit": "tokens/s",
+          "value": 13785768.36424958
+        },
+        {
+          "name": "peakSampledGpuPower",
+          "unit": "W",
+          "value": 5943.094
+        },
+        {
+          "name": "peakGpuVRAM",
+          "unit": "bytes",
+          "value": 90366517248
+        },
+        {
+          "name": "peakJunctionTemperature",
+          "unit": "°C",
+          "value": 80.34
+        },
+        {
+          "name": "peakMemoryTemperature",
+          "unit": "°C",
+          "value": 64.0
+        }
+      ],
+      "evidence": {
+        "runnerStartedAt": "2027-01-02T20:50:55Z",
+        "exitCode": "0",
+        "testsPassed": 10,
+        "testsSkipped": 2,
+        "sourceSha256": "7ee80e3e6eca0142988edd090e069ee9f6477f6450af1eb95a3e2f4262770ba0",
+        "dataManifestSha256": "5769dc669b6730c5f8540ad8f7f3dfbd8acd680d06cb002c68ee6a3ae7756022",
+        "canonicalMaskSha256": "f3907ea6a993a1edfe5806ed0391b0af23865d9bd7e227398a251a355832c8a1",
+        "trainingLogSha256": "f7aa31e3fc8a889fdf1807cbd400aff58ee8442ca248649e96be366799d617e1",
+        "trainingLog": "=== Modded-NanoGPT tinygrad on 8x AMD (gfx942) ===\nTotal steps=1142, total_tokens=408.7M, D=512, mlp_hdim=1536, ngram_vocab=338,411,520\n  s0_main   :  308 steps | gbs= 147456 (ga=1) | P= 8192 | win=(128,384) | seq=896\n  s1_main   :  388 steps | gbs= 294912 (ga=1) | P= 8192 | win=(384,896) | seq=2048\n  s2_p8k    :  306 steps | gbs= 589824 (ga=1) | P= 8192 | win=(640,1408) | seq=3072\n  s2_p12k   :  104 steps | gbs= 589824 (ga=1) | P=12288 | win=(640,1408) | seq=3072\n  s3_taper  :   12 steps | gbs= 294912 (ga=1) | P=12288 | win=(640,1408) | seq=3072\n  s3_full   :   24 steps | gbs= 147456 (ga=1) | P=    0 | win=(768,1664) | seq=3072\nInit timing: model=13.2s | ngram=0.9s | optim=24.5s | snap=2.4s\n  warmed s3_full (T=18432, P=0, P_buf=0, ga=1) in 27.6s\n  warmed s3_taper (T=36864, P=12288, P_buf=24576, ga=1) in 24.9s\n  warmed s2_p12k (T=73728, P=12288, P_buf=49152, ga=1) in 27.5s\n  warmed s2_p8k (T=73728, P=8192, P_buf=32768, ga=1) in 14.3s\n  warmed s1_main (T=36864, P=8192, P_buf=16384, ga=1) in 10.2s\n  warmed s0_main (T=18432, P=8192, P_buf=8192, ga=1) in 9.5s\nWarmup + reset complete in 154.4s (GPU0 VRAM=80.21 GB)\nstep  400/1142 (s1_main ) | loss=6.4305 | train_time=   6.3s ( 15.8ms/step)\nstep  800/1142 (s2_p8k  ) | loss=3.1823 | train_time=  16.8s ( 21.0ms/step)\nstep 1142/1142 (s3_full ) | loss=3.3730 | train_time=  29.6s ( 25.9ms/step)\nTiming summary: train_time=29.65s | pf_wait=0.04s | tail_ship=0.02s\n=== FINAL EVALUATION (10,485,760 FineWeb val tokens) ===\n  [CPLM diag] mean_pcopy=0.1107 mean_asink=0.0026 gain=2.527 | suf_w=0.0044\nFINAL RESULT | raw_val_loss=3.2800 | canon_val_loss=3.2784 | train_time=29.65s (0.49m) | total_wall=270.45s\nreal 315.77\nuser 894.58\nsys 51.86\n",
+        "runnerSha256": "f44502c932fd3e412e6b5ee1463b6f6efc0a570379a57b928584a3ed7d8cc078",
+        "outputLogSha256": "26945fcf919e56934a972b33a25661f812ee48819e5af770b6500b89a88d2df6",
+        "gpuSampleSha256": "6d53e5b986d56742e32668005e11a95f10e02cb487dc0cbad30cd086074d7738",
+        "gpuSamples": "/recipe-history/tinygrad-1cb29ec5/rocm721-1234.json.gz",
+        "compiler": {
+          "entries": {
+            "hip": 1651,
+            "llvm": 0,
+            "clang": 93
+          },
+          "sourceMentions": {
+            "__builtin_amdgcn_cvt": 330,
+            "__builtin_amdgcn_mfma": 229,
+            "_bf16": 1192,
+            "_fp8": 316,
+            "cdna3": 766,
+            "fp8_fp8": 103,
+            "_bf8": 288,
+            "_bwd": 171,
+            "fp8_bf8": 32,
+            "xgmi": 102,
+            "f32_32x32x16": 38,
+            "moe_": 53,
+            "anvil": 8
+          },
+          "comparedWithColdSeed1234": {
+            "commonSources": 1474,
+            "sameOutput": 0,
+            "scope": "sameOutput counts common HIP sources with byte-identical cached values"
+          },
+          "index": "/recipe-history/tinygrad-1cb29ec5/rocm721-1234-compiler.json.gz",
+          "sha256": "9f5a6d70f8243310b6b6541db7dbdbe7aae71651bb972b191a9252e6e7a58c47",
+          "notes": "This includes upstream tests, not just timed steps. Warm indexes also include cached entries from the previous cold trial."
+        },
+        "testResults": [
+          {
+            "case": "test.null.test_allreduce.TestP2PCollectives.test_p2p_allreduce_and_direct_allgather",
+            "status": "ok"
+          },
+          {
+            "case": "test.null.test_gen_float4.TestAMDVectorize.test_amd_bf16_vec_and_local256",
+            "status": "ok"
+          },
+          {
+            "case": "test.null.test_gen_float4.TestAMDVectorize.test_amd_packed_fp8_cast",
+            "status": "ok"
+          },
+          {
+            "case": "test.runtime.test_jit.TestJitCases.test_capture_first",
+            "status": "ok"
+          },
+          {
+            "case": "test.runtime.test_tensor_cores.TestTC_2_16x16x32_fp8e4m3fnuz_fp8e5m2fnuz_f32.test_tensor_cores",
+            "status": "ok"
+          },
+          {
+            "case": "test.runtime.test_tensor_cores.TestTC_2_16x16x32_fp8e4m3fnuz_fp8e5m2fnuz_f32.test_tensor_cores_extra_locals",
+            "status": "skipped"
+          },
+          {
+            "case": "test.runtime.test_tensor_cores.TestTC_2_16x16x32_fp8e4m3fnuz_fp8e5m2fnuz_f32.test_tensor_cores_fp8_signed",
+            "status": "ok"
+          },
+          {
+            "case": "test.runtime.test_tensor_cores.TestTC_2_16x16x32_fp8e4m3fnuz_fp8e5m2fnuz_f32.test_tensor_cores_nan",
+            "status": "ok"
+          },
+          {
+            "case": "test.runtime.test_tensor_cores.TestTC_3_16x16x32_fp8e5m2fnuz_fp8e4m3fnuz_f32.test_tensor_cores",
+            "status": "ok"
+          },
+          {
+            "case": "test.runtime.test_tensor_cores.TestTC_3_16x16x32_fp8e5m2fnuz_fp8e4m3fnuz_f32.test_tensor_cores_extra_locals",
+            "status": "skipped"
+          },
+          {
+            "case": "test.runtime.test_tensor_cores.TestTC_3_16x16x32_fp8e5m2fnuz_fp8e4m3fnuz_f32.test_tensor_cores_fp8_signed",
+            "status": "ok"
+          },
+          {
+            "case": "test.runtime.test_tensor_cores.TestTC_3_16x16x32_fp8e5m2fnuz_fp8e4m3fnuz_f32.test_tensor_cores_nan",
+            "status": "ok"
+          }
+        ],
+        "testSkipReason": "Upstream skips both extra-locals tensor-core tests because of a gfx950 MOCKKFD CI crash.",
+        "statsScope": "Full runner, including setup and validation. Peak sampled GPU power sums all eight devices at one sample. Peak VRAM is the maximum on any single GPU.",
+        "inputReuse": "Copied verified FineWeb shards, pinned source and AMD packages directly from a second host. No cache, weights or optimizer state shared.",
+        "runnerConsoleSha256": "417fe03763c532b92368ac9f6edeaeab14c32d090cc89f87a2b896cd5d03ede0",
+        "timingOutput": "real 339.44\nuser 9.47\nsys 5.93\n",
+        "driver": "KFD",
+        "validation": "Canonical GPT-2 mask hash checked by runner, PR #375 n-gram normalization checked in trainer, all ten dataset files checked against pinned SHA-256 values.",
+        "cliTimingOutput": "real 315.77\nuser 894.58\nsys 51.86\n",
+        "testInputsSha256": {
+          "fineweb_train_000001.bin": "771fa4a99b9fe0946ffb6e848b4ba5c6a9b0fe87860ebf03bc2c1c7e45f8178e",
+          "fineweb_train_000002.bin": "d4ba8d2d740905a836a4222d2aff01750560e7d49a51a745a1b3235520aec2cd",
+          "fineweb_train_000003.bin": "f70fa272369730fd9e39f1848bfe4daa3289b6e490c1e7762777f00ea8b66246",
+          "fineweb_train_000004.bin": "d8d88850f89fe2030e866380e90d544167467d407080403b830b903543925835",
+          "fineweb_train_000005.bin": "36cef3fc41863eb6731b41e986edde38e368853ee6deb87b928990bf445a119c",
+          "fineweb_train_000006.bin": "d80e5b209983e636655fc738fdf281f0132f0298bf4c0848f7e7a6bea6ca06f0",
+          "fineweb_train_000007.bin": "fa9f94dce61686b5467bc6cd3078424203db23ac254d804a6d8d5d440afc1e11",
+          "fineweb_train_000008.bin": "308e6937af5d78b7489a8aac3a3951dced5b46103e613f8bc4eb543f5092526c",
+          "fineweb_train_000009.bin": "1635300891634346ecff3a78d6e489a69c647885f0dcd249fe3eb76fac683458",
+          "fineweb_val_000000.bin": "5b95c8e0966f0861685b307b23dc5ae42b228ef74b28cb499784ae021f201640"
+        },
+        "settings": {
+          "DEV": "AMD",
+          "modelDimension": 512,
+          "mlpHidden": 1536,
+          "ngramVocab": 338411520,
+          "precision": "CDNA3 defaults at 1cb29ec5",
+          "gpuClockControl": "automatic",
+          "activeGpus": 8,
+          "upstreamCommand": "python3 examples/modded_nanogpt/train.py --data_dir /data --seed 1234"
+        },
+        "timingScope": "trainerWallTime is total_wall from the trainer. cliWallTime is time -p for Python alone. runnerWallTime includes script preparation and offline tests.",
+        "toolchain": {
+          "path": "/opt/rocm -> /opt/rocm-7.2.1",
+          "compiledBy": "tinygrad HIPCompiler in process, DEV=AMD",
+          "hipRuntime": 70253211,
+          "loadedCOMGR": "/opt/rocm-7.2.1/lib/libamd_comgr.so.3.0.0",
+          "sha256": {
+            "/opt/rocm/llvm/bin/clang": "872d83777e58dd203d6af2a45af532668e83f51830eb296e1fe504eee6d66c18",
+            "/opt/rocm/lib/libamd_comgr.so.3": "2cc445f51ebf9f06e0d94ed89f65954d540a28c1bed9d18c97b92bd140f9e84a",
+            "/opt/rocm/lib/libamdhip64.so.7": "0bfd6cb0b010626f333bd8d96a01df1b7e2cb825c961f5a7ecce7c28a5c717ab"
+          },
+          "warning": "The minimal image lacked the optional amdgpu.ids display-name database. The trainer identified all eight devices as gfx942."
+        }
+      },
+      "progress": [
+        {
+          "step": 400,
+          "stage": "s1_main",
+          "loss": 6.4305,
+          "trainingSeconds": 6.3
+        },
+        {
+          "step": 800,
+          "stage": "s2_p8k",
+          "loss": 3.1823,
+          "trainingSeconds": 16.8
+        },
+        {
+          "step": 1142,
+          "stage": "s3_full",
+          "loss": 3.373,
+          "trainingSeconds": 29.6
+        }
+      ],
+      "variant": "ROCm 7.2.1 · cold",
+      "seed": 1234,
+      "reference": {
+        "pullRequest": 45,
+        "head": "1cb29ec5a42afe9e356663d7e61f5efb81e6e401",
+        "source": "https://git.tinygrad.win/geohot/tinygrad/pulls/45",
+        "reported": {
+          "trainTime": 29.48,
+          "cliWallTime": 173,
+          "canonicalValidationLoss": 3.2774,
+          "rawValidationLoss": 3.2791
+        },
+        "difference": {
+          "trainTime": 0.17,
+          "cliWallTime": 142.77,
+          "canonicalValidationLoss": 0.001,
+          "rawValidationLoss": 0.0009
+        }
+      }
+    },
+    {
+      "id": "tinygrad:train:d9ea5dca3628f23d5dfffa921d689f1ddf7f861c9b71018d83d78b71dad5114c",
+      "workloadId": "modded-nanogpt-anvil2-fineweb10b-gpt2-v2-42",
+      "revisionId": "tinygrad:modded-nanogpt:1cb29ec5a42afe9e356663d7e61f5efb81e6e401:mi300x8:rocm721-42",
+      "status": "failed",
+      "reason": "Completed 1,142 steps; canonical loss 3.2803 exceeded 3.2800.",
+      "testedAt": "2027-01-02T21:02:25Z",
+      "timeSource": "measurement-log",
+      "system": {
+        "accelerator": {
+          "model": "MI300X",
+          "count": 8
+        },
+        "nodes": 1,
+        "bareMetal": true,
+        "software": {
+          "os": "Ubuntu 26.04.1 LTS",
+          "kernel": "7.0.0-48-generic",
+          "python": "3.12.16",
+          "compiler": "AMD clang 22.0.0git (roc-7.2.1 26084 f58b06dce1f9c15707c5f808fd002e18c2accf7e)",
+          "amdgpu": "7.1.9.31600000",
+          "ROCm": "7.2.1",
+          "HIP": "7.2.53211-e1a6bc5663",
+          "COMGR": "3.0.0.70201-81",
+          "clang": "22.0.0git (roc-7.2.1 26084 f58b06dce1f9c15707c5f808fd002e18c2accf7e)"
+        },
+        "hardware": {
+          "arch": "gfx942",
+          "cpu": "2 × Intel Xeon Platinum 8462Y+",
+          "logicalCPUs": 64,
+          "threadsPerCore": 1,
+          "numaNodes": 2,
+          "powerLimitPerGpuW": 750
+        }
+      },
+      "metrics": [
+        {
+          "name": "trainTime",
+          "unit": "s",
+          "value": 31.57
+        },
+        {
+          "name": "trainerWallTime",
+          "unit": "s",
+          "value": 271.19
+        },
+        {
+          "name": "cliWallTime",
+          "unit": "s",
+          "value": 316.1
+        },
+        {
+          "name": "rawValidationLoss",
+          "unit": "nats/token",
+          "value": 3.2819
+        },
+        {
+          "name": "canonicalValidationLoss",
+          "unit": "nats/token",
+          "value": 3.2803
+        },
+        {
+          "name": "runnerWallTime",
+          "unit": "s",
+          "value": 340.08
+        },
+        {
+          "name": "warmupReset",
+          "unit": "s",
+          "value": 153.8
+        },
+        {
+          "name": "prefetchWait",
+          "unit": "s",
+          "value": 0.04
+        },
+        {
+          "name": "tailShip",
+          "unit": "s",
+          "value": 0.02
+        },
+        {
+          "name": "trainingTokensPerSecond",
+          "unit": "tokens/s",
+          "value": 12947356.097560976
+        },
+        {
+          "name": "peakSampledGpuPower",
+          "unit": "W",
+          "value": 5962.153
+        },
+        {
+          "name": "peakGpuVRAM",
+          "unit": "bytes",
+          "value": 90366525440
+        },
+        {
+          "name": "peakJunctionTemperature",
+          "unit": "°C",
+          "value": 80.392
+        },
+        {
+          "name": "peakMemoryTemperature",
+          "unit": "°C",
+          "value": 64.0
+        }
+      ],
+      "evidence": {
+        "runnerStartedAt": "2027-01-02T20:56:45Z",
+        "exitCode": "1",
+        "testsPassed": 10,
+        "testsSkipped": 2,
+        "sourceSha256": "7ee80e3e6eca0142988edd090e069ee9f6477f6450af1eb95a3e2f4262770ba0",
+        "dataManifestSha256": "5769dc669b6730c5f8540ad8f7f3dfbd8acd680d06cb002c68ee6a3ae7756022",
+        "canonicalMaskSha256": "f3907ea6a993a1edfe5806ed0391b0af23865d9bd7e227398a251a355832c8a1",
+        "trainingLogSha256": "d9ea5dca3628f23d5dfffa921d689f1ddf7f861c9b71018d83d78b71dad5114c",
+        "trainingLog": "=== Modded-NanoGPT tinygrad on 8x AMD (gfx942) ===\nTotal steps=1142, total_tokens=408.7M, D=512, mlp_hdim=1536, ngram_vocab=338,411,520\n  s0_main   :  308 steps | gbs= 147456 (ga=1) | P= 8192 | win=(128,384) | seq=896\n  s1_main   :  388 steps | gbs= 294912 (ga=1) | P= 8192 | win=(384,896) | seq=2048\n  s2_p8k    :  306 steps | gbs= 589824 (ga=1) | P= 8192 | win=(640,1408) | seq=3072\n  s2_p12k   :  104 steps | gbs= 589824 (ga=1) | P=12288 | win=(640,1408) | seq=3072\n  s3_taper  :   12 steps | gbs= 294912 (ga=1) | P=12288 | win=(640,1408) | seq=3072\n  s3_full   :   24 steps | gbs= 147456 (ga=1) | P=    0 | win=(768,1664) | seq=3072\nInit timing: model=13.1s | ngram=1.0s | optim=24.2s | snap=2.3s\n  warmed s3_full (T=18432, P=0, P_buf=0, ga=1) in 27.6s\n  warmed s3_taper (T=36864, P=12288, P_buf=24576, ga=1) in 25.0s\n  warmed s2_p12k (T=73728, P=12288, P_buf=49152, ga=1) in 27.5s\n  warmed s2_p8k (T=73728, P=8192, P_buf=32768, ga=1) in 14.2s\n  warmed s1_main (T=36864, P=8192, P_buf=16384, ga=1) in 10.1s\n  warmed s0_main (T=18432, P=8192, P_buf=8192, ga=1) in 9.4s\nWarmup + reset complete in 153.8s (GPU0 VRAM=80.21 GB)\nstep  400/1142 (s1_main ) | loss=6.4294 | train_time=   6.3s ( 15.8ms/step)\nstep  800/1142 (s2_p8k  ) | loss=3.1817 | train_time=  18.5s ( 23.1ms/step)\nstep 1142/1142 (s3_full ) | loss=3.3728 | train_time=  31.5s ( 27.6ms/step)\nTiming summary: train_time=31.57s | pf_wait=0.04s | tail_ship=0.02s\n=== FINAL EVALUATION (10,485,760 FineWeb val tokens) ===\n  [CPLM diag] mean_pcopy=0.1148 mean_asink=0.0023 gain=2.556 | suf_w=0.0044\nFINAL RESULT | raw_val_loss=3.2819 | canon_val_loss=3.2803 | train_time=31.57s (0.53m) | total_wall=271.19s\nreal 316.10\nuser 897.24\nsys 48.48\n",
+        "runnerSha256": "f44502c932fd3e412e6b5ee1463b6f6efc0a570379a57b928584a3ed7d8cc078",
+        "outputLogSha256": "59259bd290b8bbf235f718c3fb2eec6c7e7d6bcfabefcacdb3c69fbe0d2c5bfc",
+        "gpuSampleSha256": "4ffd34953152ea256b8540e85b0623b32cc569d440edafc52be3baa6af9fe8fd",
+        "gpuSamples": "/recipe-history/tinygrad-1cb29ec5/rocm721-42.json.gz",
+        "compiler": {
+          "entries": {
+            "hip": 1651,
+            "llvm": 0,
+            "clang": 93
+          },
+          "sourceMentions": {
+            "__builtin_amdgcn_cvt": 330,
+            "__builtin_amdgcn_mfma": 229,
+            "_bf16": 1192,
+            "_fp8": 316,
+            "cdna3": 766,
+            "fp8_fp8": 103,
+            "_bf8": 288,
+            "_bwd": 171,
+            "xgmi": 102,
+            "fp8_bf8": 32,
+            "f32_32x32x16": 38,
+            "moe_": 53,
+            "anvil": 8
+          },
+          "comparedWithColdSeed1234": {
+            "commonSources": 1474,
+            "sameOutput": 0,
+            "scope": "sameOutput counts common HIP sources with byte-identical cached values"
+          },
+          "index": "/recipe-history/tinygrad-1cb29ec5/rocm721-42-compiler.json.gz",
+          "sha256": "8a29b5f86e0bfd6872dbd9ea294c208bb758d5806265e558e4461f6f2d8a434c",
+          "notes": "This includes upstream tests, not just timed steps. Warm indexes also include cached entries from the previous cold trial."
+        },
+        "testResults": [
+          {
+            "case": "test.null.test_allreduce.TestP2PCollectives.test_p2p_allreduce_and_direct_allgather",
+            "status": "ok"
+          },
+          {
+            "case": "test.null.test_gen_float4.TestAMDVectorize.test_amd_bf16_vec_and_local256",
+            "status": "ok"
+          },
+          {
+            "case": "test.null.test_gen_float4.TestAMDVectorize.test_amd_packed_fp8_cast",
+            "status": "ok"
+          },
+          {
+            "case": "test.runtime.test_jit.TestJitCases.test_capture_first",
+            "status": "ok"
+          },
+          {
+            "case": "test.runtime.test_tensor_cores.TestTC_2_16x16x32_fp8e4m3fnuz_fp8e5m2fnuz_f32.test_tensor_cores",
+            "status": "ok"
+          },
+          {
+            "case": "test.runtime.test_tensor_cores.TestTC_2_16x16x32_fp8e4m3fnuz_fp8e5m2fnuz_f32.test_tensor_cores_extra_locals",
+            "status": "skipped"
+          },
+          {
+            "case": "test.runtime.test_tensor_cores.TestTC_2_16x16x32_fp8e4m3fnuz_fp8e5m2fnuz_f32.test_tensor_cores_fp8_signed",
+            "status": "ok"
+          },
+          {
+            "case": "test.runtime.test_tensor_cores.TestTC_2_16x16x32_fp8e4m3fnuz_fp8e5m2fnuz_f32.test_tensor_cores_nan",
+            "status": "ok"
+          },
+          {
+            "case": "test.runtime.test_tensor_cores.TestTC_3_16x16x32_fp8e5m2fnuz_fp8e4m3fnuz_f32.test_tensor_cores",
+            "status": "ok"
+          },
+          {
+            "case": "test.runtime.test_tensor_cores.TestTC_3_16x16x32_fp8e5m2fnuz_fp8e4m3fnuz_f32.test_tensor_cores_extra_locals",
+            "status": "skipped"
+          },
+          {
+            "case": "test.runtime.test_tensor_cores.TestTC_3_16x16x32_fp8e5m2fnuz_fp8e4m3fnuz_f32.test_tensor_cores_fp8_signed",
+            "status": "ok"
+          },
+          {
+            "case": "test.runtime.test_tensor_cores.TestTC_3_16x16x32_fp8e5m2fnuz_fp8e4m3fnuz_f32.test_tensor_cores_nan",
+            "status": "ok"
+          }
+        ],
+        "testSkipReason": "Upstream skips both extra-locals tensor-core tests because of a gfx950 MOCKKFD CI crash.",
+        "statsScope": "Full runner, including setup and validation. Peak sampled GPU power sums all eight devices at one sample. Peak VRAM is the maximum on any single GPU.",
+        "inputReuse": "Copied verified FineWeb shards, pinned source and AMD packages directly from a second host. No cache, weights or optimizer state shared.",
+        "runnerConsoleSha256": "df48976b49bb9cd4624958ca4df0d77ccefa5269516b570f3c5544e4a9e56e36",
+        "timingOutput": "real 340.08\nuser 9.48\nsys 5.85\n",
+        "driver": "KFD",
+        "validation": "Canonical GPT-2 mask hash checked by runner, PR #375 n-gram normalization checked in trainer, all ten dataset files checked against pinned SHA-256 values.",
+        "cliTimingOutput": "real 316.10\nuser 897.24\nsys 48.48\n",
+        "testInputsSha256": {
+          "fineweb_train_000001.bin": "771fa4a99b9fe0946ffb6e848b4ba5c6a9b0fe87860ebf03bc2c1c7e45f8178e",
+          "fineweb_train_000002.bin": "d4ba8d2d740905a836a4222d2aff01750560e7d49a51a745a1b3235520aec2cd",
+          "fineweb_train_000003.bin": "f70fa272369730fd9e39f1848bfe4daa3289b6e490c1e7762777f00ea8b66246",
+          "fineweb_train_000004.bin": "d8d88850f89fe2030e866380e90d544167467d407080403b830b903543925835",
+          "fineweb_train_000005.bin": "36cef3fc41863eb6731b41e986edde38e368853ee6deb87b928990bf445a119c",
+          "fineweb_train_000006.bin": "d80e5b209983e636655fc738fdf281f0132f0298bf4c0848f7e7a6bea6ca06f0",
+          "fineweb_train_000007.bin": "fa9f94dce61686b5467bc6cd3078424203db23ac254d804a6d8d5d440afc1e11",
+          "fineweb_train_000008.bin": "308e6937af5d78b7489a8aac3a3951dced5b46103e613f8bc4eb543f5092526c",
+          "fineweb_train_000009.bin": "1635300891634346ecff3a78d6e489a69c647885f0dcd249fe3eb76fac683458",
+          "fineweb_val_000000.bin": "5b95c8e0966f0861685b307b23dc5ae42b228ef74b28cb499784ae021f201640"
+        },
+        "settings": {
+          "DEV": "AMD",
+          "modelDimension": 512,
+          "mlpHidden": 1536,
+          "ngramVocab": 338411520,
+          "precision": "CDNA3 defaults at 1cb29ec5",
+          "gpuClockControl": "automatic",
+          "activeGpus": 8,
+          "upstreamCommand": "python3 examples/modded_nanogpt/train.py --data_dir /data --seed 42"
+        },
+        "timingScope": "trainerWallTime is total_wall from the trainer. cliWallTime is time -p for Python alone. runnerWallTime includes script preparation and offline tests.",
+        "toolchain": {
+          "path": "/opt/rocm -> /opt/rocm-7.2.1",
+          "compiledBy": "tinygrad HIPCompiler in process, DEV=AMD",
+          "hipRuntime": 70253211,
+          "loadedCOMGR": "/opt/rocm-7.2.1/lib/libamd_comgr.so.3.0.0",
+          "sha256": {
+            "/opt/rocm/llvm/bin/clang": "872d83777e58dd203d6af2a45af532668e83f51830eb296e1fe504eee6d66c18",
+            "/opt/rocm/lib/libamd_comgr.so.3": "2cc445f51ebf9f06e0d94ed89f65954d540a28c1bed9d18c97b92bd140f9e84a",
+            "/opt/rocm/lib/libamdhip64.so.7": "0bfd6cb0b010626f333bd8d96a01df1b7e2cb825c961f5a7ecce7c28a5c717ab"
+          },
+          "warning": "The minimal image lacked the optional amdgpu.ids display-name database. The trainer identified all eight devices as gfx942."
+        }
+      },
+      "progress": [
+        {
+          "step": 400,
+          "stage": "s1_main",
+          "loss": 6.4294,
+          "trainingSeconds": 6.3
+        },
+        {
+          "step": 800,
+          "stage": "s2_p8k",
+          "loss": 3.1817,
+          "trainingSeconds": 18.5
+        },
+        {
+          "step": 1142,
+          "stage": "s3_full",
+          "loss": 3.3728,
+          "trainingSeconds": 31.5
+        }
+      ],
+      "variant": "ROCm 7.2.1 · cold",
+      "seed": 42,
+      "reference": {
+        "pullRequest": 45,
+        "head": "1cb29ec5a42afe9e356663d7e61f5efb81e6e401",
+        "source": "https://git.tinygrad.win/geohot/tinygrad/pulls/45",
+        "reported": {
+          "trainTime": 29.4,
+          "cliWallTime": 171,
+          "canonicalValidationLoss": 3.2795,
+          "rawValidationLoss": 3.2811
+        },
+        "difference": {
+          "trainTime": 2.17,
+          "cliWallTime": 145.1,
+          "canonicalValidationLoss": 0.0008,
+          "rawValidationLoss": 0.0008
+        }
+      }
+    },
+    {
+      "id": "tinygrad:train:5bbfb36ad8c040aef3dd61275bf2268fa9832f2c295f617a91300b9181f139a9",
+      "workloadId": "modded-nanogpt-anvil2-fineweb10b-gpt2-v3-1234",
+      "revisionId": "tinygrad:modded-nanogpt:bdcf5c1a6066c8f73d5b5596d521a6b250703f24:mi300x8:rocm721-1234",
+      "status": "passed",
+      "reason": null,
+      "testedAt": "2027-01-02T21:08:50Z",
+      "timeSource": "measurement-log",
+      "system": {
+        "accelerator": {
+          "model": "MI300X",
+          "count": 8
+        },
+        "nodes": 1,
+        "bareMetal": true,
+        "software": {
+          "os": "Ubuntu 26.04.1 LTS",
+          "kernel": "7.0.0-48-generic",
+          "python": "3.12.16",
+          "compiler": "AMD clang 22.0.0git (roc-7.2.1 26084 f58b06dce1f9c15707c5f808fd002e18c2accf7e)",
+          "amdgpu": "7.1.9.31600000",
+          "ROCm": "7.2.1",
+          "HIP": "7.2.53211-e1a6bc5663",
+          "COMGR": "3.0.0.70201-81",
+          "clang": "22.0.0git (roc-7.2.1 26084 f58b06dce1f9c15707c5f808fd002e18c2accf7e)"
+        },
+        "hardware": {
+          "arch": "gfx942",
+          "cpu": "2 × Intel Xeon Platinum 8462Y+",
+          "logicalCPUs": 64,
+          "threadsPerCore": 1,
+          "numaNodes": 2,
+          "powerLimitPerGpuW": 750
+        }
+      },
+      "metrics": [
+        {
+          "name": "trainTime",
+          "unit": "s",
+          "value": 29.53
+        },
+        {
+          "name": "trainerWallTime",
+          "unit": "s",
+          "value": 273.37
+        },
+        {
+          "name": "cliWallTime",
+          "unit": "s",
+          "value": 319.11
+        },
+        {
+          "name": "rawValidationLoss",
+          "unit": "nats/token",
+          "value": 3.2791
+        },
+        {
+          "name": "canonicalValidationLoss",
+          "unit": "nats/token",
+          "value": 3.2774
+        },
+        {
+          "name": "runnerWallTime",
+          "unit": "s",
+          "value": 342.76
+        },
+        {
+          "name": "warmupReset",
+          "unit": "s",
+          "value": 158.3
+        },
+        {
+          "name": "prefetchWait",
+          "unit": "s",
+          "value": 0.04
+        },
+        {
+          "name": "tailShip",
+          "unit": "s",
+          "value": 0.02
+        },
+        {
+          "name": "trainingTokensPerSecond",
+          "unit": "tokens/s",
+          "value": 13841789.095834743
+        },
+        {
+          "name": "peakSampledGpuPower",
+          "unit": "W",
+          "value": 5956.279
+        },
+        {
+          "name": "peakGpuVRAM",
+          "unit": "bytes",
+          "value": 111364370432
+        },
+        {
+          "name": "peakJunctionTemperature",
+          "unit": "°C",
+          "value": 80.875
+        },
+        {
+          "name": "peakMemoryTemperature",
+          "unit": "°C",
+          "value": 65.0
+        }
+      ],
+      "evidence": {
+        "runnerStartedAt": "2027-01-02T21:03:07Z",
+        "exitCode": "0",
+        "testsPassed": 10,
+        "testsSkipped": 2,
+        "sourceSha256": "241378859ca5b54e9089a2c1cac05f7726786c83217a5d757a03125c0e9a3c20",
+        "dataManifestSha256": "5769dc669b6730c5f8540ad8f7f3dfbd8acd680d06cb002c68ee6a3ae7756022",
+        "canonicalMaskSha256": "f3907ea6a993a1edfe5806ed0391b0af23865d9bd7e227398a251a355832c8a1",
+        "trainingLogSha256": "5bbfb36ad8c040aef3dd61275bf2268fa9832f2c295f617a91300b9181f139a9",
+        "trainingLog": "=== Modded-NanoGPT tinygrad on 8x AMD (gfx942) ===\nTotal steps=1142, total_tokens=408.7M, D=512, mlp_hdim=1536, ngram_vocab=676,823,040\n  s0_main   :  308 steps | gbs= 147456 (ga=1) | P= 8192 | win=(128,384) | seq=896\n  s1_main   :  388 steps | gbs= 294912 (ga=1) | P= 8192 | win=(384,896) | seq=2048\n  s2_p8k    :  306 steps | gbs= 589824 (ga=1) | P= 8192 | win=(640,1408) | seq=3072\n  s2_p12k   :  104 steps | gbs= 589824 (ga=1) | P=12288 | win=(640,1408) | seq=3072\n  s3_taper  :   12 steps | gbs= 294912 (ga=1) | P=12288 | win=(640,1408) | seq=3072\n  s3_full   :   24 steps | gbs= 147456 (ga=1) | P=    0 | win=(768,1664) | seq=3072\nInit timing: model=13.2s | ngram=0.9s | optim=24.9s | snap=2.4s\n  warmed s3_full (T=18432, P=0, P_buf=0, ga=1) in 27.8s\n  warmed s3_taper (T=36864, P=12288, P_buf=24576, ga=1) in 27.3s\n  warmed s2_p12k (T=73728, P=12288, P_buf=49152, ga=1) in 30.0s\n  warmed s2_p8k (T=73728, P=8192, P_buf=32768, ga=1) in 13.9s\n  warmed s1_main (T=36864, P=8192, P_buf=16384, ga=1) in 9.9s\n  warmed s0_main (T=18432, P=8192, P_buf=8192, ga=1) in 9.4s\nWarmup + reset complete in 158.3s (GPU0 VRAM=101.21 GB)\nstep  400/1142 (s1_main ) | loss=6.4313 | train_time=   6.3s ( 15.8ms/step)\nstep  800/1142 (s2_p8k  ) | loss=3.1812 | train_time=  16.8s ( 21.0ms/step)\nstep 1142/1142 (s3_full ) | loss=3.3714 | train_time=  29.5s ( 25.8ms/step)\nTiming summary: train_time=29.53s | pf_wait=0.04s | tail_ship=0.02s\n=== FINAL EVALUATION (10,485,760 FineWeb val tokens) ===\n  [CPLM diag] mean_pcopy=0.1077 mean_asink=0.0025 gain=2.515 | suf_w=0.0044\nFINAL RESULT | raw_val_loss=3.2791 | canon_val_loss=3.2774 | train_time=29.53s (0.49m) | total_wall=273.37s\nreal 319.11\nuser 896.91\nsys 45.55\n",
+        "runnerSha256": "7879ec655bb53f51d6ef0aa464a9d70e8ba93464a7521515e86ff188aa5b6b84",
+        "outputLogSha256": "829269da67606f5ced94b25c320527ddf11750d993028f5fb62413bc7a95b9ff",
+        "gpuSampleSha256": "b568d15eea9c083ee4c4f34e159c934b2cdbdea412f28dd39d5ef09e8a26e567",
+        "gpuSamples": "/recipe-history/tinygrad-bdcf5c1a/rocm721-1234.json.gz",
+        "compiler": {
+          "entries": {
+            "hip": 1649,
+            "llvm": 0,
+            "clang": 93
+          },
+          "sourceMentions": {
+            "_bf16": 1190,
+            "__builtin_amdgcn_cvt": 334,
+            "_bf8": 292,
+            "_bwd": 167,
+            "cdna3": 780,
+            "xgmi": 102,
+            "__builtin_amdgcn_mfma": 235,
+            "_fp8": 322,
+            "fp8_bf8": 32,
+            "fp8_fp8": 109,
+            "moe_": 53,
+            "anvil": 8,
+            "f32_32x32x16": 38
+          },
+          "comparedWithColdSeed1234": {
+            "commonSources": 1410,
+            "sameOutput": 0,
+            "scope": "sameOutput counts common HIP sources with byte-identical cached values (compared with ROCm 10.0, 1cb29ec5)."
+          },
+          "index": "/recipe-history/tinygrad-bdcf5c1a/rocm721-1234-compiler.json.gz",
+          "sha256": "59b0f306f5b0998496126e502fb3c0b967388c747da0e109c351709be5eeed94",
+          "notes": "This includes upstream tests, not just timed steps. Warm indexes also include cached entries from the previous cold trial."
+        },
+        "testResults": [
+          {
+            "case": "test.null.test_allreduce.TestP2PCollectives.test_p2p_allreduce_and_direct_allgather",
+            "status": "ok"
+          },
+          {
+            "case": "test.null.test_gen_float4.TestAMDVectorize.test_amd_bf16_vec_and_local256",
+            "status": "ok"
+          },
+          {
+            "case": "test.null.test_gen_float4.TestAMDVectorize.test_amd_packed_fp8_cast",
+            "status": "ok"
+          },
+          {
+            "case": "test.runtime.test_jit.TestJitCases.test_capture_first",
+            "status": "ok"
+          },
+          {
+            "case": "test.runtime.test_tensor_cores.TestTC_2_16x16x32_fp8e4m3fnuz_fp8e5m2fnuz_f32.test_tensor_cores",
+            "status": "ok"
+          },
+          {
+            "case": "test.runtime.test_tensor_cores.TestTC_2_16x16x32_fp8e4m3fnuz_fp8e5m2fnuz_f32.test_tensor_cores_extra_locals",
+            "status": "skipped"
+          },
+          {
+            "case": "test.runtime.test_tensor_cores.TestTC_2_16x16x32_fp8e4m3fnuz_fp8e5m2fnuz_f32.test_tensor_cores_fp8_signed",
+            "status": "ok"
+          },
+          {
+            "case": "test.runtime.test_tensor_cores.TestTC_2_16x16x32_fp8e4m3fnuz_fp8e5m2fnuz_f32.test_tensor_cores_nan",
+            "status": "ok"
+          },
+          {
+            "case": "test.runtime.test_tensor_cores.TestTC_3_16x16x32_fp8e5m2fnuz_fp8e4m3fnuz_f32.test_tensor_cores",
+            "status": "ok"
+          },
+          {
+            "case": "test.runtime.test_tensor_cores.TestTC_3_16x16x32_fp8e5m2fnuz_fp8e4m3fnuz_f32.test_tensor_cores_extra_locals",
+            "status": "skipped"
+          },
+          {
+            "case": "test.runtime.test_tensor_cores.TestTC_3_16x16x32_fp8e5m2fnuz_fp8e4m3fnuz_f32.test_tensor_cores_fp8_signed",
+            "status": "ok"
+          },
+          {
+            "case": "test.runtime.test_tensor_cores.TestTC_3_16x16x32_fp8e5m2fnuz_fp8e4m3fnuz_f32.test_tensor_cores_nan",
+            "status": "ok"
+          }
+        ],
+        "testSkipReason": "Upstream skips both extra-locals tensor-core tests because of a gfx950 MOCKKFD CI crash.",
+        "statsScope": "Full runner, including setup and validation. Peak sampled GPU power sums all eight devices at one sample. Peak VRAM is the maximum on any single GPU.",
+        "inputReuse": "Reused the verified FineWeb shards and AMD packages copied directly from a second host. Replaced only the trainer archive with the pinned bdcf5c1a source. No cache, weights or optimizer state shared.",
+        "runnerConsoleSha256": "d4e9548891772d5e70ae945a59d414f99396b9d73db26929001837be3844e8d6",
+        "timingOutput": "real 342.76\nuser 9.40\nsys 5.94\n",
+        "driver": "KFD",
+        "validation": "Canonical GPT-2 mask hash checked by runner, PR #375 n-gram normalization checked in trainer, all ten dataset files checked against pinned SHA-256 values.",
+        "cliTimingOutput": "real 319.11\nuser 896.91\nsys 45.55\n",
+        "testInputsSha256": {
+          "fineweb_train_000001.bin": "771fa4a99b9fe0946ffb6e848b4ba5c6a9b0fe87860ebf03bc2c1c7e45f8178e",
+          "fineweb_train_000002.bin": "d4ba8d2d740905a836a4222d2aff01750560e7d49a51a745a1b3235520aec2cd",
+          "fineweb_train_000003.bin": "f70fa272369730fd9e39f1848bfe4daa3289b6e490c1e7762777f00ea8b66246",
+          "fineweb_train_000004.bin": "d8d88850f89fe2030e866380e90d544167467d407080403b830b903543925835",
+          "fineweb_train_000005.bin": "36cef3fc41863eb6731b41e986edde38e368853ee6deb87b928990bf445a119c",
+          "fineweb_train_000006.bin": "d80e5b209983e636655fc738fdf281f0132f0298bf4c0848f7e7a6bea6ca06f0",
+          "fineweb_train_000007.bin": "fa9f94dce61686b5467bc6cd3078424203db23ac254d804a6d8d5d440afc1e11",
+          "fineweb_train_000008.bin": "308e6937af5d78b7489a8aac3a3951dced5b46103e613f8bc4eb543f5092526c",
+          "fineweb_train_000009.bin": "1635300891634346ecff3a78d6e489a69c647885f0dcd249fe3eb76fac683458",
+          "fineweb_val_000000.bin": "5b95c8e0966f0861685b307b23dc5ae42b228ef74b28cb499784ae021f201640"
+        },
+        "settings": {
+          "DEV": "AMD",
+          "modelDimension": 512,
+          "mlpHidden": 1536,
+          "ngramVocab": 676823040,
+          "precision": "CDNA3 defaults at bdcf5c1a",
+          "gpuClockControl": "automatic",
+          "activeGpus": 8,
+          "upstreamCommand": "python3 examples/modded_nanogpt/train.py --data_dir /data --seed 1234"
+        },
+        "timingScope": "trainerWallTime is total_wall from the trainer. cliWallTime is time -p for Python alone. runnerWallTime includes script preparation and offline tests.",
+        "toolchain": {
+          "path": "/opt/rocm -> /opt/rocm-7.2.1",
+          "compiledBy": "tinygrad HIPCompiler in process, DEV=AMD",
+          "hipRuntime": 70253211,
+          "loadedCOMGR": "/opt/rocm-7.2.1/lib/libamd_comgr.so.3.0.0",
+          "sha256": {
+            "/opt/rocm/llvm/bin/clang": "872d83777e58dd203d6af2a45af532668e83f51830eb296e1fe504eee6d66c18",
+            "/opt/rocm/lib/libamd_comgr.so.3": "2cc445f51ebf9f06e0d94ed89f65954d540a28c1bed9d18c97b92bd140f9e84a",
+            "/opt/rocm/lib/libamdhip64.so.7": "0bfd6cb0b010626f333bd8d96a01df1b7e2cb825c961f5a7ecce7c28a5c717ab"
+          },
+          "warning": "The minimal image lacked the optional amdgpu.ids display-name database. The trainer identified all eight devices as gfx942."
+        }
+      },
+      "progress": [
+        {
+          "step": 400,
+          "stage": "s1_main",
+          "loss": 6.4313,
+          "trainingSeconds": 6.3
+        },
+        {
+          "step": 800,
+          "stage": "s2_p8k",
+          "loss": 3.1812,
+          "trainingSeconds": 16.8
+        },
+        {
+          "step": 1142,
+          "stage": "s3_full",
+          "loss": 3.3714,
+          "trainingSeconds": 29.5
+        }
+      ],
+      "variant": "ROCm 7.2.1 · cold",
+      "seed": 1234,
+      "reference": {
+        "pullRequest": 45,
+        "head": "bdcf5c1a6066c8f73d5b5596d521a6b250703f24",
+        "source": "https://git.tinygrad.win/geohot/tinygrad/pulls/45",
+        "reported": {
+          "trainTime": 29.1,
+          "cliWallTime": 178,
+          "canonicalValidationLoss": 3.2791,
+          "rawValidationLoss": 3.2808
+        },
+        "difference": {
+          "trainTime": 0.43,
+          "cliWallTime": 141.11,
+          "canonicalValidationLoss": -0.0017,
+          "rawValidationLoss": -0.0017
+        }
+      }
+    },
+    {
+      "id": "tinygrad:train:5bde5a1b27a4b0d0f990e2b61f9664611947d6b05d9a232078f30b551430858e",
+      "workloadId": "modded-nanogpt-anvil2-fineweb10b-gpt2-v3-42",
+      "revisionId": "tinygrad:modded-nanogpt:bdcf5c1a6066c8f73d5b5596d521a6b250703f24:mi300x8:rocm721-42",
+      "status": "passed",
+      "reason": null,
+      "testedAt": "2027-01-02T21:14:38Z",
+      "timeSource": "measurement-log",
+      "system": {
+        "accelerator": {
+          "model": "MI300X",
+          "count": 8
+        },
+        "nodes": 1,
+        "bareMetal": true,
+        "software": {
+          "os": "Ubuntu 26.04.1 LTS",
+          "kernel": "7.0.0-48-generic",
+          "python": "3.12.16",
+          "compiler": "AMD clang 22.0.0git (roc-7.2.1 26084 f58b06dce1f9c15707c5f808fd002e18c2accf7e)",
+          "amdgpu": "7.1.9.31600000",
+          "ROCm": "7.2.1",
+          "HIP": "7.2.53211-e1a6bc5663",
+          "COMGR": "3.0.0.70201-81",
+          "clang": "22.0.0git (roc-7.2.1 26084 f58b06dce1f9c15707c5f808fd002e18c2accf7e)"
+        },
+        "hardware": {
+          "arch": "gfx942",
+          "cpu": "2 × Intel Xeon Platinum 8462Y+",
+          "logicalCPUs": 64,
+          "threadsPerCore": 1,
+          "numaNodes": 2,
+          "powerLimitPerGpuW": 750
+        }
+      },
+      "metrics": [
+        {
+          "name": "trainTime",
+          "unit": "s",
+          "value": 29.47
+        },
+        {
+          "name": "trainerWallTime",
+          "unit": "s",
+          "value": 273.78
+        },
+        {
+          "name": "cliWallTime",
+          "unit": "s",
+          "value": 319.79
+        },
+        {
+          "name": "rawValidationLoss",
+          "unit": "nats/token",
+          "value": 3.2807
+        },
+        {
+          "name": "canonicalValidationLoss",
+          "unit": "nats/token",
+          "value": 3.2791
+        },
+        {
+          "name": "runnerWallTime",
+          "unit": "s",
+          "value": 343.35
+        },
+        {
+          "name": "warmupReset",
+          "unit": "s",
+          "value": 158.7
+        },
+        {
+          "name": "prefetchWait",
+          "unit": "s",
+          "value": 0.04
+        },
+        {
+          "name": "tailShip",
+          "unit": "s",
+          "value": 0.02
+        },
+        {
+          "name": "trainingTokensPerSecond",
+          "unit": "tokens/s",
+          "value": 13869970.54631829
+        },
+        {
+          "name": "peakSampledGpuPower",
+          "unit": "W",
+          "value": 5960.667
+        },
+        {
+          "name": "peakGpuVRAM",
+          "unit": "bytes",
+          "value": 111364263936
+        },
+        {
+          "name": "peakJunctionTemperature",
+          "unit": "°C",
+          "value": 81.198
+        },
+        {
+          "name": "peakMemoryTemperature",
+          "unit": "°C",
+          "value": 66.0
+        }
+      ],
+      "evidence": {
+        "runnerStartedAt": "2027-01-02T21:08:55Z",
+        "exitCode": "0",
+        "testsPassed": 10,
+        "testsSkipped": 2,
+        "sourceSha256": "241378859ca5b54e9089a2c1cac05f7726786c83217a5d757a03125c0e9a3c20",
+        "dataManifestSha256": "5769dc669b6730c5f8540ad8f7f3dfbd8acd680d06cb002c68ee6a3ae7756022",
+        "canonicalMaskSha256": "f3907ea6a993a1edfe5806ed0391b0af23865d9bd7e227398a251a355832c8a1",
+        "trainingLogSha256": "5bde5a1b27a4b0d0f990e2b61f9664611947d6b05d9a232078f30b551430858e",
+        "trainingLog": "=== Modded-NanoGPT tinygrad on 8x AMD (gfx942) ===\nTotal steps=1142, total_tokens=408.7M, D=512, mlp_hdim=1536, ngram_vocab=676,823,040\n  s0_main   :  308 steps | gbs= 147456 (ga=1) | P= 8192 | win=(128,384) | seq=896\n  s1_main   :  388 steps | gbs= 294912 (ga=1) | P= 8192 | win=(384,896) | seq=2048\n  s2_p8k    :  306 steps | gbs= 589824 (ga=1) | P= 8192 | win=(640,1408) | seq=3072\n  s2_p12k   :  104 steps | gbs= 589824 (ga=1) | P=12288 | win=(640,1408) | seq=3072\n  s3_taper  :   12 steps | gbs= 294912 (ga=1) | P=12288 | win=(640,1408) | seq=3072\n  s3_full   :   24 steps | gbs= 147456 (ga=1) | P=    0 | win=(768,1664) | seq=3072\nInit timing: model=13.5s | ngram=1.0s | optim=24.9s | snap=2.4s\n  warmed s3_full (T=18432, P=0, P_buf=0, ga=1) in 27.9s\n  warmed s3_taper (T=36864, P=12288, P_buf=24576, ga=1) in 27.3s\n  warmed s2_p12k (T=73728, P=12288, P_buf=49152, ga=1) in 29.9s\n  warmed s2_p8k (T=73728, P=8192, P_buf=32768, ga=1) in 13.9s\n  warmed s1_main (T=36864, P=8192, P_buf=16384, ga=1) in 9.9s\n  warmed s0_main (T=18432, P=8192, P_buf=8192, ga=1) in 9.4s\nWarmup + reset complete in 158.7s (GPU0 VRAM=101.21 GB)\nstep  400/1142 (s1_main ) | loss=6.4317 | train_time=   6.3s ( 15.8ms/step)\nstep  800/1142 (s2_p8k  ) | loss=3.1817 | train_time=  16.7s ( 20.9ms/step)\nstep 1142/1142 (s3_full ) | loss=3.3706 | train_time=  29.4s ( 25.8ms/step)\nTiming summary: train_time=29.47s | pf_wait=0.04s | tail_ship=0.02s\n=== FINAL EVALUATION (10,485,760 FineWeb val tokens) ===\n  [CPLM diag] mean_pcopy=0.1140 mean_asink=0.0023 gain=2.567 | suf_w=0.0044\nFINAL RESULT | raw_val_loss=3.2807 | canon_val_loss=3.2791 | train_time=29.47s (0.49m) | total_wall=273.78s\nreal 319.79\nuser 886.18\nsys 47.98\n",
+        "runnerSha256": "7879ec655bb53f51d6ef0aa464a9d70e8ba93464a7521515e86ff188aa5b6b84",
+        "outputLogSha256": "50ca4d4b3e98a2a8fc3f03188bdab8e5e8026ae380927fc8087baf29967e2dc6",
+        "gpuSampleSha256": "62f065b9e63aff3c464aae3b12f6f55ab58823935c4fb6e0b948cbcd2f28ae99",
+        "gpuSamples": "/recipe-history/tinygrad-bdcf5c1a/rocm721-42.json.gz",
+        "compiler": {
+          "entries": {
+            "hip": 1649,
+            "llvm": 0,
+            "clang": 93
+          },
+          "sourceMentions": {
+            "_bf16": 1190,
+            "__builtin_amdgcn_cvt": 334,
+            "_bf8": 292,
+            "_bwd": 167,
+            "cdna3": 780,
+            "__builtin_amdgcn_mfma": 235,
+            "_fp8": 322,
+            "fp8_bf8": 32,
+            "fp8_fp8": 109,
+            "xgmi": 102,
+            "moe_": 53,
+            "anvil": 8,
+            "f32_32x32x16": 38
+          },
+          "comparedWithColdSeed1234": {
+            "commonSources": 1410,
+            "sameOutput": 0,
+            "scope": "sameOutput counts common HIP sources with byte-identical cached values (compared with ROCm 10.0, 1cb29ec5)."
+          },
+          "index": "/recipe-history/tinygrad-bdcf5c1a/rocm721-42-compiler.json.gz",
+          "sha256": "f5080a27fa9e3d437be639e891eebe9db2a4e94386d314dc5bcbb4acf04717ec",
+          "notes": "This includes upstream tests, not just timed steps. Warm indexes also include cached entries from the previous cold trial."
+        },
+        "testResults": [
+          {
+            "case": "test.null.test_allreduce.TestP2PCollectives.test_p2p_allreduce_and_direct_allgather",
+            "status": "ok"
+          },
+          {
+            "case": "test.null.test_gen_float4.TestAMDVectorize.test_amd_bf16_vec_and_local256",
+            "status": "ok"
+          },
+          {
+            "case": "test.null.test_gen_float4.TestAMDVectorize.test_amd_packed_fp8_cast",
+            "status": "ok"
+          },
+          {
+            "case": "test.runtime.test_jit.TestJitCases.test_capture_first",
+            "status": "ok"
+          },
+          {
+            "case": "test.runtime.test_tensor_cores.TestTC_2_16x16x32_fp8e4m3fnuz_fp8e5m2fnuz_f32.test_tensor_cores",
+            "status": "ok"
+          },
+          {
+            "case": "test.runtime.test_tensor_cores.TestTC_2_16x16x32_fp8e4m3fnuz_fp8e5m2fnuz_f32.test_tensor_cores_extra_locals",
+            "status": "skipped"
+          },
+          {
+            "case": "test.runtime.test_tensor_cores.TestTC_2_16x16x32_fp8e4m3fnuz_fp8e5m2fnuz_f32.test_tensor_cores_fp8_signed",
+            "status": "ok"
+          },
+          {
+            "case": "test.runtime.test_tensor_cores.TestTC_2_16x16x32_fp8e4m3fnuz_fp8e5m2fnuz_f32.test_tensor_cores_nan",
+            "status": "ok"
+          },
+          {
+            "case": "test.runtime.test_tensor_cores.TestTC_3_16x16x32_fp8e5m2fnuz_fp8e4m3fnuz_f32.test_tensor_cores",
+            "status": "ok"
+          },
+          {
+            "case": "test.runtime.test_tensor_cores.TestTC_3_16x16x32_fp8e5m2fnuz_fp8e4m3fnuz_f32.test_tensor_cores_extra_locals",
+            "status": "skipped"
+          },
+          {
+            "case": "test.runtime.test_tensor_cores.TestTC_3_16x16x32_fp8e5m2fnuz_fp8e4m3fnuz_f32.test_tensor_cores_fp8_signed",
+            "status": "ok"
+          },
+          {
+            "case": "test.runtime.test_tensor_cores.TestTC_3_16x16x32_fp8e5m2fnuz_fp8e4m3fnuz_f32.test_tensor_cores_nan",
+            "status": "ok"
+          }
+        ],
+        "testSkipReason": "Upstream skips both extra-locals tensor-core tests because of a gfx950 MOCKKFD CI crash.",
+        "statsScope": "Full runner, including setup and validation. Peak sampled GPU power sums all eight devices at one sample. Peak VRAM is the maximum on any single GPU.",
+        "inputReuse": "Reused the verified FineWeb shards and AMD packages copied directly from a second host. Replaced only the trainer archive with the pinned bdcf5c1a source. No cache, weights or optimizer state shared.",
+        "runnerConsoleSha256": "c0b4acdd19a3de5568eb0645121efd5a6314822e6e069d1bc2c882d5c129a41b",
+        "timingOutput": "real 343.35\nuser 9.43\nsys 5.84\n",
+        "driver": "KFD",
+        "validation": "Canonical GPT-2 mask hash checked by runner, PR #375 n-gram normalization checked in trainer, all ten dataset files checked against pinned SHA-256 values.",
+        "cliTimingOutput": "real 319.79\nuser 886.18\nsys 47.98\n",
+        "testInputsSha256": {
+          "fineweb_train_000001.bin": "771fa4a99b9fe0946ffb6e848b4ba5c6a9b0fe87860ebf03bc2c1c7e45f8178e",
+          "fineweb_train_000002.bin": "d4ba8d2d740905a836a4222d2aff01750560e7d49a51a745a1b3235520aec2cd",
+          "fineweb_train_000003.bin": "f70fa272369730fd9e39f1848bfe4daa3289b6e490c1e7762777f00ea8b66246",
+          "fineweb_train_000004.bin": "d8d88850f89fe2030e866380e90d544167467d407080403b830b903543925835",
+          "fineweb_train_000005.bin": "36cef3fc41863eb6731b41e986edde38e368853ee6deb87b928990bf445a119c",
+          "fineweb_train_000006.bin": "d80e5b209983e636655fc738fdf281f0132f0298bf4c0848f7e7a6bea6ca06f0",
+          "fineweb_train_000007.bin": "fa9f94dce61686b5467bc6cd3078424203db23ac254d804a6d8d5d440afc1e11",
+          "fineweb_train_000008.bin": "308e6937af5d78b7489a8aac3a3951dced5b46103e613f8bc4eb543f5092526c",
+          "fineweb_train_000009.bin": "1635300891634346ecff3a78d6e489a69c647885f0dcd249fe3eb76fac683458",
+          "fineweb_val_000000.bin": "5b95c8e0966f0861685b307b23dc5ae42b228ef74b28cb499784ae021f201640"
+        },
+        "settings": {
+          "DEV": "AMD",
+          "modelDimension": 512,
+          "mlpHidden": 1536,
+          "ngramVocab": 676823040,
+          "precision": "CDNA3 defaults at bdcf5c1a",
+          "gpuClockControl": "automatic",
+          "activeGpus": 8,
+          "upstreamCommand": "python3 examples/modded_nanogpt/train.py --data_dir /data --seed 42"
+        },
+        "timingScope": "trainerWallTime is total_wall from the trainer. cliWallTime is time -p for Python alone. runnerWallTime includes script preparation and offline tests.",
+        "toolchain": {
+          "path": "/opt/rocm -> /opt/rocm-7.2.1",
+          "compiledBy": "tinygrad HIPCompiler in process, DEV=AMD",
+          "hipRuntime": 70253211,
+          "loadedCOMGR": "/opt/rocm-7.2.1/lib/libamd_comgr.so.3.0.0",
+          "sha256": {
+            "/opt/rocm/llvm/bin/clang": "872d83777e58dd203d6af2a45af532668e83f51830eb296e1fe504eee6d66c18",
+            "/opt/rocm/lib/libamd_comgr.so.3": "2cc445f51ebf9f06e0d94ed89f65954d540a28c1bed9d18c97b92bd140f9e84a",
+            "/opt/rocm/lib/libamdhip64.so.7": "0bfd6cb0b010626f333bd8d96a01df1b7e2cb825c961f5a7ecce7c28a5c717ab"
+          },
+          "warning": "The minimal image lacked the optional amdgpu.ids display-name database. The trainer identified all eight devices as gfx942."
+        }
+      },
+      "progress": [
+        {
+          "step": 400,
+          "stage": "s1_main",
+          "loss": 6.4317,
+          "trainingSeconds": 6.3
+        },
+        {
+          "step": 800,
+          "stage": "s2_p8k",
+          "loss": 3.1817,
+          "trainingSeconds": 16.7
+        },
+        {
+          "step": 1142,
+          "stage": "s3_full",
+          "loss": 3.3706,
+          "trainingSeconds": 29.4
+        }
+      ],
+      "variant": "ROCm 7.2.1 · cold",
+      "seed": 42,
+      "reference": {
+        "pullRequest": 45,
+        "head": "bdcf5c1a6066c8f73d5b5596d521a6b250703f24",
+        "source": "https://git.tinygrad.win/geohot/tinygrad/pulls/45",
+        "reported": {
+          "trainTime": 29.2,
+          "cliWallTime": 171,
+          "canonicalValidationLoss": 3.2778,
+          "rawValidationLoss": 3.2795
+        },
+        "difference": {
+          "trainTime": 0.27,
+          "cliWallTime": 148.79,
+          "canonicalValidationLoss": 0.0013,
+          "rawValidationLoss": 0.0012
+        }
+      }
     }
   ],
   "artifacts": [
@@ -1404,6 +2906,16 @@
       "label": "Cache and compiler diagnostic patch",
       "path": "/recipe-history/tinygrad-1cb29ec5/cache-compiler.patch",
       "sha256": "9df3995cd34a1165cba530c10270d5d26f7bde86d64ad7c777f962700730821f"
+    },
+    {
+      "label": "ROCm 7.2.1 · cold-cache runner patch",
+      "path": "/recipe-history/tinygrad-1cb29ec5/rocm721.patch",
+      "sha256": "30625586d29192d1f0a5d4c8c377a014dd40e84a266336ab52209c3108f4e3bb"
+    },
+    {
+      "label": "PR 45 · bdcf5c1a · ROCm 7.2.1 runner",
+      "path": "/assets/tinygrad/anvil2-bdcf5c1a.sh",
+      "sha256": "7879ec655bb53f51d6ef0aa464a9d70e8ba93464a7521515e86ff188aa5b6b84"
     },
     {
       "label": "Cold · seed 1234 telemetry",
@@ -1444,7 +2956,47 @@
       "label": "gfx942 compiler cache index · comgr102",
       "path": "/recipe-history/tinygrad-1cb29ec5/comgr102-compiler.json.gz",
       "sha256": "9bb0e8a34bd78fa744ad0ec078ef1c835b8b15d381e5d1c09208469e9b64f01e"
+    },
+    {
+      "label": "GPU samples · ROCm 7.2.1 · seed 1234 · 1cb29ec5",
+      "path": "/recipe-history/tinygrad-1cb29ec5/rocm721-1234.json.gz",
+      "sha256": "6d53e5b986d56742e32668005e11a95f10e02cb487dc0cbad30cd086074d7738"
+    },
+    {
+      "label": "gfx942 compiler cache index · ROCm 7.2.1 · seed 1234 · 1cb29ec5",
+      "path": "/recipe-history/tinygrad-1cb29ec5/rocm721-1234-compiler.json.gz",
+      "sha256": "9f5a6d70f8243310b6b6541db7dbdbe7aae71651bb972b191a9252e6e7a58c47"
+    },
+    {
+      "label": "GPU samples · ROCm 7.2.1 · seed 42 · 1cb29ec5",
+      "path": "/recipe-history/tinygrad-1cb29ec5/rocm721-42.json.gz",
+      "sha256": "4ffd34953152ea256b8540e85b0623b32cc569d440edafc52be3baa6af9fe8fd"
+    },
+    {
+      "label": "gfx942 compiler cache index · ROCm 7.2.1 · seed 42 · 1cb29ec5",
+      "path": "/recipe-history/tinygrad-1cb29ec5/rocm721-42-compiler.json.gz",
+      "sha256": "8a29b5f86e0bfd6872dbd9ea294c208bb758d5806265e558e4461f6f2d8a434c"
+    },
+    {
+      "label": "GPU samples · ROCm 7.2.1 · seed 1234 · bdcf5c1a",
+      "path": "/recipe-history/tinygrad-bdcf5c1a/rocm721-1234.json.gz",
+      "sha256": "b568d15eea9c083ee4c4f34e159c934b2cdbdea412f28dd39d5ef09e8a26e567"
+    },
+    {
+      "label": "gfx942 compiler cache index · ROCm 7.2.1 · seed 1234 · bdcf5c1a",
+      "path": "/recipe-history/tinygrad-bdcf5c1a/rocm721-1234-compiler.json.gz",
+      "sha256": "59b0f306f5b0998496126e502fb3c0b967388c747da0e109c351709be5eeed94"
+    },
+    {
+      "label": "GPU samples · ROCm 7.2.1 · seed 42 · bdcf5c1a",
+      "path": "/recipe-history/tinygrad-bdcf5c1a/rocm721-42.json.gz",
+      "sha256": "62f065b9e63aff3c464aae3b12f6f55ab58823935c4fb6e0b948cbcd2f28ae99"
+    },
+    {
+      "label": "gfx942 compiler cache index · ROCm 7.2.1 · seed 42 · bdcf5c1a",
+      "path": "/recipe-history/tinygrad-bdcf5c1a/rocm721-42-compiler.json.gz",
+      "sha256": "f5080a27fa9e3d437be639e891eebe9db2a4e94386d314dc5bcbb4acf04717ec"
     }
   ],
-  "notes": "Cold means an empty tinygrad cache before the upstream tests. Timed training excludes startup, warmup, compilation, validation and teardown. CLI time measures the Python process. The warm repeat reuses only the same machine’s first trial compiler database. No trained weights or optimizer state were reused. The compiler comparison replaces only HIP COMGR and its two compression libraries, not the complete ROCm stack. All trials use a fresh validation mask. Telemetry is sampled at about one second and includes setup and validation. The separate power series begins partway through setup for the first run. GPU indices are local; peak aggregate GPU power is a sample, not an energy counter. Training-log hashes refer to the published numeric excerpts (UTF-8 including final newline). Output-log hashes refer to private unredacted logs. Data manifest hashes cover the ten SHA-256 lines in the runner in order with a final newline. The 408,748,032 training tokens exclude validation. The failed status is the unchanged loss gate, not an interrupted workload. Compiler indexes list hashed source and stored HIP outputs after testing and training, without host or GPU addresses. They do not measure kernel execution time."
+  "notes": "Cold means an empty tinygrad cache before the upstream tests. Timed training excludes startup, warmup, compilation, validation and teardown. CLI time measures the Python process. The warm repeat reuses only the same machine’s first trial compiler database. No trained weights or optimizer state were reused. The ROCm 10.2 diagnostic changes only HIP COMGR and two compression libraries. The 7.2.1 runs used a separate server with different CPUs and a different host kernel. Each seed started with a fresh compiler cache. Commit bdcf5c1a also changes the training code, doubles the n-gram vocabulary and increases the long evaluation window from 8,192 to 16,384. Compare each run against the same revision and seed. All trials use a fresh validation mask. Telemetry is sampled at about one second and includes setup and validation. The separate power series begins partway through setup for the first run. GPU indices are local; peak aggregate GPU power is a sample, not an energy counter. Training-log hashes refer to the published numeric excerpts (UTF-8 including final newline). Output-log hashes refer to private unredacted logs. Data manifest hashes cover the ten SHA-256 lines in the runner in order with a final newline. The 408,748,032 training tokens exclude validation. The failed status is the unchanged loss gate, not an interrupted workload. Compiler indexes list hashed source and stored HIP outputs after testing and training, without host or GPU addresses. They do not measure kernel execution time."
 }

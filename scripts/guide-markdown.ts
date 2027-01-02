@@ -12,7 +12,7 @@ function inlineMarkdown(guide: string, node: Element) {
 	if (node.localName === 'a') {
 		const href = node.getAttribute('href');
 		assert(href, `Missing ${guide} link: ${label}`);
-		const url = new URL(href, origin);
+		const url = new URL(href, `${origin}/${guide}`);
 		assert.equal(url.protocol, 'https:');
 		return `[${label}](${url.href})`;
 	}
@@ -21,7 +21,10 @@ function inlineMarkdown(guide: string, node: Element) {
 }
 
 // Parse only at build time, in inert template content disconnected from the document.
-export function guideMarkdown(guide: 'security' | 'import' | `models/${string}`, html: string) {
+export function guideMarkdown(
+	guide: 'security' | 'import' | `models/${string}` | 'docs' | `docs/${string}`,
+	html: string
+) {
 	const window = new Window({
 		settings: {
 			enableJavaScriptEvaluation: false,
@@ -72,12 +75,14 @@ export function guideMarkdown(guide: 'security' | 'import' | `models/${string}`,
 					'Missing security guidance'
 				);
 			}
-			for (const element of article.querySelectorAll(
-				'h2, p, .links a, .model-heading a, .overview a'
-			)) {
+			const selector = guide.startsWith('docs')
+				? 'h2, h3, p:not(dd p, li p), li, dt, dd'
+				: 'h2, p, .links a, .model-heading a, .overview a';
+			const prefix: Record<string, string> = { h2: '## ', h3: '### ', dt: '### ', li: '- ' };
+			for (const element of article.querySelectorAll(selector)) {
 				const label = text(element.textContent);
 				if (label) {
-					sections.push(element.localName === 'h2' ? `## ${label}` : label);
+					sections.push(`${prefix[element.localName] ?? ''}${label}`);
 				}
 			}
 		}
