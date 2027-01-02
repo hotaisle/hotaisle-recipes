@@ -32,7 +32,7 @@ describe('two-server inference measurements', () => {
 		for (const history of histories) {
 			for (const event of history.events) {
 				if (event.studyRun) {
-					expect(history.selection).toBe(selections.get(event.engine));
+					expect(selections.get(event.engine)).toBe(history.selection);
 				}
 			}
 		}
