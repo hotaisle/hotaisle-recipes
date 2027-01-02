@@ -62,6 +62,8 @@ function serveArgs(value: unknown): string[] {
 		}
 		// A config file or second model argument can override the inspected checkpoint.
 		requireRecipe(name !== '--config' && name !== '--model' && name !== '--model-tag');
+		// -pc can be parsed as abbreviated -pcp or conflict with -p (port).
+		requireRecipe(name !== '-pc');
 		// argparse accepts long-option abbreviations. Only full spellings can
 		// be checked consistently here as vLLM adds and changes other options.
 		if (name.startsWith('--')) {

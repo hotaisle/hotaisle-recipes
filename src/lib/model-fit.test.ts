@@ -61,7 +61,11 @@ describe('MI300X inference estimates', () => {
 			expect(decode.gpus).toBe(16);
 			expect(recipeMemory(decode)).toBeUndefined();
 		}
-		for (const flag of ['--prefill-context-parallel-siz', '--decode_context_parallel_siz']) {
+		for (const flag of [
+			'-pc',
+			'--prefill-context-parallel-siz',
+			'--decode_context_parallel_siz',
+		]) {
 			expect(() => distributed(kimi, '-tp', '8', flag, '2')).toThrow();
 			expect(() => distributed(kimi, '-tp', '8', `${flag}=2`)).toThrow();
 		}

@@ -24,6 +24,18 @@ describe('two-server inference measurements', () => {
 		.flatMap((history) => history.events);
 
 	test('publishes every completed point and failed attempt under the measured engine', () => {
+		const selections = new Map([
+			['vLLM', id],
+			['SGLang', 'sglang-qwen3-8-2-4t-a95b-fp8'],
+			['ATOM', 'atom-qwen3-8-2-4t-a95b-fp8'],
+		]);
+		for (const history of histories) {
+			for (const event of history.events) {
+				if (event.studyRun) {
+					expect(history.selection).toBe(selections.get(event.engine));
+				}
+			}
+		}
 		for (const run of study.runs) {
 			const records = events.filter((event) => event.studyRun?.id === run.id);
 			expect(records.length).toBeGreaterThan(0);
