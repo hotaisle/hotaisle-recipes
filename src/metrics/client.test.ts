@@ -243,14 +243,15 @@ test('jumping to a comparison run after canonicalizing a model alias is not new 
 	}
 });
 
-test('only training copies that actually run the experiment start a launch', async () => {
-	const { doc, site, calls, close } = page('/training/tinygrad');
-	try {
-		const button = doc.createElement('button');
-		button.dataset.event = 'copy-command';
-		doc.body.append(button);
-		initializeMetrics(doc);
-		for (const step of ['download', 'check', 'original', 'patch', 'run', 'retry']) {
+test.each(['download', 'check', 'original', 'patch', 'run', 'retry'])(
+	'counts a %s copy as a launch only if it runs the training experiment',
+	async (step) => {
+		const { doc, site, calls, close } = page('/training/tinygrad');
+		try {
+			const button = doc.createElement('button');
+			button.dataset.event = 'copy-command';
+			doc.body.append(button);
+			initializeMetrics(doc);
 			const option = `pr45-${step}`;
 			button.dataset.copy = option;
 			button.dispatchEvent(
@@ -259,11 +260,11 @@ test('only training copies that actually run the experiment start a launch', asy
 			const event = calls.at(-1);
 			expect(event).toMatchObject({ type: 'copy', option });
 			expect(Boolean(event?.visit)).toBe(step === 'run' || step === 'retry');
+		} finally {
+			await close();
 		}
-	} finally {
-		await close();
 	}
-});
+);
 
 test.each(['release', 'measured-recipe'])(
 	'tracks model aliases, visible offers and %s copies without inventing an extra impression or launch',
