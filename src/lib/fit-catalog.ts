@@ -125,6 +125,8 @@ function collectModels() {
 			addExample(id, url);
 		}
 	}
+	// A locally authored variant must not replace a published weights-only page.
+	const guided = new Set(models.keys());
 	for (const { id, checkpoint, url } of localVariants) {
 		// Live-only pages already use the full publisher/checkpoint slug.
 		if (!models.has(checkpoint)) {
@@ -132,7 +134,7 @@ function collectModels() {
 		}
 		addExample(id, url);
 	}
-	return models.values();
+	return { entries: models.values(), guided };
 }
 
 function modelPage({ checkpoint, preset, qualifiedSlug, recipes }: ModelEntry) {
@@ -169,7 +171,8 @@ function modelPage({ checkpoint, preset, qualifiedSlug, recipes }: ModelEntry) {
 	};
 }
 
-export const MODEL_PAGES = Array.from(collectModels(), modelPage).sort((a, b) =>
+const { entries, guided } = collectModels();
+export const MODEL_PAGES = Array.from(entries, modelPage).sort((a, b) =>
 	a.name.localeCompare(b.name, 'en', { numeric: true })
 );
 export type ModelPage = (typeof MODEL_PAGES)[number];
@@ -203,9 +206,6 @@ for (const page of MODEL_PAGES) {
 	}
 }
 
-// Metadata-only entries have no guide or launch command. Once an exact
-// checkpoint has a reviewed recipe it belongs to MODEL_PAGES instead.
-const guided = new Set(MODEL_PAGES.map(({ checkpoint }) => checkpoint));
 export const MODEL_LOOKUPS = OPEN_UNCENSORED.filter(
 	({ checkpoint }) => !guided.has(checkpoint)
 ).map(({ checkpoint, adapterBase, license, precision }) => {

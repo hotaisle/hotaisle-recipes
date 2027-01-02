@@ -118,7 +118,7 @@ describe('local measurements', () => {
 });
 
 describe('reviewed recipe publication', () => {
-	test('adding a local variant preserves the existing live configuration URL', () => {
+	test('adding a local variant preserves live and weights-only configuration URLs', () => {
 		// Build a fresh catalog without changing the shared JSON modules in this test process.
 		const result = Bun.spawnSync([
 			process.execPath,
@@ -135,14 +135,19 @@ describe('reviewed recipe publication', () => {
 				displayVariant: '4K context', precision: 'BF16', hostIpc: false, env: {},
 				args: ['--max-model-len', '4096', '--tensor-parallel-size', '1']
 			};
+			const weights = 'OpenUncensored/GLM-5.4-Uncensored';
+			revisions[weights] = 'b'.repeat(40);
+			vllm.recipes[weights] = { ...vllm.recipes[checkpoint], checkpoint: weights, selectionId: 'vllm-glm-local' };
 			const { configurations } = await import('./src/catalog.ts');
-			console.log(JSON.stringify(configurations.filter(c => c.choice.checkpoint === checkpoint).map(c => c.path)));
+			console.log(JSON.stringify(configurations.filter(c => [checkpoint, weights].includes(c.choice.checkpoint)).map(c => c.path).sort()));
 		`,
 		]);
 		expect(result.exitCode, result.stderr.toString()).toBe(0);
 		expect(JSON.parse(result.stdout.toString())).toEqual([
+			'/models/openuncensored-glm-5-4-uncensored/1/vllm/vllm-glm-local',
+			'/models/openuncensored-glm-5-4-uncensored/inspect/openuncensored-glm-5-4-uncensored',
 			'/models/publisher-example-7b/1/vllm/vllm-example-7b-local',
-			'/models/publisher-example-7b/inspect/vllm/vllm-publisher-example-7b-default',
+			'/models/publisher-example-7b/inspect/vllm-publisher-example-7b-default',
 		]);
 	});
 
